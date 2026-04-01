@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:flutter/services.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
@@ -113,7 +114,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   static const List<_NavItem> _tabs = [
     _NavItem(label: 'Home', icon: Icons.home_rounded),
     _NavItem(label: "EV's", icon: Icons.electric_car_rounded),
-    _NavItem(label: 'Blog', icon: Icons.article_rounded),
+    _NavItem(label: 'Insight', icon: Icons.article_rounded),
     _NavItem(label: 'Profile', icon: Icons.person_rounded),
   ];
 
@@ -182,7 +183,7 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
   late Animation<Offset> _slide;
   final AudioPlayer _notificationPlayer = AudioPlayer();
   static const _displayDuration = Duration(seconds: 4);
-  static const _notificationSoundAsset = 'sounds/notification.mp3';
+  static const _notificationSoundAsset = 'assets/sounds/notification.mp3';
 
   @override
   void initState() {
@@ -208,7 +209,10 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
 
   Future<void> _playNotificationSound() async {
     try {
-      await _notificationPlayer.play(AssetSource(_notificationSoundAsset));
+      // Avoid noisy ExoPlayer errors when the asset is missing or not audio.
+      await rootBundle.load(_notificationSoundAsset);
+      await _notificationPlayer.setAsset(_notificationSoundAsset);
+      await _notificationPlayer.play();
     } catch (_) {
       // Ignore if asset missing or playback fails
     }

@@ -3,6 +3,7 @@
 *.log
 *.pyc
 *.swp
+logs/
 .DS_Store
 .atom/
 .build/

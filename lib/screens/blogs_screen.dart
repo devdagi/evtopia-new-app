@@ -60,7 +60,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
             floating: false,
             pinned: true,
             stretch: true,
-            backgroundColor: _primaryGreen,
+            backgroundColor: Colors.transparent,
             elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
@@ -77,7 +77,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
               stretchModes: const [StretchMode.zoomBackground, StretchMode.fadeTitle],
               centerTitle: true,
               title: Text(
-                'News & Blog',
+                'Knowledge & Insights',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
@@ -88,20 +88,28 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                   ],
                 ),
               ),
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF1B5E20), _primaryGreen],
-                    begin: Alignment.bottomRight,
-                    end: Alignment.topLeft,
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/images/blog.png',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                    filterQuality: FilterQuality.medium,
                   ),
-                ),
-                child: Center(
-                  child: Opacity(
-                    opacity: 0.1,
-                    child: Icon(Icons.auto_stories_rounded, size: 120, color: Colors.white),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.65),
+                          Colors.black.withValues(alpha: 0.20),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
