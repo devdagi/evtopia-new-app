@@ -6,13 +6,17 @@ class AuthResponseModel {
     required this.user,
     required this.token,
     this.refreshToken,
+    this.isNewUser = false,
+    this.profileIncomplete = false,
   });
 
   final UserModel user;
   final String token;
   final String? refreshToken;
+  final bool isNewUser;
+  final bool profileIncomplete;
 
-  /// Backend returns { message?, data: { user, access: { token }, refresh_token? } }.
+  /// Backend returns { message?, data: { user, access: { token }, refresh_token?, is_new_user?, profile_incomplete? } }.
   factory AuthResponseModel.fromJson(Map<String, dynamic> json) {
     final userMap = json['user'];
     final access = json['access'];
@@ -26,6 +30,8 @@ class AuthResponseModel {
       ),
       token: token,
       refreshToken: refreshToken,
+      isNewUser: json['is_new_user'] == true,
+      profileIncomplete: json['profile_incomplete'] == true,
     );
   }
 }

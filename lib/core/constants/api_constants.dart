@@ -13,6 +13,8 @@ class ApiConstants {
   static const String socialAuthPath = '/api/social-auth';
   static const String sendOtpPath = '/api/send-otp';
   static const String verifyOtpPath = '/api/verify-otp';
+  static const String emailOtpSendPath = '/api/email-otp/send';
+  static const String emailOtpVerifyPath = '/api/email-otp/verify';
   static const String resetPasswordPath = '/api/reset-password';
   
   static const String logoutPath = '/api/logout';

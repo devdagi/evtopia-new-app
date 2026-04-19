@@ -9,7 +9,7 @@ import '../models/auth_response_model.dart';
 
 /// Result of an auth operation (success with user + token, or error message).
 class AuthResult {
-  const AuthResult.success(this.user, this.token, {this.emailVerified = true})
+  const AuthResult.success(this.user, this.token, {this.emailVerified = true, this.isNewUser = false, this.profileIncomplete = false})
       : errorMessage = null,
         validationErrors = null,
         unverifiedEmail = null;
@@ -20,6 +20,8 @@ class AuthResult {
   )  : user = null,
         token = null,
         emailVerified = true,
+        isNewUser = false,
+        profileIncomplete = false,
         unverifiedEmail = unverifiedEmailParam;
 
   factory AuthResult.failure(
@@ -33,6 +35,8 @@ class AuthResult {
   final String? token;
   /// From backend registration: false when user must verify email with OTP.
   final bool emailVerified;
+  final bool isNewUser;
+  final bool profileIncomplete;
   final String? errorMessage;
   final Map<String, List<String>>? validationErrors;
   /// When login returns 403 (email not verified), backend sends OTP and returns this email.
@@ -161,12 +165,69 @@ class AuthService {
             await _api.setRefreshToken(auth.refreshToken);
           }
           final emailVerified = _parseEmailVerified(payload['email_verified']);
-          return AuthResult.success(auth.user, auth.token,
-              emailVerified: emailVerified);
+          return AuthResult.success(
+            auth.user, 
+            auth.token,
+            emailVerified: emailVerified,
+            isNewUser: auth.isNewUser,
+            profileIncomplete: auth.profileIncomplete,
+          );
         }
       }
 
       return AuthResult.failure('Google login failed. Please try again.');
+    } on DioException catch (e) {
+      return _handleDioError(e);
+    }
+  }
+
+  /// Request Email OTP for login
+  Future<String?> sendEmailOtp(String email) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        ApiConstants.emailOtpSendPath,
+        data: {'email': email},
+      );
+      if (response.statusCode == 200) {
+        return null; // success
+      }
+      return _message(response.data!) ?? 'Failed to send OTP.';
+    } on DioException catch (e) {
+      final res = _handleDioError(e);
+      return res.errorMessage ?? 'Failed to send OTP.';
+    }
+  }
+
+  /// Verify Email OTP and login/register
+  Future<AuthResult> verifyEmailOtp(String email, String otp) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        ApiConstants.emailOtpVerifyPath,
+        data: {
+          'email': email,
+          'otp': otp,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final payload = _payload(response.data!);
+        final auth = _parseAuthResponse(payload);
+        if (auth != null) {
+          await _api.setToken(auth.token);
+          if (auth.refreshToken != null) {
+            await _api.setRefreshToken(auth.refreshToken);
+          }
+          final emailVerified = _parseEmailVerified(payload['email_verified']);
+          return AuthResult.success(
+            auth.user, 
+            auth.token,
+            emailVerified: emailVerified,
+            isNewUser: auth.isNewUser,
+            profileIncomplete: auth.profileIncomplete,
+          );
+        }
+      }
+      return AuthResult.failure('Failed to verify OTP.');
     } on DioException catch (e) {
       return _handleDioError(e);
     }
@@ -249,7 +310,7 @@ class AuthService {
           if (year?.isNotEmpty == true) 'year': year ?? '',
           if (serviceDate?.isNotEmpty == true) 'service_date': serviceDate ?? '',
           'profile_photo': await MultipartFile.fromFile(
-            profileImage!.path,
+            profileImage.path,
             filename: 'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
           ),
         });

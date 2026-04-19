@@ -37,6 +37,9 @@ class AuthWrapper extends ConsumerWidget {
       );
     }
     if (authState.canShowMainApp) {
+      if (authState.user?.profileIncomplete == true) {
+        return const EditProfileScreen();
+      }
       return const MainShellScreen();
     }
     return const LoginScreen();
@@ -223,9 +226,10 @@ class EvtopiaApp extends ConsumerWidget {
                 settings: settings,
                 builder: (_) => const AuthWrapper(),
               );
-          }
-        },
-      ),
-    );
+            }
+            return null;
+          },
+        ),
+      );
   }
 }

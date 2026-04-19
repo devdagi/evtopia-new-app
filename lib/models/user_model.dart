@@ -43,6 +43,7 @@ class UserModel {
     this.phoneCode,
     this.vehicle,
     this.emailVerified = true,
+    this.profileIncomplete = false,
   });
 
   final int id;
@@ -56,6 +57,7 @@ class UserModel {
   final String? phoneCode;
   final VehicleModel? vehicle;
   final bool emailVerified;
+  final bool profileIncomplete;
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final ev = json['email_verified'];
@@ -81,10 +83,11 @@ class UserModel {
           ? VehicleModel.fromJson(json['vehicle'] as Map<String, dynamic>)
           : null,
       emailVerified: emailVerified,
+      profileIncomplete: json['profile_incomplete'] == true,
     );
   }
 
-  UserModel copyWith({bool? emailVerified}) {
+  UserModel copyWith({bool? emailVerified, bool? profileIncomplete}) {
     return UserModel(
       id: id,
       name: name,
@@ -97,6 +100,7 @@ class UserModel {
       phoneCode: phoneCode,
       vehicle: vehicle,
       emailVerified: emailVerified ?? this.emailVerified,
+      profileIncomplete: profileIncomplete ?? this.profileIncomplete,
     );
   }
 
@@ -112,5 +116,6 @@ class UserModel {
         if (phoneCode != null) 'phone_code': phoneCode,
         if (vehicle != null) 'vehicle': vehicle!.toJson(),
         'email_verified': emailVerified,
+        'profile_incomplete': profileIncomplete,
       };
 }

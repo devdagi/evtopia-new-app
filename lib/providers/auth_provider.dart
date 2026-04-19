@@ -95,7 +95,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> register({
+  Future<AuthResult> register({
     required String name,
     required String phone,
     required String email,
@@ -118,9 +118,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } else {
       state = state.copyWith(errorMessage: result.errorMessage);
     }
+    return result;
   }
 
-  Future<void> login({
+  Future<AuthResult> login({
     required String emailOrPhone,
     required String password,
   }) async {
@@ -141,9 +142,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } else {
       state = state.copyWith(errorMessage: result.errorMessage);
     }
+    return result;
   }
 
-  Future<void> loginWithGoogle({
+  Future<AuthResult> loginWithGoogle({
     required String token,
     required String tokenType,
   }) async {
@@ -164,6 +166,31 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } else {
       state = state.copyWith(errorMessage: result.errorMessage);
     }
+    return result;
+  }
+
+  Future<String?> sendEmailOtp(String email) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    final error = await _authService.sendEmailOtp(email);
+    state = state.copyWith(isLoading: false, errorMessage: error);
+    return error;
+  }
+
+  Future<AuthResult> verifyEmailOtp(String email, String otp) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    final result = await _authService.verifyEmailOtp(email, otp);
+    state = state.copyWith(isLoading: false);
+    if (result.isSuccess && result.user != null && result.token != null) {
+      state = state.copyWith(
+        user: result.user,
+        errorMessage: null,
+        needsEmailVerification: false,
+        pendingVerificationEmail: null,
+      );
+    } else {
+      state = state.copyWith(errorMessage: result.errorMessage);
+    }
+    return result;
   }
 
   Future<void> logout() async {
