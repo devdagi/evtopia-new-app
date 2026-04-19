@@ -131,6 +131,47 @@ class AuthService {
     }
   }
 
+  /// Log in with Google using an OAuth token (id_token or access_token).
+  ///
+  /// Backend endpoint: POST `/api/social-auth`
+  Future<AuthResult> loginWithGoogle({
+    required String token,
+    required String tokenType,
+  }) async {
+    try {
+      if (token.trim().isEmpty) {
+        return AuthResult.failure('Google sign-in failed. Missing Google token.');
+      }
+
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        ApiConstants.socialAuthPath,
+        data: {
+          'provider': 'google',
+          'token': token,
+          'token_type': tokenType,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final payload = _payload(response.data!);
+        final auth = _parseAuthResponse(payload);
+        if (auth != null) {
+          await _api.setToken(auth.token);
+          if (auth.refreshToken != null) {
+            await _api.setRefreshToken(auth.refreshToken);
+          }
+          final emailVerified = _parseEmailVerified(payload['email_verified']);
+          return AuthResult.success(auth.user, auth.token,
+              emailVerified: emailVerified);
+        }
+      }
+
+      return AuthResult.failure('Google login failed. Please try again.');
+    } on DioException catch (e) {
+      return _handleDioError(e);
+    }
+  }
+
   /// Clear token and notify backend (POST /api/logout with optional refresh_token to revoke it).
   Future<void> logout() async {
     try {

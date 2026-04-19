@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../providers/auth_provider.dart';
-import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
 
@@ -14,10 +14,13 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  bool _googleInitialized = false;
+
+  // Public OAuth client id (not the secret) from Google Auth Platform.
+  // Used so `google_sign_in` can request an `idToken`.
+  static const String _googleClientId =
+      '365813639617-6kckpe5tk6728vfvj4lomt3ad8bm8plu.apps.googleusercontent.com';
 
   @override
   void initState() {
@@ -27,21 +30,55 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // Error is cleared when user taps Sign In again (_submit clears it).
   }
 
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
+  Future<void> _submitGoogle() async {
     ref.read(authProvider.notifier).clearError();
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_googleInitialized)) {
+      await _googleSignIn.initialize(
+        clientId: _googleClientId,
+        serverClientId: _googleClientId,
+      );
+      _googleInitialized = true;
+    }
 
-    await ref.read(authProvider.notifier).login(
-          emailOrPhone: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+    GoogleSignInAccount account;
+    try {
+      account = await _googleSignIn.authenticate(scopeHint: ['email']);
+    } catch (_) {
+      // Avoid throwing to the UI; route through the normal auth error
+      // path so AuthErrorBanner shows the message.
+      await ref
+          .read(authProvider.notifier)
+          .loginWithGoogle(token: '', tokenType: 'id_token');
+      return;
+    }
+
+    final idToken = account.authentication.idToken ?? '';
+    String tokenToSend = idToken;
+    String tokenType = 'id_token';
+
+    if (tokenToSend.isEmpty) {
+      // Some Android configurations may not provide `idToken`.
+      // Fall back to an OAuth access token and let the backend resolve user info.
+      final scopes = <String>[
+        'https://www.googleapis.com/auth/userinfo.email',
+        'https://www.googleapis.com/auth/userinfo.profile',
+      ];
+      try {
+        final authorization = await account.authorizationClient
+            .authorizeScopes(scopes);
+        tokenToSend = authorization.accessToken;
+        tokenType = 'access_token';
+      } catch (_) {
+        await ref
+            .read(authProvider.notifier)
+            .loginWithGoogle(token: '', tokenType: 'id_token');
+        return;
+      }
+    }
+
+    await ref
+        .read(authProvider.notifier)
+        .loginWithGoogle(token: tokenToSend, tokenType: tokenType);
     if (!mounted) return;
     final authState = ref.read(authProvider);
     if (authState.isAuthenticated &&
@@ -74,78 +111,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Column(
             children: [
               Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: AuthScaffold(
-                    title: 'Welcome back',
-                    subtitle: 'Sign in to continue to Evtopia',
-                    children: [
+                child: AuthScaffold(
+                  title: 'Welcome back',
+                  subtitle: 'Continue with Google',
+                  children: [
                 if (authState.errorMessage != null) ...[
                   AuthErrorBanner(message: authState.errorMessage!),
                   const SizedBox(height: 20),
                 ],
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: AuthUiCommon.inputDecoration(
-                    labelText: 'Email',
-                    hintText: 'user@example.com',
-                    prefixIcon: const Icon(
-                      Icons.email_outlined,
-                      color: AuthUiCommon.primaryGreen,
-                    ),
-                  ),
-                  validator: (v) => Validation.email(v),
-                  enabled: !authState.isLoading,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: AuthUiCommon.inputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(
-                      Icons.lock_outline,
-                      color: AuthUiCommon.primaryGreen,
-                    ),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
-                      },
-                    ),
-                  ),
-                  validator: (v) => Validation.password(v),
-                  enabled: !authState.isLoading,
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: authState.isLoading
-                        ? null
-                        : () {
-                            ref.read(authProvider.notifier).clearError();
-                            Navigator.of(context).pushNamed('/forgot-password');
-                          },
-                    style: TextButton.styleFrom(
-                      foregroundColor: AuthUiCommon.primaryGreen,
-                      textStyle: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    child: const Text('Forgot password?'),
-                  ),
-                ),
-                const SizedBox(height: 8),
                 FilledButton(
-                  onPressed: authState.isLoading ? null : _submit,
+                  onPressed: authState.isLoading ? null : _submitGoogle,
                   style: AuthUiCommon.primaryButtonStyle(),
                   child: authState.isLoading
                       ? const SizedBox(
@@ -157,44 +132,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         )
                       : const Text(
-                          'Sign in',
+                          'Continue with Google',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      "Don't have an account? ",
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.black54,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: authState.isLoading
-                          ? null
-                          : () {
-                              ref.read(authProvider.notifier).clearError();
-                              Navigator.of(context).pushNamed('/register');
-                            },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: AuthUiCommon.primaryGreen,
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      child: const Text('Register'),
-                    ),
-                  ],
+                const SizedBox(height: 16),
+                Text(
+                  'We will use your Google email to sign you in.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.black54,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
-                  ),
                 ),
               ),
               Padding(

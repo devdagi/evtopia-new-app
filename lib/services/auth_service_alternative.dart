@@ -2,6 +2,7 @@
 // Copy one of these into your auth_service.dart login method to test
 
 // Option 1: Use 'login' field for both email and phone
+/*
 final response = await _api.dio.post<Map<String, dynamic>>(
   ApiConstants.loginPath,
   data: {
@@ -39,3 +40,4 @@ final response = await _api.dio.post<Map<String, dynamic>>(
     'password_confirmation': password,  // Some APIs need this
   },
 );
+*/

@@ -143,6 +143,29 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> loginWithGoogle({
+    required String token,
+    required String tokenType,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    final result = await _authService.loginWithGoogle(
+      token: token,
+      tokenType: tokenType,
+    );
+    state = state.copyWith(isLoading: false);
+    if (result.isSuccess && result.user != null && result.token != null) {
+      state = state.copyWith(
+        user: result.user,
+        errorMessage: null,
+        // Google-based sign-in should already be verified if backend accepts token.
+        needsEmailVerification: false,
+        pendingVerificationEmail: null,
+      );
+    } else {
+      state = state.copyWith(errorMessage: result.errorMessage);
+    }
+  }
+
   Future<void> logout() async {
     await _authService.logout();
     state = const AuthState();
