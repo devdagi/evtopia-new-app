@@ -76,15 +76,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       account = await _googleSignIn.authenticate(scopeHint: ['email']);
     } catch (_) {
-      await ref
+      ref
           .read(authProvider.notifier)
-          .loginWithGoogle(token: '', tokenType: 'id_token');
+          .setError('Google sign-in was cancelled or failed. Please try again.');
       return;
     }
 
-    final idToken = account.authentication.idToken ?? '';
-    String tokenToSend = idToken;
+    final authentication = account.authentication;
+    final idToken = authentication.idToken?.trim() ?? '';
+    String tokenToSend = '';
     String tokenType = 'id_token';
+
+    if (idToken.isNotEmpty) {
+      tokenToSend = idToken;
+      tokenType = 'id_token';
+    }
 
     if (tokenToSend.isEmpty) {
       final scopes = <String>[
@@ -94,14 +100,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       try {
         final authorization = await account.authorizationClient
             .authorizeScopes(scopes);
-        tokenToSend = authorization.accessToken;
-        tokenType = 'access_token';
+        final fallbackAccessToken = authorization.accessToken.trim();
+        if (fallbackAccessToken.isNotEmpty) {
+          tokenToSend = fallbackAccessToken;
+          tokenType = 'access_token';
+        }
       } catch (_) {
-        await ref
-            .read(authProvider.notifier)
-            .loginWithGoogle(token: '', tokenType: 'id_token');
-        return;
+        // Handled by empty-token guard below.
       }
+    }
+
+    if (tokenToSend.isEmpty) {
+      ref.read(authProvider.notifier).setError(
+            'Google sign-in failed. No token was returned. Check Google OAuth client setup.',
+          );
+      return;
     }
 
     final result = await ref

@@ -207,6 +207,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(errorMessage: null);
   }
 
+  void setError(String message) {
+    state = state.copyWith(errorMessage: message);
+  }
+
   /// Call after user verifies email via OTP (verify-otp API success).
   void markEmailVerified() {
     final u = state.user;
