@@ -9,6 +9,7 @@ import 'screens/send_otp_screen.dart';
 import 'screens/verify_otp_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'screens/edit_profile_screen.dart';
+import 'screens/complete_profile_screen.dart';
 import 'screens/verify_email_screen.dart';
 import 'screens/change_password_screen.dart';
 import 'screens/blog_detail_screen.dart';
@@ -167,6 +168,11 @@ class EvtopiaApp extends ConsumerWidget {
               return MaterialPageRoute(
                 settings: settings,
                 builder: (_) => const EditProfileScreen(),
+              );
+            case '/complete-profile':
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => const CompleteProfileScreen(),
               );
             case '/change-password':
               return MaterialPageRoute(

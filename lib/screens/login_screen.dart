@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
-import '../widgets/auth_ui_common.dart';
-import '../widgets/modern_background.dart';
 
 enum LoginStep { choose, email, otp }
 
@@ -15,7 +13,7 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderStateMixin {
   LoginStep _step = LoginStep.choose;
   bool _isSending = false;
   bool _isVerifying = false;
@@ -28,11 +26,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   int _resendCooldown = 0;
   Timer? _resendTimer;
+  
+  late AnimationController _fadeController;
+  late AnimationController _slideController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      duration: const Duration(milliseconds: 600),
+      vsync: this,
+    );
+    _slideController = AnimationController(
+      duration: const Duration(milliseconds: 500),
+      vsync: this,
+    );
+    
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+    
+    _fadeController.forward();
+    _slideController.forward();
+  }
 
   @override
   void dispose() {
     _resendTimer?.cancel();
     _emailController.dispose();
+    _fadeController.dispose();
+    _slideController.dispose();
     for (var c in _otpControllers) {
       c.dispose();
     }
@@ -40,6 +69,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       f.dispose();
     }
     super.dispose();
+  }
+
+  void _animateTransition() {
+    _fadeController.reset();
+    _slideController.reset();
+    _fadeController.forward();
+    _slideController.forward();
   }
 
   void _startResendCooldown() {
@@ -75,8 +111,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           c.clear();
         }
       });
+      _animateTransition();
       _startResendCooldown();
-      FocusScope.of(context).requestFocus(_otpFocusNodes[0]);
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted) FocusScope.of(context).requestFocus(_otpFocusNodes[0]);
+      });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     }
@@ -117,7 +156,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
 
       if (profileIncomplete) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/edit-profile', (route) => false);
+        Navigator.of(context).pushNamedAndRemoveUntil('/complete-profile', (route) => false);
       } else {
         Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
       }
@@ -132,147 +171,400 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
-      body: ModernBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-               Expanded(
-                child: AuthScaffold(
-                  title: _step == LoginStep.choose
-                      ? 'Sign in'
-                      : _step == LoginStep.email
-                          ? 'Enter your email'
-                          : 'Check your inbox',
-                  subtitle: _step == LoginStep.choose
-                      ? 'Choose how you\'d like to continue'
-                      : _step == LoginStep.email
-                          ? 'We\'ll send a verification code to your inbox'
-                          : 'Enter the 4-digit code sent to ${_emailController.text}',
-                  children: [
-                    if (authState.errorMessage != null && _step == LoginStep.choose) ...[
-                      AuthErrorBanner(message: authState.errorMessage!),
-                      const SizedBox(height: 20),
-                    ],
-
-                    if (_step == LoginStep.choose) ...[
-                      FilledButton.icon(
-                        icon: const Icon(Icons.email_outlined, size: 20),
-                        onPressed: authState.isLoading ? null : () => setState(() => _step = LoginStep.email),
-                        style: AuthUiCommon.primaryButtonStyle(),
-                        label: const Text('Continue with Email', style: TextStyle(fontSize: 16)),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Logo at top center
+            Padding(
+              padding: const EdgeInsets.only(top: 80, bottom: 40),
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Image.asset(
+                  'assets/png/logo.png',
+                  height: 120,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      height: 120,
+                      width: 120,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10b981).withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'By continuing, you agree to our Terms and Privacy Policy.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
+                      child: const Icon(
+                        Icons.electric_car_rounded,
+                        size: 60,
+                        color: Color(0xFF10b981),
                       ),
-                    ] else if (_step == LoginStep.email) ...[
-                      TextField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email address',
-                          hintText: 'you@example.com',
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _isSending ? null : _sendOtp,
-                        style: AuthUiCommon.primaryButtonStyle(),
-                        child: _isSending
-                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : const Text('Send verification code', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ),
-                      const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: () => setState(() => _step = LoginStep.choose),
-                        child: const Text('← Back to sign in options'),
-                      ),
-                    ] else if (_step == LoginStep.otp) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: List.generate(4, (index) {
-                          return SizedBox(
-                            width: 60,
-                            height: 60,
-                            child: TextField(
-                              controller: _otpControllers[index],
-                              focusNode: _otpFocusNodes[index],
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              maxLength: 1,
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                              decoration: InputDecoration(
-                                counterText: '',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                              ),
-                              onChanged: (value) {
-                                if (value.isNotEmpty && index < 3) {
-                                  FocusScope.of(context).requestFocus(_otpFocusNodes[index + 1]);
-                                }
-                                if (_otpControllers.every((c) => c.text.isNotEmpty)) {
-                                  _verifyOtp();
-                                }
-                              },
-                            ),
-                          );
-                        }),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _isVerifying || _otpControllers.any((c) => c.text.isEmpty) ? null : _verifyOtp,
-                        style: AuthUiCommon.primaryButtonStyle(),
-                        child: _isVerifying
-                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : const Text('Verify & sign in', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ),
-                      const SizedBox(height: 16),
-                      if (_resendCooldown > 0)
-                        Text('Resend code in ${_resendCooldown}s', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: Colors.black54))
-                      else
-                        TextButton(
-                          onPressed: _sendOtp,
-                          child: const Text('Resend code'),
-                        ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _step = LoginStep.email;
-                          for (var c in _otpControllers) {
-                            c.clear();
-                          }
-                        }),
-                        child: const Text('← Change email'),
-                      ),
-                    ]
-                  ],
+                    );
+                  },
                 ),
               ),
-              if (_step == LoginStep.choose)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 24, left: 24, right: 24),
-                  child: OutlinedButton(
-                    onPressed: authState.isLoading ? null : _onSkip,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.85),
-                      side: BorderSide(
-                        color: theme.colorScheme.outline.withValues(alpha: 0.8),
-                        width: 1.5,
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+            ),
+
+            // Content area
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: _buildStepContent(theme),
                     ),
-                    child: const Text('Skip'),
                   ),
                 ),
-            ],
-          ),
+              ),
+            ),
+
+            // Bottom buttons (only on choose step)
+            if (_step == LoginStep.choose)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 32, left: 32, right: 32),
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() => _step = LoginStep.email);
+                            _animateTransition();
+                          },
+                          icon: const Icon(Icons.email_outlined, size: 22),
+                          label: const Text(
+                            'Continue with Email',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10b981),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextButton(
+                        onPressed: _onSkip,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 32),
+                        ),
+                        child: Text(
+                          'Skip for now',
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildStepContent(ThemeData theme) {
+    switch (_step) {
+      case LoginStep.choose:
+        return _buildChooseStep(theme);
+      case LoginStep.email:
+        return _buildEmailStep(theme);
+      case LoginStep.otp:
+        return _buildOtpStep(theme);
+    }
+  }
+
+  Widget _buildChooseStep(ThemeData theme) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Welcome to EVTOPIA',
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Sign in to continue',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: Colors.grey.shade600,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'By continuing, you agree to our Terms and Privacy Policy',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: Colors.grey.shade500,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmailStep(ThemeData theme) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Enter your email',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'We will send a verification code',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: Colors.grey.shade600,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 40),
+        TextField(
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          autofocus: true,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+          ),
+          decoration: InputDecoration(
+            hintText: 'you@example.com',
+            hintStyle: TextStyle(
+              color: Colors.grey.shade400,
+              fontWeight: FontWeight.normal,
+            ),
+            filled: true,
+            fillColor: Colors.grey.shade50,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: Color(0xFF10b981),
+                width: 2,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 20,
+            ),
+          ),
+          onSubmitted: (_) => _sendOtp(),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _isSending ? null : _sendOtp,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10b981),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              elevation: 0,
+              disabledBackgroundColor: Colors.grey.shade300,
+            ),
+            child: _isSending
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text(
+                    'Send Code',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: () {
+            setState(() => _step = LoginStep.choose);
+            _animateTransition();
+          },
+          child: Text(
+            '← Back',
+            style: TextStyle(
+              color: Colors.grey.shade700,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOtpStep(ThemeData theme) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Check your inbox',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Enter the 4-digit code sent to',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: Colors.grey.shade600,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _emailController.text,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: const Color(0xFF10b981),
+            fontWeight: FontWeight.w600,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 40),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(4, (index) {
+            return Container(
+              margin: EdgeInsets.only(
+                left: index == 0 ? 0 : 8,
+                right: index == 3 ? 0 : 8,
+              ),
+              child: SizedBox(
+                width: 64,
+                height: 64,
+                child: TextField(
+                  controller: _otpControllers[index],
+                  focusNode: _otpFocusNodes[index],
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  maxLength: 1,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    filled: true,
+                    fillColor: Colors.grey.shade50,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF10b981),
+                        width: 2,
+                      ),
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: (value) {
+                    if (value.isNotEmpty && index < 3) {
+                      FocusScope.of(context).requestFocus(_otpFocusNodes[index + 1]);
+                    }
+                    if (_otpControllers.every((c) => c.text.isNotEmpty)) {
+                      _verifyOtp();
+                    }
+                  },
+                  onTap: () {
+                    _otpControllers[index].selection = TextSelection.fromPosition(
+                      TextPosition(offset: _otpControllers[index].text.length),
+                    );
+                  },
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 32),
+        if (_isVerifying)
+          const CircularProgressIndicator(
+            color: Color(0xFF10b981),
+            strokeWidth: 2,
+          )
+        else if (_resendCooldown > 0)
+          Text(
+            'Resend code in ${_resendCooldown}s',
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 14,
+            ),
+          )
+        else
+          TextButton(
+            onPressed: _sendOtp,
+            child: const Text(
+              'Resend code',
+              style: TextStyle(
+                color: Color(0xFF10b981),
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: () {
+            setState(() {
+              _step = LoginStep.email;
+              for (var c in _otpControllers) {
+                c.clear();
+              }
+            });
+            _animateTransition();
+          },
+          child: Text(
+            '← Change email',
+            style: TextStyle(
+              color: Colors.grey.shade700,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
