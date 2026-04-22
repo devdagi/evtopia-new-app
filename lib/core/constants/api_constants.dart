@@ -10,7 +10,6 @@ class ApiConstants {
 
   static const String registerPath = '/api/registration';
   static const String loginPath = '/api/login';
-  static const String socialAuthPath = '/api/social-auth';
   static const String sendOtpPath = '/api/send-otp';
   static const String verifyOtpPath = '/api/verify-otp';
   static const String emailOtpSendPath = '/api/email-otp/send';

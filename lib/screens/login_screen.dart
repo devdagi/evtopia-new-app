@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import '../providers/auth_provider.dart';
 import '../widgets/auth_ui_common.dart';
@@ -17,9 +16,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
-  bool _googleInitialized = false;
-
   LoginStep _step = LoginStep.choose;
   bool _isSending = false;
   bool _isVerifying = false;
@@ -32,10 +28,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   int _resendCooldown = 0;
   Timer? _resendTimer;
-
-  // Public OAuth client id
-  static const String _googleClientId =
-      '365813639617-6kckpe5tk6728vfvj4lomt3ad8bm8plu.apps.googleusercontent.com';
 
   @override
   void dispose() {
@@ -60,69 +52,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         timer.cancel();
       }
     });
-  }
-
-  Future<void> _submitGoogle() async {
-    ref.read(authProvider.notifier).clearError();
-    if (!(_googleInitialized)) {
-      await _googleSignIn.initialize(
-        clientId: _googleClientId,
-        serverClientId: _googleClientId,
-      );
-      _googleInitialized = true;
-    }
-
-    GoogleSignInAccount account;
-    try {
-      account = await _googleSignIn.authenticate(scopeHint: ['email']);
-    } catch (_) {
-      ref
-          .read(authProvider.notifier)
-          .setError('Google sign-in was cancelled or failed. Please try again.');
-      return;
-    }
-
-    final authentication = account.authentication;
-    final idToken = authentication.idToken?.trim() ?? '';
-    String tokenToSend = '';
-    String tokenType = 'id_token';
-
-    if (idToken.isNotEmpty) {
-      tokenToSend = idToken;
-      tokenType = 'id_token';
-    }
-
-    if (tokenToSend.isEmpty) {
-      final scopes = <String>[
-        'https://www.googleapis.com/auth/userinfo.email',
-        'https://www.googleapis.com/auth/userinfo.profile',
-      ];
-      try {
-        final authorization = await account.authorizationClient
-            .authorizeScopes(scopes);
-        final fallbackAccessToken = authorization.accessToken.trim();
-        if (fallbackAccessToken.isNotEmpty) {
-          tokenToSend = fallbackAccessToken;
-          tokenType = 'access_token';
-        }
-      } catch (_) {
-        // Handled by empty-token guard below.
-      }
-    }
-
-    if (tokenToSend.isEmpty) {
-      ref.read(authProvider.notifier).setError(
-            'Google sign-in failed. No token was returned. Check Google OAuth client setup.',
-          );
-      return;
-    }
-
-    final result = await ref
-        .read(authProvider.notifier)
-        .loginWithGoogle(token: tokenToSend, tokenType: tokenType);
-    if (!mounted) return;
-    
-    _handleLoginSuccess(result);
   }
 
   Future<void> _sendOtp() async {
@@ -230,30 +159,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
 
                     if (_step == LoginStep.choose) ...[
-                      FilledButton.icon(
-                        icon: const Icon(Icons.g_mobiledata, size: 30),
-                        onPressed: authState.isLoading ? null : _submitGoogle,
-                        style: AuthUiCommon.primaryButtonStyle().copyWith(
-                          backgroundColor: WidgetStateProperty.all(Colors.white),
-                          foregroundColor: WidgetStateProperty.all(Colors.black87),
-                          side: WidgetStateProperty.all(const BorderSide(color: Colors.black12)),
-                        ),
-                        label: authState.isLoading
-                            ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Text('Continue with Google', style: TextStyle(fontSize: 16)),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(child: Container(height: 1, color: Colors.black12)),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Text('OR', style: TextStyle(color: Colors.black38, fontSize: 12)),
-                          ),
-                          Expanded(child: Container(height: 1, color: Colors.black12)),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
                       FilledButton.icon(
                         icon: const Icon(Icons.email_outlined, size: 20),
                         onPressed: authState.isLoading ? null : () => setState(() => _step = LoginStep.email),

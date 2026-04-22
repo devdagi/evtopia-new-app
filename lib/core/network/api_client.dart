@@ -151,12 +151,37 @@ class _AuthInterceptor extends Interceptor {
 
 /// Logs API requests/responses only in debug; never logs Authorization or tokens.
 class _ApiLogInterceptor extends Interceptor {
+  Map<String, dynamic> _safeHeaders(Map<String, dynamic> headers) {
+    final cleaned = <String, dynamic>{};
+    headers.forEach((key, value) {
+      final lower = key.toLowerCase();
+      if (lower == 'authorization' || lower == 'cookie' || lower == 'set-cookie') {
+        cleaned[key] = '***';
+      } else {
+        cleaned[key] = value;
+      }
+    });
+    return cleaned;
+  }
+
+  String _prettyData(dynamic data) {
+    if (data == null) return 'null';
+    if (data is FormData) {
+      final fields = data.fields.map((e) => '${e.key}=${e.value}').toList();
+      final files = data.files.map((e) => e.key).toList();
+      return 'FormData(fields: $fields, files: $files)';
+    }
+    return data.toString();
+  }
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     if (kDebugMode) {
       final uri = options.uri.toString();
       final q = options.queryParameters.isNotEmpty ? '?${options.queryParameters}' : '';
       debugPrint('[API] → ${options.method} $uri$q');
+      debugPrint('[API]   headers: ${_safeHeaders(options.headers)}');
+      debugPrint('[API]   body: ${_prettyData(options.data)}');
     }
     handler.next(options);
   }
@@ -166,6 +191,7 @@ class _ApiLogInterceptor extends Interceptor {
     if (kDebugMode) {
       final uri = response.requestOptions.uri.toString();
       debugPrint('[API] ← ${response.statusCode} $uri');
+      debugPrint('[API]   body: ${_prettyData(response.data)}');
     }
     handler.next(response);
   }
@@ -181,6 +207,10 @@ class _ApiLogInterceptor extends Interceptor {
       } else {
         debugPrint('[API] ✗ ERROR $uri');
         debugPrint('[API]    ${err.type} ${err.message}');
+        if (status != null) {
+          debugPrint('[API]    status: $status');
+        }
+        debugPrint('[API]    response: ${_prettyData(err.response?.data)}');
       }
     }
     handler.next(err);
