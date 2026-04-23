@@ -242,6 +242,8 @@ class HomeService {
         sellerEmail: main.sellerEmail,
         sellerPhone: main.sellerPhone,
         relatedProducts: related,
+        visitCount: main.visitCount,
+        favoritesCount: main.favoritesCount,
       );
     } on DioException catch (_) {
       return null;

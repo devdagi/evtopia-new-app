@@ -33,14 +33,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   double _minPrice = 0;
   double _maxPrice = 10000000;
   String? _sortBy;
+  String? _sortType;
   bool _sorting = false;
 
   static const _sortOptions = [
-    _SortOption('Newest',    'newest'),
-    _SortOption('Popular',   'popular_product'),
-    _SortOption('Most Liked','most_liked'),
-    _SortOption('Low → High','low_to_high'),
-    _SortOption('High → Low','heigh_to_low'),
+    _SortOption('Newest',    'newest',          null),
+    _SortOption('Popular',   null,              'popular_products'),
+    _SortOption('Most Liked','most_liked',      null),
+    _SortOption('Low → High','low_to_high',     null),
+    _SortOption('High → Low','heigh_to_low',    null),
   ];
 
   @override
@@ -70,8 +71,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final res = await ref.read(homeServiceProvider).getProducts(
       page: _page, perPage: _perPage,
       search: _search, minPrice: _minPrice, maxPrice: _maxPrice,
-      sortBy: _sortBy,
-    );
+      sortBy: _sortBy, sortType: _sortType,`n    );
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -90,8 +90,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final res = await ref.read(homeServiceProvider).getProducts(
       page: _page, perPage: _perPage,
       search: _search, minPrice: _minPrice, maxPrice: _maxPrice,
-      sortBy: _sortBy,
-    );
+      sortBy: _sortBy, sortType: _sortType,`n    );
     if (!mounted) return;
     setState(() {
       _loadingMore = false;
@@ -240,19 +239,27 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                           final active = _sortBy == opt.value;
                           return GestureDetector(
                             onTap: () {
-                              setState(() => _sortBy = active ? null : opt.value);
+                              final active = _sortBy == opt.sortBy && _sortType == opt.sortType;
+                              setState(() {
+                                _sortBy = active ? null : opt.sortBy;
+                                _sortType = active ? null : opt.sortType;
+                              });
                               _load(sorting: true);
                             },
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                               decoration: BoxDecoration(
-                                color: active ? _green : cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                                color: (_sortBy == opt.sortBy && _sortType == opt.sortType && (opt.sortBy != null || opt.sortType != null))
+                                    ? _green
+                                    : cs.surfaceContainerHighest.withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(opt.label,
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: active ? Colors.white : cs.onSurfaceVariant,
+                                  color: (_sortBy == opt.sortBy && _sortType == opt.sortType && (opt.sortBy != null || opt.sortType != null))
+                                      ? Colors.white
+                                      : cs.onSurfaceVariant,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -283,7 +290,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             crossAxisCount: 2,
                             crossAxisSpacing: 14,
                             mainAxisSpacing: 14,
-                            childAspectRatio: 0.65,
+                            childAspectRatio: 0.72,
                           ),
                           itemCount: _products.length + (_loadingMore || _products.length < _total ? 1 : 0),
                           itemBuilder: (ctx, i) {
@@ -315,9 +322,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
 // ── Sort option model ────────────────────────────────────────────
 class _SortOption {
-  const _SortOption(this.label, this.value);
+  const _SortOption(this.label, this.sortBy, this.sortType);
   final String label;
-  final String value;
+  final String? sortBy;
+  final String? sortType;
 }
 
 // ── EV Card ──────────────────────────────────────────────────────
@@ -351,7 +359,7 @@ class _EvCard extends StatelessWidget {
           children: [
             // Image
             Expanded(
-              flex: 11,
+              flex: 14,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -400,64 +408,101 @@ class _EvCard extends StatelessWidget {
                       ),
                     ),
                   ),
+
+                  // Stats row — bottom of image
+                  Positioned(
+                    bottom: 0, left: 0, right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent],
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          if (product.visitCount != null && product.visitCount! > 0) ...[
+                            const Icon(Icons.visibility_rounded, size: 11, color: Colors.white70),
+                            const SizedBox(width: 3),
+                            Text(
+                              product.visitCount! > 999
+                                  ? '${(product.visitCount! / 1000).toStringAsFixed(1)}k'
+                                  : '${product.visitCount}',
+                              style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (product.favoritesCount != null && product.favoritesCount! > 0) ...[
+                            const Icon(Icons.favorite_rounded, size: 11, color: Color(0xFFEF9A9A)),
+                            const SizedBox(width: 3),
+                            Text(
+                              product.favoritesCount! > 999
+                                  ? '${(product.favoritesCount! / 1000).toStringAsFixed(1)}k'
+                                  : '${product.favoritesCount}',
+                              style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
 
             // Info
-            Expanded(
-              flex: 9,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${product.brand ?? ''} ${product.model ?? product.name}'.trim(),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: -0.4, height: 1.2,
+                    ),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  if (product.year != null || product.drivingRange != null)
                     Text(
-                      '${product.brand ?? ''} ${product.model ?? product.name}'.trim(),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: -0.4, height: 1.2,
+                      [if (product.year != null) '${product.year}', if (product.drivingRange != null) product.drivingRange!].join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.45), fontSize: 10, fontWeight: FontWeight.w600,
                       ),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
-                    if (product.year != null || product.drivingRange != null)
-                      Text(
-                        [if (product.year != null) '${product.year}', if (product.drivingRange != null) product.drivingRange!].join(' · '),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.45), fontSize: 10, fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          price.toStringAsFixed(0),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: -0.6,
+                          ),
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
                       ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            price.toStringAsFixed(0),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: -0.6,
-                            ),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                          ),
+                      Text(' ETB',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: _green, fontWeight: FontWeight.w800, fontSize: 9,
                         ),
-                        Text(' ETB',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: _green, fontWeight: FontWeight.w800, fontSize: 9,
-                          ),
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  if (hasDiscount)
+                    Text('ETB ${product.price.toStringAsFixed(0)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.3),
+                        decoration: TextDecoration.lineThrough, fontSize: 10,
+                      ),
                     ),
-                    if (hasDiscount)
-                      Text('ETB ${product.price.toStringAsFixed(0)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.3),
-                          decoration: TextDecoration.lineThrough, fontSize: 10,
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
             ),
           ],

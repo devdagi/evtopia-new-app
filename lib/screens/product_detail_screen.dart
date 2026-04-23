@@ -65,6 +65,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     _ProductImageSection(
                       thumbnails: product.thumbnails,
                       productName: product.name,
+                      visitCount: product.visitCount,
+                      favoritesCount: product.favoritesCount,
                     ),
                     const SizedBox(height: 16),
                     _ProductDescriptionCard(
@@ -463,10 +465,17 @@ class _SocialPlatformIcon extends StatelessWidget {
 }
 
 class _ProductImageSection extends StatefulWidget {
-  const _ProductImageSection({required this.thumbnails, required this.productName});
+  const _ProductImageSection({
+    required this.thumbnails,
+    required this.productName,
+    this.visitCount,
+    this.favoritesCount,
+  });
 
   final List<String> thumbnails;
   final String productName;
+  final int? visitCount;
+  final int? favoritesCount;
 
   @override
   State<_ProductImageSection> createState() => _ProductImageSectionState();
@@ -536,7 +545,7 @@ class _ProductImageSectionState extends State<_ProductImageSection> {
               );
             },
           ),
-          // Gradient overlay for better text visibility if we add any
+          // Gradient overlay
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -555,6 +564,30 @@ class _ProductImageSectionState extends State<_ProductImageSection> {
               ),
             ),
           ),
+
+          // Stats overlay — bottom left
+          if ((widget.visitCount ?? 0) > 0 || (widget.favoritesCount ?? 0) > 0)
+            Positioned(
+              bottom: 14,
+              left: 14,
+              child: Row(
+                children: [
+                  if ((widget.visitCount ?? 0) > 0) ...[
+                    _StatBadge(
+                      icon: Icons.visibility_rounded,
+                      value: widget.visitCount!,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if ((widget.favoritesCount ?? 0) > 0)
+                    _StatBadge(
+                      icon: Icons.favorite_rounded,
+                      value: widget.favoritesCount!,
+                      iconColor: const Color(0xFFEF9A9A),
+                    ),
+                ],
+              ),
+            ),
           if (thumbnails.length > 1) ...[
             Positioned(
               top: 20,
@@ -754,6 +787,44 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StatBadge extends StatelessWidget {
+  const _StatBadge({required this.icon, required this.value, this.iconColor = Colors.white70});
+  final IconData icon;
+  final int value;
+  final Color iconColor;
+
+  String get _label => value > 999 ? '${(value / 1000).toStringAsFixed(1)}k' : '$value';
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF2E7D32).withValues(alpha: 0.75),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: iconColor),
+              const SizedBox(width: 4),
+              Text(_label,
+                style: const TextStyle(
+                  color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

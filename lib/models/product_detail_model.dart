@@ -70,6 +70,8 @@ class ProductDetailModel {
     this.sellerEmail,
     this.sellerPhone,
     this.relatedProducts = const [],
+    this.visitCount,
+    this.favoritesCount,
   });
 
   final int id;
@@ -94,6 +96,8 @@ class ProductDetailModel {
   final String? sellerEmail;
   final String? sellerPhone;
   final List<RelatedProductModel> relatedProducts;
+  final int? visitCount;
+  final int? favoritesCount;
 
   bool get isUserListing => shopId == null && (sellerEmail != null || sellerPhone != null);
 
@@ -156,6 +160,8 @@ class ProductDetailModel {
       sellerEmail: sellerEmail,
       sellerPhone: sellerPhone,
       relatedProducts: const [],
+      visitCount: json['visit_count'] != null ? _int(json['visit_count']) : null,
+      favoritesCount: json['total_favorites'] != null ? _int(json['total_favorites']) : null,
     );
   }
 }
