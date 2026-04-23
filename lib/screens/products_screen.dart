@@ -33,15 +33,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   double _minPrice = 0;
   double _maxPrice = 10000000;
   String? _sortBy;
-  String? _sortType;
   bool _sorting = false;
 
   static const _sortOptions = [
-    _SortOption('Newest',    'newest',          null),
-    _SortOption('Popular',   null,              'popular_products'),
-    _SortOption('Most Liked','most_liked',      null),
-    _SortOption('Low → High','low_to_high',     null),
-    _SortOption('High → Low','heigh_to_low',    null),
+    _SortOption('Newest',     'newest'),
+    _SortOption('Popular',    'popular_product'),
+    _SortOption('Most Liked', 'most_liked'),
+    _SortOption('Low → High', 'low_to_high'),
+    _SortOption('High → Low', 'heigh_to_low'),
   ];
 
   @override
@@ -238,13 +237,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                         separatorBuilder: (_, __) => const SizedBox(width: 8),
                         itemBuilder: (_, i) {
                           final opt = _sortOptions[i];
-                          final active = _sortBy == opt.value;
+                          final active = _sortBy == opt.sortBy;
                           return GestureDetector(
                             onTap: () {
-                              final active = _sortBy == opt.sortBy && _sortType == opt.sortType;
+                              final active = _sortBy == opt.sortBy;
                               setState(() {
                                 _sortBy = active ? null : opt.sortBy;
-                                _sortType = active ? null : opt.sortType;
                               });
                               _load(sorting: true);
                             },
@@ -252,14 +250,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                               duration: const Duration(milliseconds: 200),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                               decoration: BoxDecoration(
-                                color: (_sortBy == opt.sortBy && _sortType == opt.sortType && (opt.sortBy != null || opt.sortType != null))
+                                color: _sortBy == opt.sortBy
                                     ? _green
                                     : cs.surfaceContainerHighest.withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(opt.label,
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: (_sortBy == opt.sortBy && _sortType == opt.sortType && (opt.sortBy != null || opt.sortType != null))
+                                  color: _sortBy == opt.sortBy
                                       ? Colors.white
                                       : cs.onSurfaceVariant,
                                   fontWeight: FontWeight.w700,
@@ -324,10 +322,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
 // ── Sort option model ────────────────────────────────────────────
 class _SortOption {
-  const _SortOption(this.label, this.sortBy, this.sortType);
+  const _SortOption(this.label, this.sortBy);
   final String label;
-  final String? sortBy;
-  final String? sortType;
+  final String sortBy;
 }
 
 // ── EV Card ──────────────────────────────────────────────────────
