@@ -17,8 +17,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   LoginStep _step = LoginStep.choose;
   bool _isSending = false;
   bool _isVerifying = false;
+  bool _emailFocused = false;
 
   final TextEditingController _emailController = TextEditingController();
+  final FocusNode _emailFocusNode = FocusNode();
   final List<TextEditingController> _otpControllers = 
       List.generate(4, (index) => TextEditingController());
   final List<FocusNode> _otpFocusNodes = 
@@ -29,8 +31,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   
   late AnimationController _fadeController;
   late AnimationController _slideController;
+  late AnimationController _stepSlideController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
+  late Animation<Offset> _stepSlideAnimation;
+  late Animation<double> _stepFadeAnimation;
 
   @override
   void initState() {
@@ -43,6 +48,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       duration: const Duration(milliseconds: 500),
       vsync: this,
     );
+    _stepSlideController = AnimationController(
+      duration: const Duration(milliseconds: 450),
+      vsync: this,
+    );
     
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
@@ -51,17 +60,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       begin: const Offset(0, 0.1),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+
+    _stepSlideAnimation = Tween<Offset>(
+      begin: const Offset(0.3, 0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _stepSlideController, curve: Curves.easeOutCubic));
+    _stepFadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _stepSlideController, curve: Curves.easeOut),
+    );
     
     _fadeController.forward();
     _slideController.forward();
+    _stepSlideController.value = 1.0;
+
+    _emailFocusNode.addListener(() {
+      setState(() => _emailFocused = _emailFocusNode.hasFocus);
+    });
   }
 
   @override
   void dispose() {
     _resendTimer?.cancel();
     _emailController.dispose();
+    _emailFocusNode.dispose();
     _fadeController.dispose();
     _slideController.dispose();
+    _stepSlideController.dispose();
     for (var c in _otpControllers) {
       c.dispose();
     }
@@ -76,6 +100,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _slideController.reset();
     _fadeController.forward();
     _slideController.forward();
+  }
+
+  void _animateStepIn() {
+    _stepSlideController.reset();
+    _stepSlideController.forward();
   }
 
   void _startResendCooldown() {
@@ -112,6 +141,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         }
       });
       _animateTransition();
+      _animateStepIn();
       _startResendCooldown();
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted) FocusScope.of(context).requestFocus(_otpFocusNodes[0]);
@@ -253,6 +283,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                             onTap: () {
                               setState(() => _step = LoginStep.email);
                               _animateTransition();
+                              _animateStepIn();
                             },
                             borderRadius: BorderRadius.circular(16),
                             child: Padding(
@@ -318,9 +349,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       case LoginStep.choose:
         return _buildChooseStep(theme);
       case LoginStep.email:
-        return _buildEmailStep(theme);
+        return SlideTransition(
+          position: _stepSlideAnimation,
+          child: FadeTransition(
+            opacity: _stepFadeAnimation,
+            child: _buildEmailStep(theme),
+          ),
+        );
       case LoginStep.otp:
-        return _buildOtpStep(theme);
+        return SlideTransition(
+          position: _stepSlideAnimation,
+          child: FadeTransition(
+            opacity: _stepFadeAnimation,
+            child: _buildOtpStep(theme),
+          ),
+        );
     }
   }
 
@@ -379,6 +422,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         const SizedBox(height: 40),
         TextField(
           controller: _emailController,
+          focusNode: _emailFocusNode,
           keyboardType: TextInputType.emailAddress,
           autofocus: true,
           textAlign: TextAlign.center,
@@ -393,22 +437,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               fontWeight: FontWeight.normal,
             ),
             filled: true,
-            fillColor: Colors.grey.shade50,
+            fillColor: _emailFocused
+                ? const Color(0xFF10b981).withValues(alpha: 0.06)
+                : Colors.grey.shade50,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
+              borderSide: BorderSide(
+                color: Colors.grey.shade200,
+                width: 1.5,
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(
+                color: Colors.grey.shade200,
+                width: 1.5,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(
                 color: Color(0xFF10b981),
-                width: 2,
+                width: 2.5,
               ),
             ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 24,
               vertical: 20,
             ),
+            suffixIcon: _emailFocused
+                ? const Icon(Icons.email_outlined, color: Color(0xFF10b981), size: 20)
+                : null,
           ),
           onSubmitted: (_) => _sendOtp(),
         ),
@@ -450,6 +509,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           onPressed: () {
             setState(() => _step = LoginStep.choose);
             _animateTransition();
+            _animateStepIn();
           },
           child: Text(
             '← Back',
@@ -586,6 +646,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               }
             });
             _animateTransition();
+            _animateStepIn();
           },
           child: Text(
             '← Change email',

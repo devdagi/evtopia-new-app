@@ -42,12 +42,14 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
         ref.invalidate(homeDataProvider);
         ref.invalidate(productsProvider);
         ref.invalidate(latestProductsProvider);
+        ref.invalidate(topLikedProductsProvider);
         if (user != null) {
           ref.read(notificationProvider.notifier).refreshUnreadCount(user.id);
         }
         await ref.read(homeDataProvider.future);
         await ref.read(productsProvider.future);
         await ref.read(latestProductsProvider.future);
+        await ref.read(topLikedProductsProvider.future);
       },
       child: homeAsync.when(
         data: (data) => _Content(data: data),
@@ -136,6 +138,14 @@ class _Content extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _PopularProductsSection(products: d.popularProducts),
+          ),
+        ),
+        SliverToBoxAdapter(child: SizedBox(height: 32)),
+        // Top Liked EVs section
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _TopLikedSection(),
           ),
         ),
         SliverToBoxAdapter(child: SizedBox(height: 32)),
@@ -1013,6 +1023,200 @@ class _PostCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Top Liked EVs section — fetches products sorted by most_liked (favorites_count desc).
+class _TopLikedSection extends ConsumerWidget {
+  const _TopLikedSection();
+
+  static const double _sectionHeight = 220;
+  static const Color _rose = Color(0xFFE53935);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(topLikedProductsProvider);
+    return async.when(
+      data: (res) {
+        if (res == null || res.products.isEmpty) return const SizedBox.shrink();
+        final products = res.products.take(10).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionHeader(
+              title: 'Top Liked EV\'s',
+              subtitle: 'Most loved by the community',
+              trailing: Icon(Icons.favorite_rounded, color: _rose, size: 20),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: _sectionHeight,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: products.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, i) {
+                  final product = products[i];
+                  return RepaintBoundary(
+                    child: _TopLikedCard(
+                      product: product,
+                      rank: i + 1,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (ctx) => ProductDetailScreen(productId: product.id),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: const [
+          _SectionHeader(title: "Top Liked EV's", subtitle: 'Most loved by the community'),
+          SizedBox(height: 14),
+          SizedBox(
+            height: _sectionHeight,
+            child: SkeletonHorizontalCards(cardWidth: 180, cardHeight: 220, itemCount: 4),
+          ),
+        ],
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _TopLikedCard extends StatelessWidget {
+  const _TopLikedCard({required this.product, required this.rank, required this.onTap});
+
+  final ProductModel product;
+  final int rank;
+  final VoidCallback onTap;
+
+  static const double _cardWidth = 180;
+  static const Color _rose = Color(0xFFE53935);
+
+  @override
+  Widget build(BuildContext context, ) {
+    final theme = Theme.of(context);
+    final url = imageUrl(product.thumbnail);
+
+    return SizedBox(
+      width: _cardWidth,
+      child: Material(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        elevation: 0,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: AspectRatio(
+                  aspectRatio: 1.35,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      url.isEmpty
+                          ? ColoredBox(
+                              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                              child: Icon(Icons.electric_car_rounded, size: 48,
+                                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
+                            )
+                          : OptimizedNetworkImage(
+                              url: url, cacheWidth: 180, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => ColoredBox(
+                                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                child: Icon(Icons.broken_image_outlined, size: 40,
+                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                              ),
+                            ),
+                      // Heart + likes badge
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.favorite_rounded, color: _rose, size: 12),
+                              const SizedBox(width: 3),
+                              Text(
+                                '${product.isFavorite ? '❤' : ''}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: _rose, fontWeight: FontWeight.w800, fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Rank badge
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: _rose,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Text(
+                              '#$rank',
+                              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, fontSize: 13),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${product.price.toStringAsFixed(0)} ETB',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF2E7D32),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -18,6 +18,7 @@ class ProductModel {
     this.peakPower,
     this.accelerationTime,
     this.isFavorite = false,
+    this.favoritesCount,
     this.createdAt,
   });
 
@@ -44,6 +45,8 @@ class ProductModel {
   final String? accelerationTime;
   /// Whether the current user has favorited this product.
   final bool isFavorite;
+  /// Number of users who liked/favorited this product.
+  final int? favoritesCount;
   /// The date the product was posted.
   final String? createdAt;
 
@@ -65,6 +68,7 @@ class ProductModel {
     String? peakPower,
     String? accelerationTime,
     bool? isFavorite,
+    int? favoritesCount,
     String? createdAt,
   }) {
     return ProductModel(
@@ -85,6 +89,7 @@ class ProductModel {
       peakPower: peakPower ?? this.peakPower,
       accelerationTime: accelerationTime ?? this.accelerationTime,
       isFavorite: isFavorite ?? this.isFavorite,
+      favoritesCount: favoritesCount ?? this.favoritesCount,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -117,6 +122,7 @@ class ProductModel {
       peakPower: _str(json['peak_power']),
       accelerationTime: _str(json['acceleration_time']),
       isFavorite: json['is_favorite'] == true,
+      favoritesCount: json['favorites_count'] != null ? _int(json['favorites_count']) : null,
       createdAt: _str(json['created_at']),
     );
   }

@@ -47,6 +47,18 @@ final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
       );
 });
 
+/// Top 10 most liked EVs for home page (GET /api/products with sort_by=most_liked).
+final topLikedProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
+  return ref.watch(homeServiceProvider).getProducts(
+        page: 1,
+        perPage: 10,
+        search: '',
+        minPrice: 0,
+        maxPrice: 10000000,
+        sortBy: 'most_liked',
+      );
+});
+
 /// Request a tab switch from child screens. Set to desired index (0-3); MainShellScreen listens and resets to null.
 final mainTabRequestNotifier = ValueNotifier<int?>(null);
 
