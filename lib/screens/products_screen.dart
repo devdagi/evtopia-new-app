@@ -71,7 +71,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final res = await ref.read(homeServiceProvider).getProducts(
       page: _page, perPage: _perPage,
       search: _search, minPrice: _minPrice, maxPrice: _maxPrice,
-      sortBy: _sortBy, sortType: _sortType,`n    );
+      sortBy: _sortBy,
+    );
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -90,7 +91,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final res = await ref.read(homeServiceProvider).getProducts(
       page: _page, perPage: _perPage,
       search: _search, minPrice: _minPrice, maxPrice: _maxPrice,
-      sortBy: _sortBy, sortType: _sortType,`n    );
+      sortBy: _sortBy,
+    );
     if (!mounted) return;
     setState(() {
       _loadingMore = false;
@@ -626,3 +628,5 @@ class _FilterSheet extends StatelessWidget {
     );
   }
 }
+
+
