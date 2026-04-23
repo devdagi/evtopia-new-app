@@ -1035,7 +1035,6 @@ class _TopLikedSection extends ConsumerWidget {
   const _TopLikedSection();
 
   static const double _sectionHeight = 220;
-  static const Color _rose = Color(0xFFE53935);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1048,9 +1047,9 @@ class _TopLikedSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionHeader(
-              title: 'Top Liked EV\'s',
+              title: "Top Liked EV's",
               subtitle: 'Most loved by the community',
-              trailing: Icon(Icons.favorite_rounded, color: _rose, size: 20),
+              trailing: const Icon(Icons.favorite_rounded, color: Color(0xFFE57373), size: 18),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -1102,19 +1101,21 @@ class _TopLikedCard extends StatelessWidget {
   final VoidCallback onTap;
 
   static const double _cardWidth = 180;
-  static const Color _rose = Color(0xFFE53935);
 
   @override
-  Widget build(BuildContext context, ) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final url = imageUrl(product.thumbnail);
+    final likes = product.favoritesCount ?? 0;
 
     return SizedBox(
       width: _cardWidth,
       child: Material(
-        color: theme.colorScheme.surface,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         elevation: 0,
+        shadowColor: Colors.black.withValues(alpha: 0.06),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
@@ -1122,6 +1123,7 @@ class _TopLikedCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Image
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                 child: AspectRatio(
@@ -1131,60 +1133,61 @@ class _TopLikedCard extends StatelessWidget {
                     children: [
                       url.isEmpty
                           ? ColoredBox(
-                              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                              child: Icon(Icons.electric_car_rounded, size: 48,
-                                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
+                              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                              child: Icon(Icons.electric_car_rounded, size: 40,
+                                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
                             )
                           : OptimizedNetworkImage(
                               url: url, cacheWidth: 180, fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => ColoredBox(
-                                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                                child: Icon(Icons.broken_image_outlined, size: 40,
-                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                child: Icon(Icons.broken_image_outlined, size: 36,
+                                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
                               ),
                             ),
-                      // Heart + likes badge
+
+                      // Rank — subtle top-left
                       Positioned(
-                        top: 8,
-                        right: 8,
+                        top: 8, left: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '#$rank',
+                            style: const TextStyle(
+                              color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Likes count — top-right
+                      Positioned(
+                        top: 8, right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(20),
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)],
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 4)],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.favorite_rounded, color: _rose, size: 12),
+                              const Icon(Icons.favorite_rounded, color: Color(0xFFE57373), size: 11),
                               const SizedBox(width: 3),
                               Text(
-                                '${product.isFavorite ? '❤' : ''}',
+                                likes > 999 ? '${(likes / 1000).toStringAsFixed(1)}k' : '$likes',
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: _rose, fontWeight: FontWeight.w800, fontSize: 10,
+                                  color: colorScheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 10,
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                      ),
-                      // Rank badge
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: _rose,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Text(
-                              '#$rank',
-                              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
-                            ),
                           ),
                         ),
                       ),
@@ -1192,6 +1195,8 @@ class _TopLikedCard extends StatelessWidget {
                   ),
                 ),
               ),
+
+              // Info
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
                 child: Column(
@@ -1199,11 +1204,13 @@ class _TopLikedCard extends StatelessWidget {
                   children: [
                     Text(
                       product.name,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700, fontSize: 13, height: 1.2,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       '${product.price.toStringAsFixed(0)} ETB',
                       style: theme.textTheme.bodySmall?.copyWith(
