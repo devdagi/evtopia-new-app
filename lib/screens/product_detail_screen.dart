@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/api_constants.dart';
 import '../models/contact_us_model.dart';
 import '../models/product_detail_model.dart';
+import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
@@ -1515,7 +1516,7 @@ class _SimilarProductCard extends StatelessWidget {
   }
 }
 
-class _ContactBottomBar extends StatelessWidget {
+class _ContactBottomBar extends ConsumerStatefulWidget {
   const _ContactBottomBar({
     required this.product,
     required this.contactAsync,
@@ -1524,10 +1525,44 @@ class _ContactBottomBar extends StatelessWidget {
   final ProductDetailModel product;
   final AsyncValue<ContactUsModel?> contactAsync;
 
+  @override
+  ConsumerState<_ContactBottomBar> createState() => _ContactBottomBarState();
+}
+
+class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
   static const _primaryGreen = Color(0xFF2E7D32);
+  late bool _liked;
+  bool _liking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _liked = false; // product detail model doesn't carry is_favorite; default false
+  }
+
+  Future<void> _toggleLike() async {
+    if (_liking) return;
+    final auth = ref.read(authProvider);
+    if (!auth.isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login to like this EV'), behavior: SnackBarBehavior.floating),
+      );
+      return;
+    }
+    setState(() { _liking = true; _liked = !_liked; });
+    try {
+      await ref.read(homeServiceProvider).toggleFavorite(widget.product.id);
+    } catch (_) {
+      setState(() => _liked = !_liked); // revert on error
+    } finally {
+      if (mounted) setState(() => _liking = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+    final contactAsync = widget.contactAsync;
     return Container(
       padding: EdgeInsets.only(
         left: 20,
@@ -1545,18 +1580,41 @@ class _ContactBottomBar extends StatelessWidget {
           ),
         ],
       ),
-      child: contactAsync.when(
-        data: (contact) {
-          // Like Laravel: always prefer seller/publisher contact when available;
-          // fall back to global Contact Us only when product has no seller info.
-          final hasSellerContact = (product.sellerPhone != null && product.sellerPhone!.isNotEmpty) ||
-              (product.sellerEmail != null && product.sellerEmail!.isNotEmpty);
-          final phone = hasSellerContact ? (product.sellerPhone ?? '') : (contact?.data.phone ?? '');
-          final email = hasSellerContact ? (product.sellerEmail ?? '') : (contact?.data.email ?? '');
-          return Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
+      child: Row(
+        children: [
+          // Like button
+          GestureDetector(
+            onTap: _toggleLike,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: _liked ? const Color(0xFFFFEBEE) : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _liked ? const Color(0xFFE57373) : Colors.transparent,
+                ),
+              ),
+              child: _liking
+                  ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFE57373))))
+                  : Icon(
+                      _liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: _liked ? const Color(0xFFE57373) : Theme.of(context).colorScheme.onSurfaceVariant,
+                      size: 24,
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          // Contact button
+          Expanded(
+            child: contactAsync.when(
+              data: (contact) {
+                final hasSellerContact = (product.sellerPhone != null && product.sellerPhone!.isNotEmpty) ||
+                    (product.sellerEmail != null && product.sellerEmail!.isNotEmpty);
+                final phone = hasSellerContact ? (product.sellerPhone ?? '') : (contact?.data.phone ?? '');
+                final email = hasSellerContact ? (product.sellerEmail ?? '') : (contact?.data.email ?? '');
+                return OutlinedButton.icon(
                   onPressed: () => _showContactSheet(context, phone: phone, email: email, contact: contact, isSeller: hasSellerContact),
                   icon: const Icon(Icons.contact_phone_rounded, size: 22),
                   label: Text(hasSellerContact ? 'Contact Seller' : 'Contact Us'),
@@ -1564,48 +1622,25 @@ class _ContactBottomBar extends StatelessWidget {
                     foregroundColor: _primaryGreen,
                     side: const BorderSide(color: _primaryGreen),
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                ),
-              ),
-            ],
-          );
-        },
-        loading: () => const Center(child: SizedBox(width: 48, height: 48, child: CircularProgressIndicator())),
-        error: (_, __) => Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  final hasSeller = (product.sellerPhone != null && product.sellerPhone!.isNotEmpty) ||
-                      (product.sellerEmail != null && product.sellerEmail!.isNotEmpty);
-                  _showContactSheet(
-                    context,
-                    phone: product.sellerPhone ?? '',
-                    email: product.sellerEmail ?? '',
-                    contact: null,
-                    isSeller: hasSeller,
-                  );
-                },
+                );
+              },
+              loading: () => const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+              error: (_, __) => OutlinedButton.icon(
+                onPressed: () => _showContactSheet(context, phone: product.sellerPhone ?? '', email: product.sellerEmail ?? '', contact: null, isSeller: product.sellerPhone != null),
                 icon: const Icon(Icons.contact_phone_rounded, size: 22),
-                label: Text((product.sellerPhone != null && product.sellerPhone!.isNotEmpty) ||
-                        (product.sellerEmail != null && product.sellerEmail!.isNotEmpty)
-                    ? 'Contact Seller'
-                    : 'Contact Us'),
+                label: const Text('Contact Seller'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _primaryGreen,
                   side: const BorderSide(color: _primaryGreen),
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1710,7 +1745,7 @@ class _ContactBottomBar extends StatelessWidget {
                       final uri = Uri(
                         scheme: 'mailto',
                         path: email,
-                        query: 'subject=Enquiry: ${Uri.encodeComponent(product.name)}',
+                        query: 'subject=Enquiry: ${Uri.encodeComponent(widget.product.name)}',
                       );
                       if (await canLaunchUrl(uri)) {
                         await launchUrl(uri, mode: LaunchMode.externalApplication);

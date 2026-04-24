@@ -15,11 +15,11 @@ class CompleteProfileScreen extends ConsumerStatefulWidget {
 
 class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   int _currentStep = 0; // 0: name, 1: country, 2: phone
-  
+
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _phoneCodeController = TextEditingController(text: '+251');
-  
+
   String? _selectedCountry;
   bool _isSubmitting = false;
 
@@ -33,7 +33,6 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
 
   void _nextStep() {
     if (_currentStep == 0) {
-      // Validate name
       if (_nameController.text.trim().isEmpty || _nameController.text.trim().length < 2) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please enter your full name')),
@@ -42,75 +41,94 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       }
       setState(() => _currentStep = 1);
     } else if (_currentStep == 1) {
-      // Validate country
       if (_selectedCountry == null || _selectedCountry!.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please select your country')),
         );
         return;
       }
-      // Update phone code based on country
       _updatePhoneCodeForCountry(_selectedCountry!);
       setState(() => _currentStep = 2);
     }
   }
 
   void _previousStep() {
-    if (_currentStep > 0) {
-      setState(() => _currentStep--);
-    }
+    if (_currentStep > 0) setState(() => _currentStep--);
   }
 
   void _updatePhoneCodeForCountry(String country) {
-    // Map of countries to phone codes
-    final Map<String, String> countryPhoneCodes = {
-      'Ethiopia': '+251',
-      'United States': '+1',
-      'United Kingdom': '+44',
-      'Canada': '+1',
-      'Australia': '+61',
-      'Germany': '+49',
-      'France': '+33',
-      'Italy': '+39',
-      'Spain': '+34',
-      'India': '+91',
-      'China': '+86',
-      'Japan': '+81',
-      'South Korea': '+82',
-      'Brazil': '+55',
-      'Mexico': '+52',
-      'South Africa': '+27',
-      'Kenya': '+254',
-      'Nigeria': '+234',
-      'Egypt': '+20',
-      // Add more as needed
+    const Map<String, String> d = {
+      'Afghanistan':'+93','Albania':'+355','Algeria':'+213','Andorra':'+376',
+      'Angola':'+244','Antigua and Barbuda':'+1268','Argentina':'+54','Armenia':'+374',
+      'Australia':'+61','Austria':'+43','Azerbaijan':'+994','Bahamas':'+1242',
+      'Bahrain':'+973','Bangladesh':'+880','Barbados':'+1246','Belarus':'+375',
+      'Belgium':'+32','Belize':'+501','Benin':'+229','Bhutan':'+975',
+      'Bolivia':'+591','Bosnia and Herzegovina':'+387','Botswana':'+267',
+      'Brazil':'+55','Brunei':'+673','Bulgaria':'+359','Burkina Faso':'+226',
+      'Burundi':'+257','Cabo Verde':'+238','Cambodia':'+855','Cameroon':'+237',
+      'Canada':'+1','Central African Republic':'+236','Chad':'+235','Chile':'+56',
+      'China':'+86','Colombia':'+57','Comoros':'+269','Congo':'+242',
+      'Costa Rica':'+506','Croatia':'+385','Cuba':'+53','Cyprus':'+357',
+      'Czech Republic':'+420','Denmark':'+45','Djibouti':'+253','Dominica':'+1767',
+      'Dominican Republic':'+1809','Ecuador':'+593','Egypt':'+20','El Salvador':'+503',
+      'Equatorial Guinea':'+240','Eritrea':'+291','Estonia':'+372','Eswatini':'+268',
+      'Ethiopia':'+251','Fiji':'+679','Finland':'+358','France':'+33',
+      'Gabon':'+241','Gambia':'+220','Georgia':'+995','Germany':'+49',
+      'Ghana':'+233','Greece':'+30','Grenada':'+1473','Guatemala':'+502',
+      'Guinea':'+224','Guinea-Bissau':'+245','Guyana':'+592','Haiti':'+509',
+      'Honduras':'+504','Hungary':'+36','Iceland':'+354','India':'+91',
+      'Indonesia':'+62','Iran':'+98','Iraq':'+964','Ireland':'+353',
+      'Israel':'+972','Italy':'+39','Jamaica':'+1876','Japan':'+81',
+      'Jordan':'+962','Kazakhstan':'+7','Kenya':'+254','Kiribati':'+686',
+      'Kuwait':'+965','Kyrgyzstan':'+996','Laos':'+856','Latvia':'+371',
+      'Lebanon':'+961','Lesotho':'+266','Liberia':'+231','Libya':'+218',
+      'Liechtenstein':'+423','Lithuania':'+370','Luxembourg':'+352',
+      'Madagascar':'+261','Malawi':'+265','Malaysia':'+60','Maldives':'+960',
+      'Mali':'+223','Malta':'+356','Marshall Islands':'+692','Mauritania':'+222',
+      'Mauritius':'+230','Mexico':'+52','Micronesia':'+691','Moldova':'+373',
+      'Monaco':'+377','Mongolia':'+976','Montenegro':'+382','Morocco':'+212',
+      'Mozambique':'+258','Myanmar':'+95','Namibia':'+264','Nauru':'+674',
+      'Nepal':'+977','Netherlands':'+31','New Zealand':'+64','Nicaragua':'+505',
+      'Niger':'+227','Nigeria':'+234','North Korea':'+850','North Macedonia':'+389',
+      'Norway':'+47','Oman':'+968','Pakistan':'+92','Palau':'+680',
+      'Palestine':'+970','Panama':'+507','Papua New Guinea':'+675','Paraguay':'+595',
+      'Peru':'+51','Philippines':'+63','Poland':'+48','Portugal':'+351',
+      'Qatar':'+974','Romania':'+40','Russia':'+7','Rwanda':'+250',
+      'Saint Kitts and Nevis':'+1869','Saint Lucia':'+1758',
+      'Saint Vincent and the Grenadines':'+1784','Samoa':'+685',
+      'San Marino':'+378','Sao Tome and Principe':'+239','Saudi Arabia':'+966',
+      'Senegal':'+221','Serbia':'+381','Seychelles':'+248','Sierra Leone':'+232',
+      'Singapore':'+65','Slovakia':'+421','Slovenia':'+386','Solomon Islands':'+677',
+      'Somalia':'+252','South Africa':'+27','South Korea':'+82','South Sudan':'+211',
+      'Spain':'+34','Sri Lanka':'+94','Sudan':'+249','Suriname':'+597',
+      'Sweden':'+46','Switzerland':'+41','Syria':'+963','Taiwan':'+886',
+      'Tajikistan':'+992','Tanzania':'+255','Thailand':'+66','Timor-Leste':'+670',
+      'Togo':'+228','Tonga':'+676','Trinidad and Tobago':'+1868','Tunisia':'+216',
+      'Turkey':'+90','Turkmenistan':'+993','Tuvalu':'+688','Uganda':'+256',
+      'Ukraine':'+380','United Arab Emirates':'+971','United Kingdom':'+44',
+      'United States':'+1','Uruguay':'+598','Uzbekistan':'+998','Vanuatu':'+678',
+      'Vatican City':'+39','Venezuela':'+58','Vietnam':'+84','Yemen':'+967',
+      'Zambia':'+260','Zimbabwe':'+263',
     };
-    
-    final code = countryPhoneCodes[country] ?? '+251';
-    _phoneCodeController.text = code;
+    _phoneCodeController.text = d[country] ?? '+251';
   }
 
   Future<void> _submitProfile() async {
-    // Validate phone
     if (_phoneController.text.trim().isEmpty || _phoneController.text.trim().length < 9) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a valid phone number')),
       );
       return;
     }
-
     setState(() => _isSubmitting = true);
-
     final success = await ref.read(authProvider.notifier).updateProfile(
       name: _nameController.text.trim(),
       phone: _phoneController.text.trim(),
       phoneCode: _phoneCodeController.text.trim(),
       country: _selectedCountry,
     );
-
     if (!mounted) return;
     setState(() => _isSubmitting = false);
-
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -119,13 +137,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
-      
-      // Small delay to show toast
       await Future.delayed(const Duration(milliseconds: 500));
-      
-      if (mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-      }
+      if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
     } else {
       final error = ref.read(authProvider).errorMessage ?? 'Failed to update profile';
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,13 +150,11 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
     return Scaffold(
       body: ModernBackground(
         child: SafeArea(
           child: Column(
             children: [
-              // Header
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -154,33 +165,18 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                         color: AuthUiCommon.primaryGreen.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.person_outline_rounded,
-                        size: 40,
-                        color: AuthUiCommon.primaryGreen,
-                      ),
+                      child: const Icon(Icons.person_outline_rounded, size: 40, color: AuthUiCommon.primaryGreen),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      'Complete Your Profile',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
+                    Text('Complete Your Profile',
+                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
-                    Text(
-                      'Just a few more details to get started',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+                    Text('Just a few more details to get started',
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      textAlign: TextAlign.center),
                   ],
                 ),
               ),
-
-              // Progress indicator
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 48),
                 child: Row(
@@ -193,33 +189,23 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 32),
-
-              // Form content
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0.1, 0),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      );
-                    },
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(begin: const Offset(0.1, 0), end: Offset.zero).animate(animation),
+                        child: child,
+                      ),
+                    ),
                     child: _buildStepContent(),
                   ),
                 ),
               ),
-
-              // Bottom buttons
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: _buildBottomButtons(),
@@ -231,36 +217,25 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     );
   }
 
-  Widget _buildProgressDot(int step) {
-    final isActive = _currentStep >= step;
-    return Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isActive ? AuthUiCommon.primaryGreen : Colors.grey.shade300,
-      ),
-    );
-  }
+  Widget _buildProgressDot(int step) => Container(
+    width: 12, height: 12,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: _currentStep >= step ? AuthUiCommon.primaryGreen : Colors.grey.shade300,
+    ),
+  );
 
-  Widget _buildProgressLine(int step) {
-    final isActive = _currentStep > step;
-    return Container(
-      height: 2,
-      color: isActive ? AuthUiCommon.primaryGreen : Colors.grey.shade300,
-    );
-  }
+  Widget _buildProgressLine(int step) => Container(
+    height: 2,
+    color: _currentStep > step ? AuthUiCommon.primaryGreen : Colors.grey.shade300,
+  );
 
   Widget _buildStepContent() {
     switch (_currentStep) {
-      case 0:
-        return _buildNameStep();
-      case 1:
-        return _buildCountryStep();
-      case 2:
-        return _buildPhoneStep();
-      default:
-        return const SizedBox.shrink();
+      case 0: return _buildNameStep();
+      case 1: return _buildCountryStep();
+      case 2: return _buildPhoneStep();
+      default: return const SizedBox.shrink();
     }
   }
 
@@ -269,12 +244,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       key: const ValueKey('name'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Full Name',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text('Full Name', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         TextField(
           controller: _nameController,
@@ -284,16 +254,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           decoration: InputDecoration(
             hintText: 'Enter your full name',
             prefixIcon: const Icon(Icons.person_outline_rounded),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2),
-            ),
+            filled: true, fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2)),
           ),
         ),
       ],
@@ -305,38 +268,19 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       key: const ValueKey('country'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Country',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text('Country', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           value: _selectedCountry,
           decoration: InputDecoration(
-            hintText: 'Search and select your country',
+            hintText: 'Select your country',
             prefixIcon: const Icon(Icons.public_rounded),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2),
-            ),
+            filled: true, fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2)),
           ),
-          items: Countries.all.map((country) {
-            return DropdownMenuItem(
-              value: country,
-              child: Text(country),
-            );
-          }).toList(),
-          onChanged: (value) {
-            setState(() => _selectedCountry = value);
-          },
+          items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+          onChanged: (v) => setState(() => _selectedCountry = v),
           isExpanded: true,
           menuMaxHeight: 300,
         ),
@@ -349,12 +293,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       key: const ValueKey('phone'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Phone Number',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text('Phone Number', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -366,12 +305,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
+                  filled: true, fillColor: Colors.grey.shade100,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                 ),
               ),
             ),
@@ -386,16 +321,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                 decoration: InputDecoration(
                   hintText: 'Enter phone number',
                   prefixIcon: const Icon(Icons.phone_android_rounded),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2),
-                  ),
+                  filled: true, fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2)),
                 ),
               ),
             ),
@@ -406,100 +334,37 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   }
 
   Widget _buildBottomButtons() {
+    final btnStyle = FilledButton.styleFrom(
+      backgroundColor: AuthUiCommon.primaryGreen,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    );
+    final outStyle = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      side: const BorderSide(color: AuthUiCommon.primaryGreen),
+    );
+
     if (_currentStep == 0) {
-      return FilledButton(
-        onPressed: _nextStep,
-        style: FilledButton.styleFrom(
-          backgroundColor: AuthUiCommon.primaryGreen,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        child: const Text(
-          'Continue',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-      );
-    } else if (_currentStep == 1) {
-      return Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: OutlinedButton(
-              onPressed: _previousStep,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                side: const BorderSide(color: AuthUiCommon.primaryGreen),
-              ),
-              child: const Text(
-                'Back',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 3,
-            child: FilledButton(
-              onPressed: _nextStep,
-              style: FilledButton.styleFrom(
-                backgroundColor: AuthUiCommon.primaryGreen,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: const Text(
-                'Continue',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ],
-      );
-    } else {
-      return Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: OutlinedButton(
-              onPressed: _isSubmitting ? null : _previousStep,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                side: const BorderSide(color: AuthUiCommon.primaryGreen),
-              ),
-              child: const Text(
-                'Back',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 3,
-            child: FilledButton(
-              onPressed: _isSubmitting ? null : _submitProfile,
-              style: FilledButton.styleFrom(
-                backgroundColor: AuthUiCommon.primaryGreen,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: _isSubmitting
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : const Text(
-                      'Complete Profile',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-            ),
-          ),
-        ],
-      );
+      return FilledButton(onPressed: _nextStep, style: btnStyle,
+        child: const Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)));
     }
+    return Row(
+      children: [
+        Expanded(flex: 2,
+          child: OutlinedButton(onPressed: _isSubmitting ? null : _previousStep, style: outStyle,
+            child: const Text('Back', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)))),
+        const SizedBox(width: 12),
+        Expanded(flex: 3,
+          child: FilledButton(
+            onPressed: _isSubmitting ? null : (_currentStep == 1 ? _nextStep : _submitProfile),
+            style: btnStyle,
+            child: _isSubmitting
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                : Text(_currentStep == 1 ? 'Continue' : 'Complete Profile',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          )),
+      ],
+    );
   }
 }
