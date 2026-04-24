@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/auth_ui_common.dart';
+import 'legal_page_screen.dart';
 import '../widgets/skeleton_loader.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -46,7 +47,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               children: [
                 _GuestCard(),
-                const SizedBox(height: 40),
+                const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
@@ -54,6 +55,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: AuthUiCommon.primaryButtonStyle(),
                     child: const Text('Login'),
                   ),
+                ),
+                const SizedBox(height: 32),
+                _buildSection(
+                  context,
+                  title: 'Legal',
+                  items: [
+                    _ProfileListItem(
+                      icon: Icons.description_outlined,
+                      text: 'Terms and Conditions',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const LegalPageScreen(slug: 'terms-and-conditions', title: 'Terms and Conditions'),
+                      )),
+                    ),
+                    _ProfileListItem(
+                      icon: Icons.privacy_tip_outlined,
+                      text: 'Privacy Policy',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const LegalPageScreen(slug: 'privacy-policy', title: 'Privacy Policy'),
+                      )),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -135,6 +157,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             icon: Icons.help_outline_rounded,
                             text: 'Help Center',
                             onTap: () => _launchHelpEmail(context),
+                          ),
+                          _ProfileListItem(
+                            icon: Icons.description_outlined,
+                            text: 'Terms and Conditions',
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const LegalPageScreen(slug: 'terms-and-conditions', title: 'Terms and Conditions'),
+                            )),
+                          ),
+                          _ProfileListItem(
+                            icon: Icons.privacy_tip_outlined,
+                            text: 'Privacy Policy',
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const LegalPageScreen(slug: 'privacy-policy', title: 'Privacy Policy'),
+                            )),
                           ),
                           _ProfileListItem(
                             icon: Icons.info_outline_rounded,

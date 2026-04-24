@@ -33,14 +33,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   double _minPrice = 0;
   double _maxPrice = 10000000;
   String? _sortBy;
+  String? _sortType;
   bool _sorting = false;
 
   static const _sortOptions = [
-    _SortOption('Newest',     'newest'),
-    _SortOption('Popular',    'popular_product'),
-    _SortOption('Most Liked', 'most_liked'),
-    _SortOption('Low → High', 'low_to_high'),
-    _SortOption('High → Low', 'heigh_to_low'),
+    _SortOption('Newest',     sortBy: 'newest',           sortType: null),
+    _SortOption('Popular',    sortBy: null,               sortType: 'popular_products'),
+    _SortOption('Most Liked', sortBy: 'most_liked',       sortType: null),
+    _SortOption('Low → High', sortBy: 'low_to_high',      sortType: null),
+    _SortOption('High → Low', sortBy: 'heigh_to_low',     sortType: null),
   ];
 
   @override
@@ -70,7 +71,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final res = await ref.read(homeServiceProvider).getProducts(
       page: _page, perPage: _perPage,
       search: _search, minPrice: _minPrice, maxPrice: _maxPrice,
-      sortBy: _sortBy,
+      sortBy: _sortBy, sortType: _sortType,
     );
     if (!mounted) return;
     setState(() {
@@ -90,7 +91,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final res = await ref.read(homeServiceProvider).getProducts(
       page: _page, perPage: _perPage,
       search: _search, minPrice: _minPrice, maxPrice: _maxPrice,
-      sortBy: _sortBy,
+      sortBy: _sortBy, sortType: _sortType,
     );
     if (!mounted) return;
     setState(() {
@@ -237,12 +238,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                         separatorBuilder: (_, __) => const SizedBox(width: 8),
                         itemBuilder: (_, i) {
                           final opt = _sortOptions[i];
-                          final active = _sortBy == opt.sortBy;
+                          final active = _sortBy == opt.sortBy && _sortType == opt.sortType;
                           return GestureDetector(
                             onTap: () {
-                              final active = _sortBy == opt.sortBy;
                               setState(() {
-                                _sortBy = active ? null : opt.sortBy;
+                                if (active) {
+                                  _sortBy = null; _sortType = null;
+                                } else {
+                                  _sortBy = opt.sortBy; _sortType = opt.sortType;
+                                }
                               });
                               _load(sorting: true);
                             },
@@ -250,16 +254,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                               duration: const Duration(milliseconds: 200),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                               decoration: BoxDecoration(
-                                color: _sortBy == opt.sortBy
-                                    ? _green
-                                    : cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                                color: active ? _green : cs.surfaceContainerHighest.withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(opt.label,
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: _sortBy == opt.sortBy
-                                      ? Colors.white
-                                      : cs.onSurfaceVariant,
+                                  color: active ? Colors.white : cs.onSurfaceVariant,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -279,7 +279,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             child: (_loading && _products.isEmpty) || _sorting
                 ? const SkeletonProductGrid(crossAxisCount: 2, itemCount: 6)
                 : _products.isEmpty
-                    ? _EmptyState(onReset: () { _search = ''; _searchController.clear(); _sortBy = null; _minPrice = 0; _maxPrice = 10000000; _load(); })
+                    ? _EmptyState(onReset: () { _search = ''; _searchController.clear(); _sortBy = null; _sortType = null; _minPrice = 0; _maxPrice = 10000000; _load(); })
                     : RefreshIndicator(
                         onRefresh: () => _load(),
                         color: _green,
@@ -322,9 +322,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
 // ── Sort option model ────────────────────────────────────────────
 class _SortOption {
-  const _SortOption(this.label, this.sortBy);
+  const _SortOption(this.label, {this.sortBy, this.sortType});
   final String label;
-  final String sortBy;
+  final String? sortBy;
+  final String? sortType;
 }
 
 // ── EV Card ──────────────────────────────────────────────────────

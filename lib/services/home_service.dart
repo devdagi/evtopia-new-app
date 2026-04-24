@@ -162,7 +162,8 @@ class HomeService {
   }
 
   /// GET /api/products?page=1&per_page=12&search=&min_price=0&max_price=10000000. Backend: { data: { total, products } }.
-  /// sort_by: newest, low_to_high, heigh_to_low, top_selling, popular_product
+  /// sort_by: newest, low_to_high, heigh_to_low, top_selling, most_liked
+  /// sort_type: popular_products (by visits)
   Future<ProductsResponse?> getProducts({
     int page = 1,
     int perPage = 12,
@@ -170,6 +171,7 @@ class HomeService {
     double minPrice = 0,
     double maxPrice = 10000000,
     String? sortBy,
+    String? sortType,
   }) async {
     try {
       final params = <String, dynamic>{
@@ -180,6 +182,7 @@ class HomeService {
         'max_price': maxPrice,
       };
       if (sortBy != null && sortBy.isNotEmpty) params['sort_by'] = sortBy;
+      if (sortType != null && sortType.isNotEmpty) params['sort_type'] = sortType;
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.productsPath,
         queryParameters: params,
