@@ -130,15 +130,12 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     if (!mounted) return;
     setState(() => _isSubmitting = false);
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Profile completed! Welcome to EVTOPIA'),
-          backgroundColor: AuthUiCommon.primaryGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      await Future.delayed(const Duration(milliseconds: 500));
-      if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+      // AuthWrapper will automatically navigate to MainShellScreen
+      // once profileIncomplete is false in the updated user state.
+      // Force navigation in case AuthWrapper doesn't re-evaluate.
+      if (mounted) {
+        Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+      }
     } else {
       final error = ref.read(authProvider).errorMessage ?? 'Failed to update profile';
       ScaffoldMessenger.of(context).showSnackBar(
@@ -174,6 +171,12 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                     Text('Just a few more details to get started',
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false),
+                      child: Text('Skip for now',
+                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
+                    ),
                   ],
                 ),
               ),

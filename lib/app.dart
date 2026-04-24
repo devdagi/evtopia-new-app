@@ -39,7 +39,7 @@ class AuthWrapper extends ConsumerWidget {
     }
     if (authState.canShowMainApp) {
       if (authState.user?.profileIncomplete == true) {
-        return const EditProfileScreen();
+        return const CompleteProfileScreen();
       }
       return const MainShellScreen();
     }

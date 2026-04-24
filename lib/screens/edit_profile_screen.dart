@@ -115,6 +115,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.dispose();
   }
 
+  void _safeBack() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     ref.read(authProvider.notifier).clearError();
@@ -141,7 +149,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
-      Navigator.of(context).pop();
+      _safeBack();
     }
   }
 
@@ -212,7 +220,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => _safeBack(),
         ),
       ),
       body: SafeArea(
