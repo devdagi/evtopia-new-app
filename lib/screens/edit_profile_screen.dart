@@ -314,7 +314,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         bottom: 0,
                         right: 0,
                         child: GestureDetector(
-                          onTap: _onChangePhoto,
+                          onTap: null, // photo upload disabled
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
@@ -329,7 +329,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 ),
                               ],
                             ),
-                            child: const Icon(Icons.camera_alt_rounded, size: 18, color: Colors.white),
+                            child: const Icon(Icons.camera_alt_rounded, size: 18, color: Colors.white54),
                           ),
                         ),
                       ),
