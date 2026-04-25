@@ -1,124 +1,151 @@
 import 'package:flutter/material.dart';
-import 'package:gap/gap.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:gap/gap.dart';
 
-class NoConnectionView extends StatelessWidget {
+import '../providers/connectivity_provider.dart';
+
+class NoConnectionView extends ConsumerStatefulWidget {
   const NoConnectionView({super.key});
 
   @override
+  ConsumerState<NoConnectionView> createState() => _NoConnectionViewState();
+}
+
+class _NoConnectionViewState extends ConsumerState<NoConnectionView>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _pulseController;
+  bool _wasOffline = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // We'll use the primary color from the theme
+    final isConnected = ref.watch(connectivityProvider);
     final primaryColor = Theme.of(context).primaryColor;
+
+    // Auto-dismiss when connection is restored
+    if (isConnected && _wasOffline) {
+      _wasOffline = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+    }
+    if (!isConnected) _wasOffline = true;
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Container(
-          width: double.infinity,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Beautiful Illustration / Icon
-              Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
+              // Animated icon
+              AnimatedBuilder(
+                animation: _pulseController,
+                builder: (_, __) => Transform.scale(
+                  scale: 0.92 + 0.08 * _pulseController.value,
                   child: Container(
-                    width: 130,
-                    height: 130,
+                    width: 160,
+                    height: 160,
                     decoration: BoxDecoration(
-                      color: primaryColor.withOpacity(0.12),
+                      color: primaryColor.withValues(alpha: 0.08 + 0.04 * _pulseController.value),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
-                      child: Icon(
-                        FontAwesomeIcons.wifi,
-                        size: 56,
-                        color: primaryColor,
+                      child: Container(
+                        width: 110,
+                        height: 110,
+                        decoration: BoxDecoration(
+                          color: primaryColor.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(FontAwesomeIcons.wifi, size: 48, color: primaryColor),
                       ),
                     ),
                   ),
                 ),
               ),
-              
-              const Gap(48),
-              
+
+              const Gap(40),
+
               const Text(
-                "No Internet Connection",
+                'No Internet Connection',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1A1A1A),
-                  fontFamily: 'Mulish',
                   letterSpacing: -0.5,
                 ),
               ),
-              
-              const Gap(16),
-              
+
+              const Gap(12),
+
               const Text(
-                "Your internet connection is currently unavailable. Please check your settings and try again.",
+                'Please check your connection.\nThe app will automatically reload when you\'re back online.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.black54,
-                  fontFamily: 'Mulish',
-                  height: 1.6,
-                ),
+                style: TextStyle(fontSize: 15, color: Colors.black45, height: 1.6),
               ),
-              
-              const Gap(56),
-              
-              // Premium Retry Button
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    // ConnectivityWrapper handles the state automatically,
-                    // but providing a feedback for the user is good.
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 8,
-                    shadowColor: primaryColor.withOpacity(0.4),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.refresh_rounded, size: 22),
-                      Gap(12),
-                      Text(
-                        "Try Reconnect",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              
+
               const Gap(32),
-              
-              // Subtle Branding
+
+              // Live status indicator
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 400),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isConnected
+                      ? Colors.green.withValues(alpha: 0.1)
+                      : Colors.red.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 400),
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: isConnected ? Colors.green : Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const Gap(8),
+                    Text(
+                      isConnected ? 'Connected — reloading...' : 'Waiting for connection...',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isConnected ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Gap(40),
+
               Text(
-                "EVTOPIA",
+                'EVTOPIA',
                 style: TextStyle(
-                  color: primaryColor.withOpacity(0.3),
-                  fontSize: 12,
+                  color: primaryColor.withValues(alpha: 0.25),
+                  fontSize: 11,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 4,
                 ),

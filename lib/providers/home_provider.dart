@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_provider.dart';
+import 'connectivity_provider.dart';
 import '../models/contact_us_model.dart';
 import '../models/home_data_model.dart';
 import '../models/latest_ev_model.dart';
@@ -16,16 +17,25 @@ final homeServiceProvider = Provider<HomeService>((ref) {
 });
 
 final homeDataProvider = FutureProvider<HomeDataModel?>((ref) async {
+  // Only re-fetch when connectivity is restored (false → true), not when it goes offline
+  ref.listen(connectivityProvider, (prev, next) {
+    if (prev == false && next == true) ref.invalidateSelf();
+  });
   return ref.watch(homeServiceProvider).getHome();
 });
 
 final latestEvsProvider = FutureProvider<List<LatestEvModel>>((ref) async {
+  ref.listen(connectivityProvider, (prev, next) {
+    if (prev == false && next == true) ref.invalidateSelf();
+  });
   return ref.watch(homeServiceProvider).getLatestEvs();
 });
 
-
 /// GET /api/products?page=1&per_page=12&search=&min_price=0&max_price=10000000
 final productsProvider = FutureProvider<ProductsResponse?>((ref) async {
+  ref.listen(connectivityProvider, (prev, next) {
+    if (prev == false && next == true) ref.invalidateSelf();
+  });
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 12,
@@ -37,6 +47,9 @@ final productsProvider = FutureProvider<ProductsResponse?>((ref) async {
 
 /// Latest 10 products for home page "Our Latest EV's" section (GET /api/products with sort_by=newest).
 final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
+  ref.listen(connectivityProvider, (prev, next) {
+    if (prev == false && next == true) ref.invalidateSelf();
+  });
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 10,
@@ -49,6 +62,9 @@ final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
 
 /// Top 10 most liked EVs for home page (GET /api/products with sort_by=most_liked).
 final topLikedProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
+  ref.listen(connectivityProvider, (prev, next) {
+    if (prev == false && next == true) ref.invalidateSelf();
+  });
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 10,

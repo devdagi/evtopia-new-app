@@ -214,45 +214,13 @@ class _Content extends ConsumerWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.asset(
-                      'assets/images/blog.png',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.center,
-                      filterQuality: FilterQuality.medium,
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.55),
-                            Colors.black.withValues(alpha: 0.15),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: _SectionHeader(
-                      title: 'Knowledge & Insight',
-                      subtitle: 'Latest insights & stories',
-                      trailing: IconButton(
-                        icon: const Icon(Icons.arrow_forward_rounded, color: Colors.white),
-                        onPressed: () => mainTabRequestNotifier.value = 2,
-                        tooltip: 'View all insights',
-                      ),
-                    ),
-                  ),
-                ],
+            child: _SectionHeader(
+              title: 'Knowledge & Insight',
+              subtitle: 'Latest insights & stories',
+              trailing: IconButton(
+                icon: const Icon(Icons.arrow_forward_rounded),
+                onPressed: () => mainTabRequestNotifier.value = 2,
+                tooltip: 'View all insights',
               ),
             ),
           ),
