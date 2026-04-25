@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../core/constants/api_constants.dart';
 import '../providers/auth_provider.dart';
+import '../utils/image_url.dart';
 import '../widgets/skeleton_loader.dart';
 
 const int _maxExtraImages = 7;
@@ -1026,7 +1027,7 @@ class _MyProductCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${item.price.toStringAsFixed(0)} ETB',
+                  '${formatPrice(item.price)} ETB',
                   style: const TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),

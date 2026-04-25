@@ -481,7 +481,7 @@ class _EvCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          price.toStringAsFixed(0),
+                          formatPrice(price),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: -0.6,
                           ),
@@ -496,7 +496,7 @@ class _EvCard extends StatelessWidget {
                     ],
                   ),
                   if (hasDiscount)
-                    Text('ETB ${product.price.toStringAsFixed(0)}',
+                    Text('ETB ${formatPrice(product.price)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: cs.onSurfaceVariant.withValues(alpha: 0.3),
                         decoration: TextDecoration.lineThrough, fontSize: 10,

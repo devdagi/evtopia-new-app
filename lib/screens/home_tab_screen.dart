@@ -1180,7 +1180,7 @@ class _TopLikedCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '${product.price.toStringAsFixed(0)} ETB',
+                      '${formatPrice(product.price)} ETB',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: const Color(0xFF2E7D32),
                         fontWeight: FontWeight.w800,
