@@ -14,7 +14,7 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 
 /// Profile tab – from old_flutter more_layout: user card at top, then list of options
-/// (My Profile, Change Password, Log out). Tapping "My Profile" goes to edit form.
+/// (My Profile, Log out). Tapping "My Profile" goes to edit form.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -120,11 +120,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               text: 'Verify my email',
                               onTap: () => Navigator.of(context).pushNamed('/verify-email'),
                             ),
-                          _ProfileListItem(
-                            icon: Icons.lock_reset_rounded,
-                            text: 'Change Password',
-                            onTap: () => Navigator.of(context).pushNamed('/change-password'),
-                          ),
                           _ProfileListItem(
                             icon: Icons.notifications_outlined,
                             text: 'Notifications',
