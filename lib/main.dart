@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'app.dart';
 import 'core/network/api_client.dart';
 import 'firebase_options.dart';
+import 'services/fcm_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +13,7 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   await ApiClient.init();
+  await FcmService.instance.initialize();
   runApp(
     const ProviderScope(
       child: EvtopiaApp(),

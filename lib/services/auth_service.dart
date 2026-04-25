@@ -6,6 +6,7 @@ import '../core/network/api_client.dart';
 import '../core/constants/api_constants.dart';
 import '../models/user_model.dart';
 import '../models/auth_response_model.dart';
+import 'fcm_service.dart';
 
 /// Result of an auth operation (success with user + token, or error message).
 class AuthResult {
@@ -60,6 +61,8 @@ class AuthService {
     required String password,
   }) async {
     try {
+      final deviceKey = await FcmService.instance.currentToken();
+      final deviceType = _deviceType();
       final response = await _api.dio.post<Map<String, dynamic>>(
         ApiConstants.registerPath,
         data: {
@@ -67,6 +70,8 @@ class AuthService {
           'phone': phone,
           'email': email,
           'password': password,
+          if (deviceKey != null && deviceKey.isNotEmpty) 'device_key': deviceKey,
+          'device_type': deviceType,
         },
       );
 
@@ -76,6 +81,7 @@ class AuthService {
         if (auth != null) {
           await _api.setToken(auth.token);
           if (auth.refreshToken != null) await _api.setRefreshToken(auth.refreshToken);
+          await FcmService.instance.syncTokenWithBackend();
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
         }
@@ -108,10 +114,14 @@ class AuthService {
       // Normalize email to lowercase for consistency with backend
       final identifier = isEmail ? trimmed.toLowerCase() : trimmed;
       
+      final deviceKey = await FcmService.instance.currentToken();
+      final deviceType = _deviceType();
       final requestData = {
         if (isEmail) 'email': identifier,
         if (!isEmail) 'phone': identifier,
         'password': cleanPassword, // Use trimmed password
+        if (deviceKey != null && deviceKey.isNotEmpty) 'device_key': deviceKey,
+        'device_type': deviceType,
       };
       
       final response = await _api.dio.post<Map<String, dynamic>>(
@@ -125,6 +135,7 @@ class AuthService {
         if (auth != null) {
           await _api.setToken(auth.token);
           if (auth.refreshToken != null) await _api.setRefreshToken(auth.refreshToken);
+          await FcmService.instance.syncTokenWithBackend();
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
         }
@@ -155,11 +166,15 @@ class AuthService {
   /// Verify Email OTP and login/register
   Future<AuthResult> verifyEmailOtp(String email, String otp) async {
     try {
+      final deviceKey = await FcmService.instance.currentToken();
+      final deviceType = _deviceType();
       final response = await _api.dio.post<Map<String, dynamic>>(
         ApiConstants.emailOtpVerifyPath,
         data: {
           'email': email,
           'otp': otp,
+          if (deviceKey != null && deviceKey.isNotEmpty) 'device_key': deviceKey,
+          'device_type': deviceType,
         },
       );
 
@@ -171,6 +186,7 @@ class AuthService {
           if (auth.refreshToken != null) {
             await _api.setRefreshToken(auth.refreshToken);
           }
+          await FcmService.instance.syncTokenWithBackend();
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(
             auth.user, 
@@ -347,6 +363,12 @@ class AuthService {
     final inner = data['data'];
     if (inner is Map<String, dynamic>) return inner;
     return data;
+  }
+
+  String _deviceType() {
+    if (Platform.isIOS) return 'ios';
+    if (Platform.isAndroid) return 'android';
+    return 'unknown';
   }
 
   /// Parse email_verified from backend (bool, 0/1, or "true"/"false"). After register, default to false so OTP screen shows.

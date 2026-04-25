@@ -1,0 +1,132 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import '../core/constants/api_constants.dart';
+import '../core/network/api_client.dart';
+
+const String _highImportanceChannelId = 'high_importance_channel';
+
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  // Keep handler registered for background delivery.
+}
+
+class FcmService {
+  FcmService._();
+
+  static final FcmService instance = FcmService._();
+
+  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
+
+  bool _initialized = false;
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    await _requestPermission();
+    await _setupLocalNotifications();
+    await syncTokenWithBackend();
+
+    FirebaseMessaging.onMessage.listen((message) async {
+      await _showForegroundNotification(message);
+    });
+
+    _messaging.onTokenRefresh.listen((_) async {
+      await syncTokenWithBackend();
+    });
+  }
+
+  Future<void> _requestPermission() async {
+    await _messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+      provisional: false,
+    );
+  }
+
+  Future<void> _setupLocalNotifications() async {
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosInit = DarwinInitializationSettings();
+    const settings =
+        InitializationSettings(android: androidInit, iOS: iosInit);
+
+    await _localNotifications.initialize(settings);
+
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _highImportanceChannelId,
+        'High Importance Notifications',
+        description: 'Used for important notifications.',
+        importance: Importance.high,
+      ),
+    );
+  }
+
+  Future<void> _showForegroundNotification(RemoteMessage message) async {
+    final notification = message.notification;
+    if (notification == null) return;
+
+    await _localNotifications.show(
+      message.hashCode,
+      notification.title ?? 'Evtopia',
+      notification.body ?? '',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _highImportanceChannelId,
+          'High Importance Notifications',
+          channelDescription: 'Used for important notifications.',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+    );
+  }
+
+  Future<String?> currentToken() async {
+    try {
+      return await _messaging.getToken();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> syncTokenWithBackend() async {
+    final token = await currentToken();
+    if (token == null || token.isEmpty) return;
+    final client = ApiClient();
+    if (client.token == null || client.token!.isEmpty) return;
+
+    try {
+      await client.dio.post(
+        ApiConstants.registerDeviceKeyPath,
+        data: {
+          'device_key': token,
+          'device_type': _deviceType(),
+        },
+      );
+    } on DioException catch (e) {
+      if (kDebugMode) {
+        debugPrint('FCM token sync failed: ${e.message}');
+      }
+    }
+  }
+
+  String _deviceType() {
+    if (Platform.isIOS) return 'ios';
+    if (Platform.isAndroid) return 'android';
+    return 'unknown';
+  }
+}

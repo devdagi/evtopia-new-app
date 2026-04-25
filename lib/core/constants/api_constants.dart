@@ -21,6 +21,7 @@ class ApiConstants {
   static const String refreshPath = '/api/refresh';
   static const String updateProfilePath = '/api/update-profile';
   static const String changePasswordPath = '/api/change-password';
+  static const String registerDeviceKeyPath = '/api/device-key';
 
   static const String homePath = '/api/home';
   static const String bannersPath = '/api/banners';
