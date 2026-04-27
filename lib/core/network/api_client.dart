@@ -164,24 +164,17 @@ class _ApiLogInterceptor extends Interceptor {
     return cleaned;
   }
 
-  String _prettyData(dynamic data) {
-    if (data == null) return 'null';
-    if (data is FormData) {
-      final fields = data.fields.map((e) => '${e.key}=${e.value}').toList();
-      final files = data.files.map((e) => e.key).toList();
-      return 'FormData(fields: $fields, files: $files)';
-    }
-    return data.toString();
+  String _safeUri(Uri uri) {
+    final safe = uri.replace(query: '', fragment: '');
+    return safe.toString();
   }
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     if (kDebugMode) {
-      final uri = options.uri.toString();
-      final q = options.queryParameters.isNotEmpty ? '?${options.queryParameters}' : '';
-      debugPrint('[API] → ${options.method} $uri$q');
+      final uri = _safeUri(options.uri);
+      debugPrint('[API] → ${options.method} $uri');
       debugPrint('[API]   headers: ${_safeHeaders(options.headers)}');
-      debugPrint('[API]   body: ${_prettyData(options.data)}');
     }
     handler.next(options);
   }
@@ -189,9 +182,8 @@ class _ApiLogInterceptor extends Interceptor {
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     if (kDebugMode) {
-      final uri = response.requestOptions.uri.toString();
+      final uri = _safeUri(response.requestOptions.uri);
       debugPrint('[API] ← ${response.statusCode} $uri');
-      debugPrint('[API]   body: ${_prettyData(response.data)}');
     }
     handler.next(response);
   }
@@ -200,7 +192,7 @@ class _ApiLogInterceptor extends Interceptor {
   void onError(DioException err, ErrorInterceptorHandler handler) {
     if (kDebugMode) {
       final status = err.response?.statusCode;
-      final uri = err.requestOptions.uri.toString();
+      final uri = _safeUri(err.requestOptions.uri);
       // 401 on login is expected (invalid credentials), don't log as ERROR
       if (status == 401 && uri.contains('/api/login')) {
         debugPrint('[API] ← 401 $uri (invalid credentials)');
@@ -210,7 +202,6 @@ class _ApiLogInterceptor extends Interceptor {
         if (status != null) {
           debugPrint('[API]    status: $status');
         }
-        debugPrint('[API]    response: ${_prettyData(err.response?.data)}');
       }
     }
     handler.next(err);

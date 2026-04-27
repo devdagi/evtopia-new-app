@@ -8,7 +8,7 @@
         android:label="Evtopia"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config">
         <provider
             android:name="vn.hunghd.flutterdownloader.DownloadedFileProvider"

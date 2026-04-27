@@ -20,3 +20,12 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## Secure Android release build
+
+Build release artifacts with Dart obfuscation and split debug symbols:
+
+- `flutter build appbundle --release --obfuscate --split-debug-info=build/symbols`
+- `flutter build apk --release --obfuscate --split-debug-info=build/symbols`
+
+Keep the `build/symbols` output in secure storage for crash deobfuscation.
