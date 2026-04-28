@@ -107,8 +107,22 @@ class FcmService {
     final token = await currentToken();
     if (token == null || token.isEmpty) return;
     final client = ApiClient();
+    // If not authenticated yet, store the token locally and sync later via syncPendingToken()
     if (client.token == null || client.token!.isEmpty) return;
 
+    await _doSync(client, token);
+  }
+
+  /// Call this after a successful login to register any pending FCM token.
+  Future<void> syncPendingToken() async {
+    final token = await currentToken();
+    if (token == null || token.isEmpty) return;
+    final client = ApiClient();
+    if (client.token == null || client.token!.isEmpty) return;
+    await _doSync(client, token);
+  }
+
+  Future<void> _doSync(ApiClient client, String token) async {
     try {
       await client.dio.post(
         ApiConstants.registerDeviceKeyPath,

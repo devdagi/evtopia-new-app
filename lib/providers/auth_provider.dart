@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/network/api_client.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/fcm_service.dart';
 
 /// Auth state: authenticated user or null, loading, error, email verification, and skip (guest).
 class AuthState {
@@ -115,6 +116,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         errorMessage: null,
         needsEmailVerification: !result.emailVerified,
       );
+      // Register FCM token now that we have a valid auth token
+      FcmService.instance.syncPendingToken();
     } else {
       state = state.copyWith(errorMessage: result.errorMessage);
     }
@@ -139,6 +142,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         needsEmailVerification: false,
         pendingVerificationEmail: null,
       );
+      // Register FCM token now that we have a valid auth token
+      FcmService.instance.syncPendingToken();
     } else {
       state = state.copyWith(errorMessage: result.errorMessage);
     }
@@ -163,6 +168,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         needsEmailVerification: false,
         pendingVerificationEmail: null,
       );
+      FcmService.instance.syncPendingToken();
     } else {
       state = state.copyWith(errorMessage: result.errorMessage);
     }
