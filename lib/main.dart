@@ -9,10 +9,12 @@ import 'services/fcm_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (Firebase.apps.isEmpty) {
+  try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+  } catch (_) {
+    // Already initialized (e.g. hot restart on iOS)
   }
   await ApiClient.init();
   await FcmService.instance.initialize();
