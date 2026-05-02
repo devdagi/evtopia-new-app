@@ -91,6 +91,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final user = await _authService.fetchCurrentUser();
     if (user != null) {
       state = state.copyWith(user: user, isInitializing: false, errorMessage: null);
+      await FcmService.instance.syncPendingToken();
     } else {
       state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
     }

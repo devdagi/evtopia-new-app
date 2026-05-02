@@ -1,18 +1,23 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../core/constants/api_constants.dart';
 import '../core/network/api_client.dart';
+import '../firebase_options.dart';
 
 const String _highImportanceChannelId = 'high_importance_channel';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Keep handler registered for background delivery.
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
 
 class FcmService {
@@ -51,6 +56,16 @@ class FcmService {
       sound: true,
       provisional: false,
     );
+    if (Platform.isAndroid) {
+      await Permission.notification.request();
+    }
+    if (Platform.isIOS) {
+      await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    }
   }
 
   Future<void> _setupLocalNotifications() async {
@@ -75,13 +90,28 @@ class FcmService {
   }
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
-    final notification = message.notification;
-    if (notification == null) return;
+    final n = message.notification;
+    final d = message.data;
+    String dataStr(String key) {
+      final v = d[key];
+      if (v == null) return '';
+      return v.toString();
+    }
+
+    final titleFromN = n?.title;
+    final bodyFromN = n?.body;
+    final title = (titleFromN != null && titleFromN.isNotEmpty)
+        ? titleFromN
+        : (dataStr('title').isNotEmpty ? dataStr('title') : 'Evtopia');
+    final body = (bodyFromN != null && bodyFromN.isNotEmpty)
+        ? bodyFromN
+        : dataStr('body');
+    if (body.isEmpty) return;
 
     await _localNotifications.show(
       message.hashCode,
-      notification.title ?? 'Evtopia',
-      notification.body ?? '',
+      title,
+      body,
       const NotificationDetails(
         android: AndroidNotificationDetails(
           _highImportanceChannelId,
