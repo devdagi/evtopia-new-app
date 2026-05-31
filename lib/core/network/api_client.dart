@@ -78,8 +78,10 @@ class ApiClient {
   }
 }
 
-/// On 401: try refresh token, then retry request. If refresh fails, forward error.
 class _RefreshInterceptor extends Interceptor {
+  bool _isRefreshing = false;
+  Future<void>? _refreshFuture;
+
   @override
   void onError(
     DioException err,
@@ -104,34 +106,62 @@ class _RefreshInterceptor extends Interceptor {
       handler.next(err);
       return;
     }
+
+    if (_isRefreshing) {
+      try {
+        await _refreshFuture;
+        options.extra['_retried'] = true;
+        options.headers['Authorization'] = 'Bearer ${client.token}';
+        final res = await client.dio.fetch(options);
+        return handler.resolve(res);
+      } catch (_) {
+        handler.next(err);
+        return;
+      }
+    }
+
+    _isRefreshing = true;
+    _refreshFuture = _performRefresh(client, refreshToken, options);
+
     try {
-      final response = await client.dio.post<Map<String, dynamic>>(
-        ApiConstants.refreshPath,
-        data: {'refresh_token': refreshToken},
-        options: Options(
-          headers: {...?options.headers}..remove('Authorization'),
-        ),
-      );
-      if (response.statusCode == 200 && response.data != null) {
-        final data = response.data!['data'];
-        if (data is Map<String, dynamic>) {
-          final access = data['access'];
-          final newToken = access is Map ? access['token'] as String? : null;
-          final newRefresh = data['refresh_token'] as String?;
-          if (newToken != null && newToken.isNotEmpty) {
-            await client.setToken(
-              newToken.startsWith('Bearer ') ? newToken.replaceFirst('Bearer ', '') : newToken,
-            );
-            if (newRefresh != null) await client.setRefreshToken(newRefresh);
-            options.extra['_retried'] = true;
-            options.headers['Authorization'] = 'Bearer ${client.token}';
-            final res = await client.dio.fetch(options);
-            return handler.resolve(res);
-          }
+      final res = await _refreshFuture;
+      if (res != null) {
+        return handler.resolve(res as Response<dynamic>);
+      }
+    } catch (_) {} finally {
+      _isRefreshing = false;
+      _refreshFuture = null;
+    }
+    
+    handler.next(err);
+  }
+
+  Future<Response<dynamic>?> _performRefresh(ApiClient client, String refreshToken, RequestOptions options) async {
+    final response = await client.dio.post<Map<String, dynamic>>(
+      ApiConstants.refreshPath,
+      data: {'refresh_token': refreshToken},
+      options: Options(
+        headers: {...?options.headers}..remove('Authorization'),
+      ),
+    );
+    if (response.statusCode == 200 && response.data != null) {
+      final data = response.data!['data'];
+      if (data is Map<String, dynamic>) {
+        final access = data['access'];
+        final newToken = access is Map ? access['token'] as String? : null;
+        final newRefresh = data['refresh_token'] as String?;
+        if (newToken != null && newToken.isNotEmpty) {
+          await client.setToken(
+            newToken.startsWith('Bearer ') ? newToken.replaceFirst('Bearer ', '') : newToken,
+          );
+          if (newRefresh != null) await client.setRefreshToken(newRefresh);
+          options.extra['_retried'] = true;
+          options.headers['Authorization'] = 'Bearer ${client.token}';
+          return await client.dio.fetch(options);
         }
       }
-    } catch (_) {}
-    handler.next(err);
+    }
+    return null;
   }
 }
 
