@@ -464,7 +464,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 24),
         Text(
           'The Future of electric mobility in Ethiopia',
           style: theme.textTheme.titleMedium?.copyWith(
