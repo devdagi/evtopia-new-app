@@ -344,7 +344,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'Join EVtopia Free',
+                    'Join EVTOPIA Free',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
