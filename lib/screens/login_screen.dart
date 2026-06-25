@@ -245,7 +245,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
                 if (_step == LoginStep.choose)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 48, 20, 12),
+                    padding: const EdgeInsets.fromLTRB(20, 48, 20, 0),
                     child: FadeTransition(
                       opacity: _fadeAnimation,
                       child: _buildWelcomeHeader(theme),
@@ -255,12 +255,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 Expanded(
                   child: Align(
                     alignment: _step == LoginStep.choose
-                        ? const Alignment(0, 0.15)
+                        ? const Alignment(0, -0.22)
                         : Alignment.center,
                     child: SingleChildScrollView(
                       padding: EdgeInsets.symmetric(
                         horizontal: _step == LoginStep.choose ? 20 : 32,
-                        vertical: _step == LoginStep.choose ? 8 : 0,
+                        vertical: _step == LoginStep.choose ? 0 : 0,
                       ),
                       child: FadeTransition(
                         opacity: _fadeAnimation,
@@ -464,23 +464,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        Text(
-          'The Future of electric mobility in Ethiopia',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF374151),
-            fontSize: 20,
-            height: 1.4,
-          ),
-          textAlign: TextAlign.center,
-        ),
       ],
     );
   }
 
+  Widget _buildTagline(ThemeData theme) {
+    return Text(
+      'The Future of electric mobility in Ethiopia',
+      style: theme.textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: const Color(0xFF374151),
+        fontSize: 20,
+        height: 1.4,
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+
   Widget _buildChooseStep(ThemeData theme) {
-    return _buildEcosystemHub();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildTagline(theme),
+        const SizedBox(height: 14),
+        _buildEcosystemHub(),
+      ],
+    );
   }
 
   Widget _buildEcosystemHub() {
