@@ -1,10 +1,21 @@
 import 'dart:async';
+import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 
 enum LoginStep { choose, email, otp }
+
+const _welcomeFeatures = [
+  ('⚡', 'Verified EV Marketplace'),
+  ('🔋', 'Battery Health Diagnostics'),
+  ('🛠', 'EV Service & Maintenance'),
+  ('📍', 'Charging Solutions'),
+  ('📚', 'EV Knowledge & Insights'),
+  ('👥', 'EV Community'),
+];
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -32,10 +43,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late AnimationController _stepSlideController;
+  late AnimationController _floatController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
   late Animation<Offset> _stepSlideAnimation;
   late Animation<double> _stepFadeAnimation;
+  late Animation<double> _floatAnimation;
 
   @override
   void initState() {
@@ -52,7 +65,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       duration: const Duration(milliseconds: 450),
       vsync: this,
     );
-    
+    _floatController = AnimationController(
+      duration: const Duration(milliseconds: 2200),
+      vsync: this,
+    );
+
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
     );
@@ -68,10 +85,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _stepFadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _stepSlideController, curve: Curves.easeOut),
     );
-    
+    _floatAnimation = Tween<double>(begin: -5, end: 5).animate(
+      CurvedAnimation(parent: _floatController, curve: Curves.easeInOut),
+    );
+
     _fadeController.forward();
     _slideController.forward();
     _stepSlideController.value = 1.0;
+    _floatController.repeat(reverse: true);
 
     _emailFocusNode.addListener(() {
       setState(() => _emailFocused = _emailFocusNode.hasFocus);
@@ -86,6 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _fadeController.dispose();
     _slideController.dispose();
     _stepSlideController.dispose();
+    _floatController.dispose();
     for (var c in _otpControllers) {
       c.dispose();
     }
@@ -208,32 +230,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       body: SafeArea(
         child: Column(
           children: [
-            // Logo at top center
-            Padding(
-              padding: const EdgeInsets.only(top: 80, bottom: 40),
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Image.asset(
-                  'assets/png/logo.png',
-                  height: 120,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 120,
-                      width: 120,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF10b981).withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.electric_car_rounded,
-                        size: 60,
-                        color: Color(0xFF10b981),
-                      ),
-                    );
-                  },
+            if (_step != LoginStep.choose)
+              Padding(
+                padding: const EdgeInsets.only(top: 48, bottom: 24),
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: _buildLogoWidget(height: 120),
                 ),
               ),
-            ),
 
             // Content area
             Expanded(
@@ -298,14 +302,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: const Icon(
-                                      Icons.email_outlined,
+                                      Icons.bolt_rounded,
                                       size: 20,
                                       color: Colors.white,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
                                   const Text(
-                                    'Continue with Email',
+                                    'Join EVTOPIA Free',
                                     style: TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w600,
@@ -319,18 +323,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: _onSkip,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 32),
-                        ),
-                        child: Text(
-                          'Skip for now',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: _onSkip,
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            side: BorderSide(color: Colors.grey.shade300, width: 1.5),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: Text(
+                            'Explore First',
+                            style: TextStyle(
+                              color: Colors.grey.shade800,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -371,6 +382,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        const SizedBox(height: 16),
         Text(
           'Welcome to EVTOPIA',
           style: theme.textTheme.headlineMedium?.copyWith(
@@ -379,7 +391,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Text(
           'Sign in to continue',
           style: theme.textTheme.bodyLarge?.copyWith(
@@ -387,6 +399,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           ),
           textAlign: TextAlign.center,
         ),
+        const SizedBox(height: 24),
+        _buildLogoFeatureHub(),
         const SizedBox(height: 24),
         Text(
           'By continuing, you agree to our Terms and Privacy Policy',
@@ -397,6 +411,140 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         ),
       ],
     );
+  }
+
+  Widget _buildLogoWidget({required double height}) {
+    return Image.asset(
+      'assets/png/logo.png',
+      height: height,
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          height: height,
+          width: height,
+          decoration: BoxDecoration(
+            color: const Color(0xFF10b981).withValues(alpha: 0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.electric_car_rounded,
+            size: height * 0.5,
+            color: const Color(0xFF10b981),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLogoFeatureHub() {
+    const rowGap = 12.0;
+    const logoSize = 96.0;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildHubRow(
+          left: _buildFeatureChip(_welcomeFeatures[0], 0),
+          center: const SizedBox(width: logoSize),
+          right: _buildFeatureChip(_welcomeFeatures[1], 1),
+        ),
+        const SizedBox(height: rowGap),
+        _buildHubRow(
+          left: _buildFeatureChip(_welcomeFeatures[2], 2),
+          center: _buildLogoWidget(height: logoSize),
+          right: _buildFeatureChip(_welcomeFeatures[3], 3),
+        ),
+        const SizedBox(height: rowGap),
+        _buildHubRow(
+          left: _buildFeatureChip(_welcomeFeatures[4], 4),
+          center: const SizedBox(width: logoSize),
+          right: _buildFeatureChip(_welcomeFeatures[5], 5),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHubRow({
+    required Widget left,
+    required Widget center,
+    required Widget right,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: left,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: center,
+        ),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: right,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeatureChip((String, String) feature, int index) {
+    final (emoji, label) = feature;
+    final floatDirection = index.isEven ? 1.0 : -1.0;
+
+    return AnimatedBuilder(
+      animation: _floatAnimation,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _floatAnimation.value * floatDirection),
+          child: child,
+        );
+      },
+      child: DottedBorder(
+        borderType: BorderType.RRect,
+        radius: const Radius.circular(12),
+        dashPattern: const [5, 4],
+        color: Colors.grey.shade300,
+        strokeWidth: 1.2,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 14)),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade800,
+                  height: 1.2,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    )
+        .animate()
+        .fadeIn(
+          duration: 450.ms,
+          delay: (80 * index).ms,
+          curve: Curves.easeOut,
+        )
+        .slideY(
+          begin: 0.2,
+          end: 0,
+          duration: 450.ms,
+          delay: (80 * index).ms,
+          curve: Curves.easeOutCubic,
+        );
   }
 
   Widget _buildEmailStep(ThemeData theme) {
