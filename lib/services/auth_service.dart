@@ -241,10 +241,61 @@ class AuthService {
       }
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
+        // Token may be expired while refresh token is still valid: try one manual refresh first.
+        final refreshed = await _refreshAccessTokenOnce();
+        if (refreshed) {
+          try {
+            final retry = await _api.dio.get<Map<String, dynamic>>(ApiConstants.mePath);
+            if (retry.statusCode == 200 && retry.data != null) {
+              final payload = _payload(retry.data!);
+              final userJson = payload['user'];
+              if (userJson != null) {
+                return UserModel.fromJson(userJson as Map<String, dynamic>);
+              }
+            }
+          } on DioException {
+            // fall through to clear local auth below
+          }
+        }
         await _api.clearToken();
       }
     }
     return null;
+  }
+
+  Future<bool> _refreshAccessTokenOnce() async {
+    final refreshToken = _api.refreshToken;
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        ApiConstants.refreshPath,
+        data: {'refresh_token': refreshToken},
+      );
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data!['data'];
+        if (data is Map<String, dynamic>) {
+          final access = data['access'];
+          final newToken = access is Map ? access['token'] as String? : null;
+          final newRefresh = data['refresh_token'] as String?;
+          if (newToken != null && newToken.isNotEmpty) {
+            await _api.setToken(
+              newToken.startsWith('Bearer ')
+                  ? newToken.replaceFirst('Bearer ', '')
+                  : newToken,
+            );
+            if (newRefresh != null && newRefresh.isNotEmpty) {
+              await _api.setRefreshToken(newRefresh);
+            }
+            return true;
+          }
+        }
+      }
+    } on DioException {
+      return false;
+    }
+
+    return false;
   }
 
   /// Backend wraps success in { message, data: { ... } }.

@@ -23,6 +23,7 @@ class ApiClient {
     _dio.httpClientAdapter = createHttpClientAdapter();
     _dio.interceptors.add(_RefreshInterceptor());
     _dio.interceptors.add(_AuthInterceptor());
+    _dio.interceptors.add(_RetryInterceptor(_dio));
     _dio.interceptors.add(_ApiLogInterceptor());
   }
 
@@ -80,7 +81,7 @@ class ApiClient {
 
 class _RefreshInterceptor extends Interceptor {
   bool _isRefreshing = false;
-  Future<void>? _refreshFuture;
+  Future<Response<dynamic>?>? _refreshFuture;
 
   @override
   void onError(
@@ -96,6 +97,12 @@ class _RefreshInterceptor extends Interceptor {
       return;
     }
     final client = ApiClient();
+    final requestPath = err.requestOptions.path;
+    // Never try to refresh when refresh endpoint itself failed.
+    if (requestPath == ApiConstants.refreshPath || requestPath.endsWith(ApiConstants.refreshPath)) {
+      handler.next(err);
+      return;
+    }
     final refreshToken = client.refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) {
       handler.next(err);
@@ -126,7 +133,7 @@ class _RefreshInterceptor extends Interceptor {
     try {
       final res = await _refreshFuture;
       if (res != null) {
-        return handler.resolve(res as Response<dynamic>);
+        return handler.resolve(res);
       }
     } catch (_) {} finally {
       _isRefreshing = false;
@@ -137,11 +144,24 @@ class _RefreshInterceptor extends Interceptor {
   }
 
   Future<Response<dynamic>?> _performRefresh(ApiClient client, String refreshToken, RequestOptions options) async {
-    final response = await client.dio.post<Map<String, dynamic>>(
+    // Use a dedicated Dio instance without this interceptor to avoid refresh loops.
+    final refreshDio = Dio(
+      BaseOptions(
+        baseUrl: ApiConstants.baseUrl,
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+      ),
+    )..httpClientAdapter = createHttpClientAdapter();
+
+    final response = await refreshDio.post<Map<String, dynamic>>(
       ApiConstants.refreshPath,
       data: {'refresh_token': refreshToken},
       options: Options(
-        headers: {...?options.headers}..remove('Authorization'),
+        headers: {...options.headers}..remove('Authorization'),
       ),
     );
     if (response.statusCode == 200 && response.data != null) {
@@ -176,6 +196,55 @@ class _AuthInterceptor extends Interceptor {
       options.headers['Authorization'] = 'Bearer $token';
     }
     handler.next(options);
+  }
+}
+
+class _RetryInterceptor extends Interceptor {
+  _RetryInterceptor(this._dio);
+
+  final Dio _dio;
+  static const int _maxRetries = 2;
+
+  @override
+  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+    if (!_isRetriable(err)) {
+      handler.next(err);
+      return;
+    }
+
+    final requestOptions = err.requestOptions;
+    final retryCount = (requestOptions.extra['retry_count'] as int?) ?? 0;
+    if (retryCount >= _maxRetries) {
+      handler.next(err);
+      return;
+    }
+
+    requestOptions.extra['retry_count'] = retryCount + 1;
+    await Future<void>.delayed(Duration(milliseconds: 300 * (retryCount + 1)));
+
+    try {
+      final response = await _dio.fetch(requestOptions);
+      handler.resolve(response);
+    } on DioException catch (e) {
+      handler.next(e);
+    }
+  }
+
+  bool _isRetriable(DioException err) {
+    final method = err.requestOptions.method.toUpperCase();
+    if (method != 'GET' && method != 'HEAD') {
+      return false;
+    }
+
+    if (err.type == DioExceptionType.connectionTimeout ||
+        err.type == DioExceptionType.sendTimeout ||
+        err.type == DioExceptionType.receiveTimeout ||
+        err.type == DioExceptionType.connectionError) {
+      return true;
+    }
+
+    final statusCode = err.response?.statusCode ?? 0;
+    return statusCode >= 500 && statusCode < 600;
   }
 }
 

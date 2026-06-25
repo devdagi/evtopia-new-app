@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart';
 
 /// Certificate pinning configuration.
 /// Set [enabled] to true and [sha256Fingerprints] to your server certificate's
@@ -13,7 +14,7 @@ class SslPinningConfig {
 
   static const bool enabled = bool.fromEnvironment(
     'SSL_PINNING_ENABLED',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   /// Comma-separated SHA-256 fingerprints in hex (with or without colons).
@@ -25,6 +26,14 @@ class SslPinningConfig {
 
 /// Returns a Dio HttpClientAdapter with optional certificate pinning.
 HttpClientAdapter createHttpClientAdapter() {
+  if (kReleaseMode &&
+      SslPinningConfig.enabled &&
+      SslPinningConfig.sha256Fingerprints.trim().isEmpty) {
+    throw StateError(
+      'SSL pinning is enabled but SSL_PIN_SHA256 is not configured for release.',
+    );
+  }
+
   if (!SslPinningConfig.enabled || SslPinningConfig.sha256Fingerprints.isEmpty) {
     return IOHttpClientAdapter();
   }
