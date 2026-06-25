@@ -9,13 +9,16 @@ import '../providers/auth_provider.dart';
 enum LoginStep { choose, email, otp }
 
 const _welcomeFeatures = [
-  ('⚡', 'Verified EV Marketplace'),
-  ('🔋', 'Battery Health Diagnostics'),
-  ('🛠', 'EV Service & Maintenance'),
-  ('📍', 'Charging Solutions'),
-  ('📚', 'EV Knowledge & Insights'),
-  ('👥', 'EV Community'),
+  ('⚡', 'Marketplace'),
+  ('🔋', 'Battery Check'),
+  ('🛠', 'Maintenance'),
+  ('📍', 'Charging'),
+  ('📚', 'Learning'),
+  ('👥', 'Community'),
 ];
+
+const _evGreen = Color(0xFF10b981);
+const _evGreenLight = Color(0xFFecfdf5);
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -226,133 +229,185 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (_step != LoginStep.choose)
-              Padding(
-                padding: const EdgeInsets.only(top: 48, bottom: 24),
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: _buildLogoWidget(height: 120),
-                ),
-              ),
+      backgroundColor: _step == LoginStep.choose ? _evGreenLight : Colors.white,
+      body: Stack(
+        children: [
+          if (_step == LoginStep.choose) const _WelcomeBackground(),
+          SafeArea(
+            child: Column(
+              children: [
+                if (_step != LoginStep.choose)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 48, bottom: 24),
+                    child: FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: _buildLogoWidget(height: 120),
+                    ),
+                  ),
 
-            // Content area
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: _buildStepContent(theme),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: _step == LoginStep.choose ? 20 : 32,
+                      ),
+                      child: FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: SlideTransition(
+                          position: _slideAnimation,
+                          child: _buildStepContent(theme),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
 
-            // Bottom buttons (only on choose step)
-            if (_step == LoginStep.choose)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 32, left: 32, right: 32),
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF1a1a1a), Color(0xFF000000)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 12,
-                              offset: const Offset(0, 6),
+                if (_step == LoginStep.choose)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 28, left: 20, right: 20),
+                    child: FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildSocialProof(),
+                          const SizedBox(height: 16),
+                          _buildPrimaryJoinButton(),
+                          const SizedBox(height: 12),
+                          _buildExploreButton(),
+                          const SizedBox(height: 12),
+                          Text(
+                            'By continuing, you agree to our Terms and Privacy Policy',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.grey.shade500,
+                              fontSize: 11,
                             ),
-                          ],
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() => _step = LoginStep.email);
-                              _animateTransition();
-                              _animateStepIn();
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 18),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(
-                                      Icons.bolt_rounded,
-                                      size: 20,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  const Text(
-                                    'Join EVTOPIA Free',
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            textAlign: TextAlign.center,
                           ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: _onSkip,
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 18),
-                            side: BorderSide(color: Colors.grey.shade300, width: 1.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Text(
-                            'Explore First',
-                            style: TextStyle(
-                              color: Colors.grey.shade800,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrimaryJoinButton() {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1a1a1a), Color(0xFF000000)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            setState(() => _step = LoginStep.email);
+            _animateTransition();
+            _animateStepIn();
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.bolt_rounded, size: 22, color: Colors.white),
+                SizedBox(width: 10),
+                Text(
+                  'Join EVTOPIA Free',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: 0.3,
                   ),
                 ),
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
+  }
+
+  Widget _buildExploreButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton(
+        onPressed: _onSkip,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          backgroundColor: Colors.white.withValues(alpha: 0.7),
+          side: BorderSide(color: _evGreen.withValues(alpha: 0.35), width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Text(
+          'Explore First',
+          style: TextStyle(
+            color: Colors.grey.shade800,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocialProof() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _evGreen.withValues(alpha: 0.2)),
+        boxShadow: [
+          BoxShadow(
+            color: _evGreen.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text('⚡', style: TextStyle(fontSize: 20)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              "Be Part of Ethiopia's EV Revolution",
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade800,
+                height: 1.3,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    ).animate().fadeIn(duration: 500.ms, delay: 400.ms).slideY(begin: 0.15, end: 0);
   }
 
   Widget _buildStepContent(ThemeData theme) {
@@ -382,33 +437,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(height: 16),
-        Text(
-          'Welcome to EVTOPIA',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-          textAlign: TextAlign.center,
-        ),
         const SizedBox(height: 8),
         Text(
-          'Sign in to continue',
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: Colors.grey.shade600,
+          'The Future of Electric\nMobility in Ethiopia\nStarts Here',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+            height: 1.25,
+            fontSize: 24,
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 24),
-        _buildLogoFeatureHub(),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
         Text(
-          'By continuing, you agree to our Terms and Privacy Policy',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Colors.grey.shade500,
+          "Buy, Service, Learn and Connect with Ethiopia's fastest-growing EV community.",
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: Colors.grey.shade700,
+            height: 1.45,
+            fontSize: 15,
           ),
           textAlign: TextAlign.center,
         ),
+        const SizedBox(height: 28),
+        _buildLogoFeatureHub(),
       ],
     );
   }
@@ -436,8 +487,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildLogoFeatureHub() {
-    const rowGap = 12.0;
-    const logoSize = 96.0;
+    const rowGap = 14.0;
+    const logoSize = 108.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -505,30 +556,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       },
       child: DottedBorder(
         borderType: BorderType.RRect,
-        radius: const Radius.circular(12),
-        dashPattern: const [5, 4],
-        color: Colors.grey.shade300,
-        strokeWidth: 1.2,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 14)),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
+        radius: const Radius.circular(16),
+        dashPattern: const [6, 4],
+        color: _evGreen.withValues(alpha: 0.35),
+        strokeWidth: 1.4,
+        padding: EdgeInsets.zero,
+        child: Container(
+          width: 118,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: _evGreen.withValues(alpha: 0.1),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 28, height: 1.1)),
+              const SizedBox(height: 6),
+              Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.grey.shade800,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade900,
                   height: 1.2,
                 ),
+                textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     )
@@ -808,4 +873,149 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       ],
     );
   }
+}
+
+class _WelcomeBackground extends StatelessWidget {
+  const _WelcomeBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFFFAFFFE),
+                  Color(0xFFecfdf5),
+                  Color(0xFFd1fae5),
+                ],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+          CustomPaint(
+            painter: _CircuitPatternPainter(
+              color: _evGreen.withValues(alpha: 0.05),
+            ),
+          ),
+          CustomPaint(
+            painter: _CitySilhouettePainter(
+              color: _evGreen.withValues(alpha: 0.07),
+            ),
+          ),
+          Positioned(
+            right: -20,
+            bottom: 120,
+            child: Icon(
+              Icons.ev_station_rounded,
+              size: 180,
+              color: _evGreen.withValues(alpha: 0.05),
+            ),
+          ),
+          Positioned(
+            left: -30,
+            top: 80,
+            child: Icon(
+              Icons.bolt_rounded,
+              size: 140,
+              color: _evGreen.withValues(alpha: 0.04),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircuitPatternPainter extends CustomPainter {
+  _CircuitPatternPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+
+    final nodePaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    const spacing = 56.0;
+    for (double x = 0; x < size.width; x += spacing) {
+      for (double y = 0; y < size.height * 0.75; y += spacing) {
+        if ((x / spacing + y / spacing).toInt() % 3 != 0) continue;
+
+        final path = Path()
+          ..moveTo(x, y)
+          ..lineTo(x + spacing * 0.6, y)
+          ..lineTo(x + spacing * 0.6, y + spacing * 0.45);
+
+        canvas.drawPath(path, paint);
+        canvas.drawCircle(Offset(x, y), 2.2, nodePaint);
+        canvas.drawCircle(Offset(x + spacing * 0.6, y + spacing * 0.45), 2.2, nodePaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CircuitPatternPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _CitySilhouettePainter extends CustomPainter {
+  _CitySilhouettePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final baseY = size.height * 0.88;
+    final buildings = [
+      (0.04, 0.10, 0.55),
+      (0.10, 0.07, 0.42),
+      (0.16, 0.09, 0.62),
+      (0.24, 0.12, 0.48),
+      (0.35, 0.08, 0.70),
+      (0.42, 0.11, 0.52),
+      (0.52, 0.14, 0.78),
+      (0.63, 0.09, 0.58),
+      (0.72, 0.11, 0.65),
+      (0.82, 0.08, 0.45),
+      (0.90, 0.10, 0.60),
+    ];
+
+    for (final (xRatio, wRatio, hRatio) in buildings) {
+      final rect = Rect.fromLTWH(
+        size.width * xRatio,
+        baseY - size.height * hRatio,
+        size.width * wRatio,
+        size.height * hRatio,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(2)),
+        paint,
+      );
+    }
+
+    canvas.drawRect(
+      Rect.fromLTWH(0, baseY, size.width, size.height - baseY),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CitySilhouettePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
