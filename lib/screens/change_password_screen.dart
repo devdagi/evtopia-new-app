@@ -159,7 +159,7 @@ class _PasswordField extends StatelessWidget {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
-      decoration: AuthUiCommon.inputDecoration(
+      decoration: AuthUiCommon.inputDecoration(context,
         labelText: label,
         prefixIcon: const Icon(Icons.lock_outline, color: AuthUiCommon.primaryGreen),
         suffixIcon: IconButton(

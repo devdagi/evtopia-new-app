@@ -35,7 +35,9 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
   @override
   Widget build(BuildContext context) {
     final isConnected = ref.watch(connectivityProvider);
-    final primaryColor = Theme.of(context).primaryColor;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final primaryColor = theme.primaryColor;
 
     // Auto-dismiss when connection is restored
     if (isConnected && _wasOffline) {
@@ -47,7 +49,7 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
     if (!isConnected) _wasOffline = true;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -83,23 +85,25 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
 
               const Gap(40),
 
-              const Text(
+              Text(
                 'No Internet Connection',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
+                style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A1A1A),
+                  color: cs.onSurface,
                   letterSpacing: -0.5,
                 ),
               ),
 
               const Gap(12),
 
-              const Text(
+              Text(
                 'Please check your connection.\nThe app will automatically reload when you\'re back online.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: Colors.black45, height: 1.6),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  height: 1.6,
+                ),
               ),
 
               const Gap(32),

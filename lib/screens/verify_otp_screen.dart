@@ -100,7 +100,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                   textInputAction: TextInputAction.done,
                   maxLength: 6,
                   onFieldSubmitted: (_) => _submit(),
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Verification code',
                     hintText: 'e.g. 123456',
                     counterText: '',

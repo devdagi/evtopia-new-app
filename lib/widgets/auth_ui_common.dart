@@ -8,14 +8,30 @@ const String kEvtopiaLogoAsset = 'assets/images/evtopia.png';
 class AuthUiCommon {
   AuthUiCommon._();
 
+  /// Fill color for auth form fields.
+  static Color fieldFillColor(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainerHighest
+        : Colors.white.withValues(alpha: 0.6);
+  }
+
   /// Input decoration used across auth screens.
-  static InputDecoration inputDecoration({
+  static InputDecoration inputDecoration(
+    BuildContext context, {
     required String labelText,
     String? hintText,
     Widget? prefixIcon,
     Widget? suffixIcon,
     String? counterText,
   }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final enabledBorderColor = isDark
+        ? cs.outline.withValues(alpha: 0.4)
+        : Colors.white.withValues(alpha: 0.5);
+
     return InputDecoration(
       labelText: labelText,
       hintText: hintText,
@@ -23,14 +39,14 @@ class AuthUiCommon {
       suffixIcon: suffixIcon,
       counterText: counterText,
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.6),
+      fillColor: fieldFillColor(context),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+        borderSide: BorderSide(color: enabledBorderColor, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -38,15 +54,21 @@ class AuthUiCommon {
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.red.withValues(alpha: 0.5), width: 1.5),
+        borderSide: BorderSide(color: cs.error.withValues(alpha: 0.5), width: 1.5),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.red, width: 2),
+        borderSide: BorderSide(color: cs.error, width: 2),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      labelStyle: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w500),
-      floatingLabelStyle: const TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.bold),
+      labelStyle: TextStyle(
+        color: cs.onSurface.withValues(alpha: 0.87),
+        fontWeight: FontWeight.w500,
+      ),
+      floatingLabelStyle: const TextStyle(
+        color: Color(0xFF2E7D32),
+        fontWeight: FontWeight.bold,
+      ),
     );
   }
 
@@ -55,14 +77,25 @@ class AuthUiCommon {
   static const Color primaryGreenLight = Color(0xFF4CAF50);
 
   /// Glass effect decoration for cards.
-  static BoxDecoration glassDecoration({double radius = 24}) {
+  static BoxDecoration glassDecoration(BuildContext context, {double radius = 24}) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.7),
+      color: isDark
+          ? cs.surface.withValues(alpha: 0.88)
+          : Colors.white.withValues(alpha: 0.7),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.4), width: 1.5),
+      border: Border.all(
+        color: isDark
+            ? cs.outline.withValues(alpha: 0.35)
+            : Colors.white.withValues(alpha: 0.4),
+        width: 1.5,
+      ),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.05),
+          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
           blurRadius: 20,
           offset: const Offset(0, 10),
         ),
@@ -257,6 +290,7 @@ class _AuthScaffoldState extends State<AuthScaffold>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     int index = 0;
 
     Widget wrapChild(Widget child) {
@@ -286,7 +320,7 @@ class _AuthScaffoldState extends State<AuthScaffold>
                 child: Container(
                   width: double.infinity,
                   constraints: const BoxConstraints(maxWidth: 400),
-                  decoration: AuthUiCommon.glassDecoration(),
+                  decoration: AuthUiCommon.glassDecoration(context),
                   padding: widget.padding ?? const EdgeInsets.all(32),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -317,7 +351,7 @@ class _AuthScaffoldState extends State<AuthScaffold>
                                           style: theme.textTheme.headlineSmall?.copyWith(
                                             fontWeight: FontWeight.w800,
                                             letterSpacing: -0.5,
-                                            color: Colors.black87,
+                                            color: cs.onSurface,
                                           ),
                                         ),
                                       ),
@@ -329,7 +363,7 @@ class _AuthScaffoldState extends State<AuthScaffold>
                                     style: theme.textTheme.headlineSmall?.copyWith(
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: -0.5,
-                                      color: Colors.black87,
+                                      color: cs.onSurface,
                                     ),
                                     textAlign: TextAlign.center,
                                   ),
@@ -343,7 +377,7 @@ class _AuthScaffoldState extends State<AuthScaffold>
                             child: Text(
                               widget.subtitle!,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: Colors.black54,
+                                color: cs.onSurfaceVariant,
                                 height: 1.5,
                                 fontWeight: FontWeight.w500,
                               ),

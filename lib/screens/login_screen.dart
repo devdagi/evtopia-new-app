@@ -661,6 +661,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildEmailStep(ThemeData theme) {
+    final cs = theme.colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -668,7 +669,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           'Enter your email',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            color: cs.onSurface,
           ),
           textAlign: TextAlign.center,
         ),
@@ -676,7 +677,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         Text(
           'We will send a verification code',
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: Colors.grey.shade600,
+            color: cs.onSurfaceVariant,
           ),
           textAlign: TextAlign.center,
         ),
@@ -687,31 +688,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           keyboardType: TextInputType.emailAddress,
           autofocus: true,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 18,
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             hintText: 'you@example.com',
             hintStyle: TextStyle(
-              color: Colors.grey.shade400,
+              color: cs.onSurfaceVariant.withValues(alpha: 0.6),
               fontWeight: FontWeight.normal,
             ),
             filled: true,
             fillColor: _emailFocused
                 ? const Color(0xFF10b981).withValues(alpha: 0.06)
-                : Colors.grey.shade50,
+                : cs.surfaceContainerHighest,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
-                color: Colors.grey.shade200,
+                color: cs.outlineVariant,
                 width: 1.5,
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
-                color: Colors.grey.shade200,
+                color: cs.outlineVariant,
                 width: 1.5,
               ),
             ),
@@ -745,7 +745,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 borderRadius: BorderRadius.circular(16),
               ),
               elevation: 0,
-              disabledBackgroundColor: Colors.grey.shade300,
+              disabledBackgroundColor: cs.surfaceContainerHighest,
             ),
             child: _isSending
                 ? const SizedBox(
@@ -775,7 +775,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           child: Text(
             '← Back',
             style: TextStyle(
-              color: Colors.grey.shade700,
+              color: cs.onSurfaceVariant,
               fontSize: 15,
               fontWeight: FontWeight.w500,
             ),
@@ -786,6 +786,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildOtpStep(ThemeData theme) {
+    final cs = theme.colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -793,7 +794,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           'Check your inbox',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            color: cs.onSurface,
           ),
           textAlign: TextAlign.center,
         ),
@@ -801,7 +802,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         Text(
           'Enter the 4-digit code sent to',
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: Colors.grey.shade600,
+            color: cs.onSurfaceVariant,
           ),
           textAlign: TextAlign.center,
         ),
@@ -839,7 +840,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   decoration: InputDecoration(
                     counterText: '',
                     filled: true,
-                    fillColor: Colors.grey.shade50,
+                    fillColor: cs.surfaceContainerHighest,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
@@ -881,7 +882,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           Text(
             'Resend code in ${_resendCooldown}s',
             style: TextStyle(
-              color: Colors.grey.shade600,
+              color: cs.onSurfaceVariant,
               fontSize: 14,
             ),
           )
@@ -912,7 +913,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           child: Text(
             '← Change email',
             style: TextStyle(
-              color: Colors.grey.shade700,
+              color: cs.onSurfaceVariant,
               fontSize: 15,
               fontWeight: FontWeight.w500,
             ),

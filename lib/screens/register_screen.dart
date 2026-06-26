@@ -78,7 +78,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
                   textCapitalization: TextCapitalization.words,
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Name',
                     hintText: 'John Doe',
                     prefixIcon: const Icon(
@@ -94,7 +94,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Phone',
                     hintText: '+2519...',
                     prefixIcon: const Icon(
@@ -110,7 +110,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Email',
                     hintText: 'user@example.com',
                     prefixIcon: const Icon(
@@ -127,7 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   obscureText: _obscurePassword,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Password',
                     hintText: '8+ chars, letter, number, symbol',
                     prefixIcon: const Icon(

@@ -106,7 +106,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   textInputAction: TextInputAction.next,
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'New password',
                     hintText: '6+ characters',
                     prefixIcon: const Icon(
@@ -134,7 +134,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   obscureText: _obscureConfirm,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Confirm password',
                     prefixIcon: const Icon(
                       Icons.lock_outline,

@@ -85,7 +85,7 @@ class _SendOtpScreenState extends ConsumerState<SendOtpScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
-                  decoration: AuthUiCommon.inputDecoration(
+                  decoration: AuthUiCommon.inputDecoration(context,
                     labelText: 'Email',
                     hintText: 'user@example.com',
                     prefixIcon: const Icon(

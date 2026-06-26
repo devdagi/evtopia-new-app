@@ -220,18 +220,48 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     );
   }
 
-  Widget _buildProgressDot(int step) => Container(
-    width: 12, height: 12,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: _currentStep >= step ? AuthUiCommon.primaryGreen : Colors.grey.shade300,
-    ),
-  );
+  Widget _buildProgressDot(int step) {
+    final cs = Theme.of(context).colorScheme;
+    final inactive = cs.outlineVariant;
+    return Container(
+      width: 12,
+      height: 12,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: _currentStep >= step ? AuthUiCommon.primaryGreen : inactive,
+      ),
+    );
+  }
 
-  Widget _buildProgressLine(int step) => Container(
-    height: 2,
-    color: _currentStep > step ? AuthUiCommon.primaryGreen : Colors.grey.shade300,
-  );
+  Widget _buildProgressLine(int step) {
+    final cs = Theme.of(context).colorScheme;
+    final inactive = cs.outlineVariant;
+    return Container(
+      height: 2,
+      color: _currentStep > step ? AuthUiCommon.primaryGreen : inactive,
+    );
+  }
+
+  InputDecoration _fieldDecoration({String? hintText, Widget? prefixIcon}) {
+    return InputDecoration(
+      hintText: hintText,
+      prefixIcon: prefixIcon,
+      filled: true,
+      fillColor: AuthUiCommon.fieldFillColor(context),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2),
+      ),
+    );
+  }
 
   Widget _buildStepContent() {
     switch (_currentStep) {
@@ -254,12 +284,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           autofocus: true,
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => _nextStep(),
-          decoration: InputDecoration(
+          decoration: _fieldDecoration(
             hintText: 'Enter your full name',
             prefixIcon: const Icon(Icons.person_outline_rounded),
-            filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2)),
           ),
         ),
       ],
@@ -275,12 +302,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           value: _selectedCountry,
-          decoration: InputDecoration(
+          decoration: _fieldDecoration(
             hintText: 'Select your country',
             prefixIcon: const Icon(Icons.public_rounded),
-            filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2)),
           ),
           items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
           onChanged: (v) => setState(() => _selectedCountry = v),
@@ -308,8 +332,12 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  filled: true, fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
@@ -321,12 +349,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submitProfile(),
-                decoration: InputDecoration(
+                decoration: _fieldDecoration(
                   hintText: 'Enter phone number',
                   prefixIcon: const Icon(Icons.phone_android_rounded),
-                  filled: true, fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2)),
                 ),
               ),
             ),
