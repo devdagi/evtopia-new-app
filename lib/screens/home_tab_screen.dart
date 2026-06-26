@@ -81,6 +81,8 @@ class _Content extends ConsumerWidget {
     }
     final d = data!;
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
@@ -90,9 +92,15 @@ class _Content extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.75),
+                  color: isDark
+                      ? colorScheme.surface.withValues(alpha: 0.94)
+                      : Colors.white.withValues(alpha: 0.75),
                   border: Border(
-                    bottom: BorderSide(color: Colors.black.withValues(alpha: 0.06)),
+                    bottom: BorderSide(
+                      color: isDark
+                          ? colorScheme.outlineVariant.withValues(alpha: 0.35)
+                          : Colors.black.withValues(alpha: 0.06),
+                    ),
                   ),
                 ),
                 child: SafeArea(
@@ -106,7 +114,10 @@ class _Content extends ConsumerWidget {
                           fit: BoxFit.contain,
                           errorBuilder: (context, error, stackTrace) => Text(
                             'Evtopia',
-                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ),
@@ -119,7 +130,10 @@ class _Content extends ConsumerWidget {
                             label: Text('${unreadCount > 99 ? 99 : unreadCount}'),
                             child: IconButton(
                               onPressed: () => Navigator.of(context).pushNamed('/notifications'),
-                              icon: const Icon(Icons.notifications_outlined),
+                              icon: Icon(
+                                Icons.notifications_outlined,
+                                color: colorScheme.onSurface,
+                              ),
                               tooltip: 'Notifications',
                             ),
                           );
