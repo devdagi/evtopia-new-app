@@ -31,11 +31,9 @@ class AuthWrapper extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
-    // Full-screen loader only during initial session restore; login/register keep form visible.
+    // Show welcome/login immediately while session restore runs in background.
     if (authState.isInitializing) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const LoginScreen();
     }
     if (authState.canShowMainApp) {
       if (authState.user?.profileIncomplete == true) {

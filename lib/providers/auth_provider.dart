@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,17 +83,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> _checkAuth() async {
     state = state.copyWith(isInitializing: true, errorMessage: null);
-    final hasToken = await _authService.isLoggedIn();
-    if (!hasToken) {
-      state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
-      return;
-    }
-    // Token exists: restore session by fetching current user from /api/me
-    final user = await _authService.fetchCurrentUser();
-    if (user != null) {
-      state = state.copyWith(user: user, isInitializing: false, errorMessage: null);
-      await FcmService.instance.syncPendingToken();
-    } else {
+    try {
+      final hasToken = await _authService.isLoggedIn();
+      if (!hasToken) {
+        state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
+        return;
+      }
+      // Token exists: restore session by fetching current user from /api/me
+      final user = await _authService
+          .fetchCurrentUser()
+          .timeout(const Duration(seconds: 12), onTimeout: () => null);
+      if (user != null) {
+        state = state.copyWith(user: user, isInitializing: false, errorMessage: null);
+        unawaited(FcmService.instance.syncPendingToken());
+      } else {
+        state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
+      }
+    } catch (_) {
       state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
     }
   }

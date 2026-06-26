@@ -35,18 +35,27 @@ class FcmService {
     if (_initialized) return;
     _initialized = true;
 
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    await _requestPermission();
-    await _setupLocalNotifications();
-    await syncTokenWithBackend();
-
-    FirebaseMessaging.onMessage.listen((message) async {
-      await _showForegroundNotification(message);
-    });
-
-    _messaging.onTokenRefresh.listen((_) async {
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      await _requestPermission().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () {},
+      );
+      await _setupLocalNotifications();
       await syncTokenWithBackend();
-    });
+
+      FirebaseMessaging.onMessage.listen((message) async {
+        await _showForegroundNotification(message);
+      });
+
+      _messaging.onTokenRefresh.listen((_) async {
+        await syncTokenWithBackend();
+      });
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('FCM init failed: $e');
+      }
+    }
   }
 
   Future<void> _requestPermission() async {
