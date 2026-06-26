@@ -22,9 +22,10 @@ class BlogDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(blogDetailProvider(postId));
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: async.when(
         data: (detail) {
           if (detail == null) return _ErrorState(theme: theme);
@@ -68,9 +69,9 @@ class BlogDetailScreen extends ConsumerWidget {
                 child: Transform.translate(
                   offset: const Offset(0, -30),
                   child: Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                     child: Column(
@@ -100,7 +101,9 @@ class BlogDetailScreen extends ConsumerWidget {
                             if (detail.post.createdAt != null)
                               Text(
                                 detail.post.createdAt!,
-                                style: theme.textTheme.labelMedium?.copyWith(color: Colors.black38),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                           ],
                         ).animate().fadeIn(delay: 100.ms).slideX(begin: -0.1, end: 0),
@@ -112,7 +115,7 @@ class BlogDetailScreen extends ConsumerWidget {
                           detail.post.title,
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w900,
-                            color: Colors.black,
+                            color: colorScheme.onSurface,
                             height: 1.2,
                             letterSpacing: -0.5,
                           ),
@@ -123,20 +126,28 @@ class BlogDetailScreen extends ConsumerWidget {
                         // Author Section
                         Row(
                           children: [
-                            const CircleAvatar(
+                            CircleAvatar(
                               radius: 20,
-                              backgroundColor: Color(0xFFE8F5E9),
-                              child: Icon(Icons.person_outline_rounded, color: _primaryGreen),
+                              backgroundColor: _primaryGreen.withValues(alpha: 0.15),
+                              child: const Icon(Icons.person_outline_rounded, color: _primaryGreen),
                             ),
                             const Gap(12),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'EVTOPIA Knowledge Hub',
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: colorScheme.onSurface,
+                                  ),
                                 ),
-                                Text('5 min read', style: theme.textTheme.labelSmall?.copyWith(color: Colors.black38)),
+                                Text(
+                                  '5 min read',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
                             ),
                             const Spacer(),
@@ -144,7 +155,7 @@ class BlogDetailScreen extends ConsumerWidget {
                         ).animate().fadeIn(delay: 300.ms),
 
                         const Gap(32),
-                        const Divider(height: 1, color: Colors.black12),
+                        Divider(height: 1, color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                         const Gap(32),
 
                         // Content
@@ -153,7 +164,7 @@ class BlogDetailScreen extends ConsumerWidget {
                             detail.post.description!,
                             textStyle: theme.textTheme.bodyLarge?.copyWith(
                               height: 1.7,
-                              color: Colors.black87,
+                              color: colorScheme.onSurface.withValues(alpha: 0.9),
                               fontSize: 16,
                             ),
                             onTapUrl: (url) async {
@@ -199,7 +210,19 @@ class _BannerImage extends StatelessWidget {
   final String url;
   @override
   Widget build(BuildContext context) {
-    if (url.isEmpty) return const ColoredBox(color: Color(0xFFF5F5F5), child: Center(child: Icon(Icons.article_rounded, size: 64, color: Colors.black12)));
+    final colorScheme = Theme.of(context).colorScheme;
+    if (url.isEmpty) {
+      return ColoredBox(
+        color: colorScheme.surfaceContainerHighest,
+        child: Center(
+          child: Icon(
+            Icons.article_rounded,
+            size: 64,
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+          ),
+        ),
+      );
+    }
     return OptimizedNetworkImage(url: url, fit: BoxFit.cover);
   }
 }
@@ -209,11 +232,12 @@ class _AttachmentsSection extends StatelessWidget {
   final PostModel post;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Gap(40),
-        const Text('Explore More', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+        Text('Explore More', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
         const Gap(16),
         if (post.pdfs != null)
           ...post.pdfs!.map((pdf) => _AttachmentTile(
@@ -251,21 +275,27 @@ class _AttachmentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: color.withValues(alpha: 0.05),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
         child: ListTile(
           onTap: onTap,
           leading: Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
             child: Icon(icon, color: color, size: 24),
           ),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-          trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+          title: Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
+          ),
+          trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: theme.colorScheme.onSurfaceVariant),
         ),
       ),
     );
@@ -277,11 +307,12 @@ class _ImageGallery extends StatelessWidget {
   final List<String> images;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Gap(40),
-        const Text('Gallery', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+        Text('Gallery', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
         const Gap(16),
         SizedBox(
           height: 160,
@@ -309,11 +340,12 @@ class _RelatedSection extends StatelessWidget {
   final List<PostModel> posts;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Gap(40),
-        const Text('Related Stories', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+        Text('Related Stories', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
         const Gap(16),
         ...posts.take(3).map((p) => _RelatedTile(post: p)),
       ],
@@ -326,6 +358,8 @@ class _RelatedTile extends StatelessWidget {
   final PostModel post;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return InkWell(
       onTap: () => Navigator.of(context).pushReplacementNamed('/blog-detail', arguments: post.id),
       child: Padding(
@@ -349,10 +383,18 @@ class _RelatedTile extends StatelessWidget {
                     post.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, height: 1.3),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                    ),
                   ),
                   if (post.createdAt != null)
-                    Text(post.createdAt!, style: const TextStyle(color: Colors.black38, fontSize: 11)),
+                    Text(
+                      post.createdAt!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -377,7 +419,7 @@ class _ErrorState extends StatelessWidget {
           const Gap(16),
           const Text('Blog not found or failed to load', style: TextStyle(fontWeight: FontWeight.w600)),
           const Gap(24),
-          if (onRetry != null) FilledButton(onPressed: onRetry, style: FilledButton.styleFrom(backgroundColor: BlogDetailScreen._primaryGreen), child: const Text('Retry')),
+          if (onRetry != null) FilledButton(onPressed: onRetry, child: const Text('Retry')),
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
         ],
       ),

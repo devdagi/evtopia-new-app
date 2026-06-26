@@ -20,7 +20,6 @@ class BlogsScreen extends ConsumerStatefulWidget {
 
 class _BlogsScreenState extends ConsumerState<BlogsScreen> {
   final ScrollController _scrollController = ScrollController();
-  static const _primaryGreen = Color(0xFF2E7D32);
 
   @override
   void initState() {
@@ -49,7 +48,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: CustomScrollView(
         controller: _scrollController,
         physics: const BouncingScrollPhysics(),
@@ -62,10 +61,13 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
             stretch: true,
             backgroundColor: Colors.transparent,
             elevation: 0,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
+            leading: Navigator.canPop(context)
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  )
+                : null,
+            automaticallyImplyLeading: false,
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh_rounded, color: Colors.white),
@@ -182,21 +184,24 @@ class _BlogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final url = imageUrl(post.banner);
     final category = post.categories.isNotEmpty ? post.categories.first : 'Sustainability';
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: theme.brightness == Brightness.dark ? 0.25 : 0.05),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
         ],
-        border: Border.all(color: Colors.black.withValues(alpha: 0.03)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: theme.brightness == Brightness.dark ? 0.35 : 0.2),
+        ),
       ),
       child: Material(
         color: Colors.transparent,
@@ -214,8 +219,12 @@ class _BlogCard extends StatelessWidget {
                     aspectRatio: isFeatured ? 1.6 : 1.9,
                     child: url.isEmpty
                         ? Container(
-                            color: const Color(0xFFF0F0F0),
-                            child: const Icon(Icons.article_rounded, size: 48, color: Colors.black12),
+                            color: colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.article_rounded,
+                              size: 48,
+                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                            ),
                           )
                         : OptimizedNetworkImage(
                             url: url,
@@ -255,7 +264,7 @@ class _BlogCard extends StatelessWidget {
                       post.title,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
-                        color: Colors.black,
+                        color: colorScheme.onSurface,
                         height: 1.3,
                         fontSize: isFeatured ? 22 : 18,
                         letterSpacing: -0.5,
@@ -268,7 +277,7 @@ class _BlogCard extends StatelessWidget {
                       Text(
                         post.shortDescription!,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.black54,
+                          color: colorScheme.onSurfaceVariant,
                           height: 1.5,
                           fontSize: isFeatured ? 15 : 14,
                         ),
@@ -292,18 +301,24 @@ class _BlogCard extends StatelessWidget {
                                 'EVTOPIA Knowledge Hub',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.black87,
+                                  color: colorScheme.onSurface,
                                 ),
                               ),
                               if (post.createdAt != null)
                                 Text(
                                   post.createdAt!,
-                                  style: theme.textTheme.labelSmall?.copyWith(color: Colors.black38),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                             ],
                           ),
                         ),
-                        Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.black26),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                        ),
                       ],
                     ),
                   ],
@@ -323,15 +338,16 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = theme.colorScheme;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.auto_stories_rounded, size: 64, color: Colors.black12),
+          Icon(Icons.auto_stories_rounded, size: 64, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
           const Gap(16),
           Text(
             'New stories coming soon',
-            style: theme.textTheme.titleMedium?.copyWith(color: Colors.black38),
+            style: theme.textTheme.titleMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
       ).animate().fadeIn().scale(),
@@ -356,7 +372,6 @@ class _ErrorState extends StatelessWidget {
           const Gap(24),
           FilledButton(
             onPressed: onRetry,
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
             child: const Text('Retry'),
           ),
         ],
@@ -372,10 +387,11 @@ class _LoadMoreFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!notifier.hasMore) return const SizedBox.shrink();
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 24),
+    final color = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Center(
-        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2E7D32)),
+        child: CircularProgressIndicator(strokeWidth: 2, color: color),
       ),
     );
   }
