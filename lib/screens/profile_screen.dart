@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/auth_ui_common.dart';
+import '../widgets/theme_mode_tile.dart';
 import 'legal_page_screen.dart';
 import '../widgets/skeleton_loader.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -57,6 +58,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 32),
+                const ThemeModeTile(),
+                const SizedBox(height: 24),
                 _buildSection(
                   context,
                   title: 'Legal',
@@ -105,6 +108,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: FadeInAnimation(child: widget),
                     ),
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        child: const ThemeModeTile(),
+                      ),
                       _buildSection(
                         context,
                         title: 'Account Settings',

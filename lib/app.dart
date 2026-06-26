@@ -23,6 +23,8 @@ import 'screens/about_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
 import 'widgets/connectivity_banner.dart';
 import 'providers/connectivity_provider.dart';
+import 'core/theme/app_theme.dart';
+import 'providers/theme_provider.dart';
 
 /// Root widget: Login, or Verify Email (post-registration), or Home.
 class AuthWrapper extends ConsumerWidget {
@@ -80,33 +82,15 @@ class EvtopiaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
+
     return ConnectivityAppWrapper(
       app: MaterialApp(
         title: 'Evtopia',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2E7D32),
-            brightness: Brightness.light,
-            primary: const Color(0xFF2E7D32),
-          ),
-          useMaterial3: true,
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              elevation: 0,
-            ),
-          ),
-        ),
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeMode,
         initialRoute: '/',
         builder: (context, child) {
           final isConnected = ref.watch(connectivityProvider);

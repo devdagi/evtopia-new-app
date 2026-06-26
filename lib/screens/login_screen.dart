@@ -4,6 +4,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/theme_provider.dart';
+import '../widgets/theme_mode_tile.dart';
 
 enum LoginStep { choose, email, otp }
 
@@ -228,12 +230,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           SafeArea(
             child: Column(
               children: [
+                if (_step == LoginStep.choose)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8, top: 4),
+                      child: IconButton(
+                        tooltip: 'Appearance',
+                        onPressed: () => ThemeModeTile.showPicker(context, ref),
+                        icon: Icon(
+                          ref.watch(themePreferenceProvider).icon,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_step != LoginStep.choose)
                   Padding(
                     padding: const EdgeInsets.only(top: 48, bottom: 24),
@@ -284,7 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                           Text(
                             'Free to join · No credit card',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: Colors.grey.shade500,
+                              color: theme.colorScheme.onSurfaceVariant,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
@@ -365,8 +382,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildExploreButton() {
+    final theme = Theme.of(context);
     return Material(
-      color: Colors.white.withValues(alpha: 0.92),
+      color: theme.colorScheme.surfaceContainerLow,
       elevation: 0,
       shadowColor: _evGreen.withValues(alpha: 0.15),
       shape: RoundedRectangleBorder(
@@ -381,13 +399,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.explore_outlined, size: 19, color: Colors.grey.shade700),
+              Icon(Icons.explore_outlined, size: 19, color: theme.colorScheme.onSurfaceVariant),
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
                   'Explore First',
                   style: TextStyle(
-                    color: Colors.grey.shade800,
+                    color: theme.colorScheme.onSurface,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
@@ -429,7 +447,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   Widget _buildWelcomeHeader(ThemeData theme) {
     final titleStyle = theme.textTheme.headlineSmall?.copyWith(
       fontWeight: FontWeight.w800,
-      color: const Color(0xFF111827),
+      color: theme.colorScheme.onSurface,
       fontSize: 32,
       height: 1.2,
       letterSpacing: -0.3,
@@ -473,7 +491,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       'The Future of electric mobility in Ethiopia',
       style: theme.textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w600,
-        color: const Color(0xFF374151),
+        color: theme.colorScheme.onSurfaceVariant,
         fontSize: 20,
         height: 1.4,
       ),
@@ -487,14 +505,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       children: [
         _buildTagline(theme),
         const SizedBox(height: 14),
-        _buildEcosystemHub(),
+        _buildEcosystemHub(theme),
       ],
     );
   }
 
-  Widget _buildEcosystemHub() {
+  Widget _buildEcosystemHub(ThemeData theme) {
     const hubHeight = 300.0;
     const centerSize = 128.0;
+    final chipBg = theme.colorScheme.surfaceContainerLow;
+    final chipBorder = _evGreen.withValues(alpha: theme.brightness == Brightness.dark ? 0.28 : 0.18);
 
     return SizedBox(
       height: hubHeight,
@@ -506,25 +526,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           Positioned.fill(
             child: CustomPaint(
               painter: _HubSpokePainter(
-                color: _evGreen.withValues(alpha: 0.14),
+                color: _evGreen.withValues(alpha: theme.brightness == Brightness.dark ? 0.22 : 0.14),
               ),
             ),
           ),
           _buildCenterLogoHub(centerSize),
-          Positioned(top: 0, left: 4, child: _buildHubChip(0)),
-          Positioned(top: 0, right: 4, child: _buildHubChip(1)),
+          Positioned(top: 0, left: 4, child: _buildHubChip(0, chipBg, chipBorder, theme)),
+          Positioned(top: 0, right: 4, child: _buildHubChip(1, chipBg, chipBorder, theme)),
           Positioned(
             top: hubHeight / 2 - 24,
             left: 0,
-            child: _buildHubChip(2),
+            child: _buildHubChip(2, chipBg, chipBorder, theme),
           ),
           Positioned(
             top: hubHeight / 2 - 24,
             right: 0,
-            child: _buildHubChip(3),
+            child: _buildHubChip(3, chipBg, chipBorder, theme),
           ),
-          Positioned(bottom: 0, left: 12, child: _buildHubChip(4)),
-          Positioned(bottom: 0, right: 12, child: _buildHubChip(5)),
+          Positioned(bottom: 0, left: 12, child: _buildHubChip(4, chipBg, chipBorder, theme)),
+          Positioned(bottom: 0, right: 12, child: _buildHubChip(5, chipBg, chipBorder, theme)),
         ],
       ),
     );
@@ -552,7 +572,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         .scale(begin: const Offset(0.88, 0.88), end: const Offset(1, 1), curve: Curves.easeOutBack);
   }
 
-  Widget _buildHubChip(int index) {
+  Widget _buildHubChip(
+    int index,
+    Color background,
+    Color borderColor,
+    ThemeData theme,
+  ) {
     final (icon, label) = _hubItems[index];
     final floatDirection = index.isEven ? 1.0 : -1.0;
     final isLeft = index.isEven;
@@ -569,12 +594,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         width: 126,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.95),
+          color: background,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _evGreen.withValues(alpha: 0.18)),
+          border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
-              color: _evGreen.withValues(alpha: 0.1),
+              color: _evGreen.withValues(alpha: theme.brightness == Brightness.dark ? 0.06 : 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -589,10 +614,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             Flexible(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF1f2937),
+                  color: theme.colorScheme.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
