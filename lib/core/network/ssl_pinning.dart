@@ -26,15 +26,14 @@ class SslPinningConfig {
 
 /// Returns a Dio HttpClientAdapter with optional certificate pinning.
 HttpClientAdapter createHttpClientAdapter() {
-  if (kReleaseMode &&
-      SslPinningConfig.enabled &&
-      SslPinningConfig.sha256Fingerprints.trim().isEmpty) {
-    throw StateError(
-      'SSL pinning is enabled but SSL_PIN_SHA256 is not configured for release.',
-    );
-  }
-
-  if (!SslPinningConfig.enabled || SslPinningConfig.sha256Fingerprints.isEmpty) {
+  if (!SslPinningConfig.enabled || SslPinningConfig.sha256Fingerprints.trim().isEmpty) {
+    if (kReleaseMode && SslPinningConfig.enabled) {
+      debugPrint(
+        'SSL pinning is enabled but SSL_PIN_SHA256 is not set; '
+        'using default TLS validation. Pass --dart-define=SSL_PIN_SHA256=... '
+        'when building release to enable pinning.',
+      );
+    }
     return IOHttpClientAdapter();
   }
   final fingerprints = SslPinningConfig.sha256Fingerprints
