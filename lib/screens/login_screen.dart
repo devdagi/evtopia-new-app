@@ -833,57 +833,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         ),
         const SizedBox(height: 40),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(6, (index) {
-            return Container(
-              margin: EdgeInsets.only(
-                left: index == 0 ? 0 : 6,
-                right: index == 5 ? 0 : 6,
-              ),
-              child: SizedBox(
-                width: 48,
-                height: 56,
-                child: TextField(
-                  controller: _otpControllers[index],
-                  focusNode: _otpFocusNodes[index],
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  maxLength: 1,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    filled: true,
-                    fillColor: cs.surfaceContainerHighest,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: index == 0 ? 0 : 4,
+                  right: index == 5 ? 0 : 4,
+                ),
+                child: SizedBox(
+                  height: 52,
+                  child: TextField(
+                    controller: _otpControllers[index],
+                    focusNode: _otpFocusNodes[index],
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    maxLength: 1,
+                    style: TextStyle(
+                      fontSize: MediaQuery.sizeOf(context).width < 360 ? 20 : 24,
+                      fontWeight: FontWeight.bold,
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: Color(0xFF10b981),
-                        width: 2,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      filled: true,
+                      fillColor: cs.surfaceContainerHighest,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
                       ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF10b981),
+                          width: 2,
+                        ),
+                      ),
+                      contentPadding: EdgeInsets.zero,
                     ),
-                    contentPadding: EdgeInsets.zero,
+                    onChanged: (value) {
+                      if (_verifyCooldown > 0) return;
+                      if (value.isNotEmpty && index < 5) {
+                        FocusScope.of(context).requestFocus(_otpFocusNodes[index + 1]);
+                      }
+                      if (_otpControllers.every((c) => c.text.isNotEmpty)) {
+                        _verifyOtp();
+                      }
+                    },
+                    onTap: () {
+                      _otpControllers[index].selection = TextSelection.fromPosition(
+                        TextPosition(offset: _otpControllers[index].text.length),
+                      );
+                    },
                   ),
-                  onChanged: (value) {
-                    if (_verifyCooldown > 0) return;
-                    if (value.isNotEmpty && index < 5) {
-                      FocusScope.of(context).requestFocus(_otpFocusNodes[index + 1]);
-                    }
-                    if (_otpControllers.every((c) => c.text.isNotEmpty)) {
-                      _verifyOtp();
-                    }
-                  },
-                  onTap: () {
-                    _otpControllers[index].selection = TextSelection.fromPosition(
-                      TextPosition(offset: _otpControllers[index].text.length),
-                    );
-                  },
                 ),
               ),
             );
