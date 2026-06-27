@@ -2,14 +2,21 @@ import 'package:dio/dio.dart';
 
 import '../core/network/api_client.dart';
 import '../core/constants/api_constants.dart';
+import '../utils/api_error.dart';
 
 /// Result of an OTP/password-reset operation.
 class OtpResult {
-  const OtpResult.success({this.verificationToken}) : errorMessage = null;
-  const OtpResult.failure(this.errorMessage) : verificationToken = null;
+  const OtpResult.success({this.verificationToken})
+      : errorMessage = null,
+        retryAfterSeconds = null;
+  const OtpResult.failure(
+    this.errorMessage, {
+    this.retryAfterSeconds,
+  }) : verificationToken = null;
 
   final String? verificationToken;
   final String? errorMessage;
+  final int? retryAfterSeconds;
   bool get isSuccess => errorMessage == null;
 }
 
@@ -43,7 +50,11 @@ class OtpService {
         _extractMessage(response.data) ?? 'Failed to send OTP.',
       );
     } on DioException catch (e) {
-      return OtpResult.failure(_handleDioError(e));
+      final details = parseApiError(e, fallback: 'Failed to send OTP.');
+      return OtpResult.failure(
+        details.message,
+        retryAfterSeconds: details.retryAfterSeconds,
+      );
     }
   }
 
@@ -68,7 +79,11 @@ class OtpService {
         _extractMessage(response.data) ?? 'Invalid or expired OTP.',
       );
     } on DioException catch (e) {
-      return OtpResult.failure(_handleDioError(e));
+      final details = parseApiError(e, fallback: 'Invalid or expired OTP.');
+      return OtpResult.failure(
+        details.message,
+        retryAfterSeconds: details.retryAfterSeconds,
+      );
     }
   }
 
@@ -95,7 +110,11 @@ class OtpService {
         _extractMessage(response.data) ?? 'Failed to reset password.',
       );
     } on DioException catch (e) {
-      return OtpResult.failure(_handleDioError(e));
+      final details = parseApiError(e, fallback: 'Failed to reset password.');
+      return OtpResult.failure(
+        details.message,
+        retryAfterSeconds: details.retryAfterSeconds,
+      );
     }
   }
 
@@ -107,38 +126,6 @@ class OtpService {
   }
 
   String? _extractMessage(dynamic data) {
-    if (data is Map<String, dynamic>) {
-      return data['message'] as String? ?? data['error'] as String?;
-    }
-    return null;
-  }
-
-  String _handleDioError(DioException e) {
-    final message = _extractMessage(e.response?.data);
-    if (message != null) return message;
-
-    if (e.response?.statusCode == 422) {
-      final data = e.response?.data;
-      if (data is Map<String, dynamic>) {
-        final errors = data['errors'] as Map<String, dynamic>? ?? data;
-        final parts = <String>[];
-        for (final entry in errors.entries) {
-          if (entry.value is List) {
-            parts.add('${entry.key}: ${(entry.value as List).join(", ")}');
-          } else {
-            parts.add('${entry.key}: ${entry.value}');
-          }
-        }
-        if (parts.isNotEmpty) return parts.join('\n');
-      }
-    }
-
-    if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.receiveTimeout ||
-        e.type == DioExceptionType.connectionError) {
-      return 'Network error. Check your connection.';
-    }
-
-    return e.message ?? 'Something went wrong.';
+    return extractApiMessage(data is Map<String, dynamic> ? data : null);
   }
 }

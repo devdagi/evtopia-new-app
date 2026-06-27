@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
+import '../utils/otp_verify_cooldown.dart';
 import '../widgets/theme_mode_tile.dart';
 
 enum LoginStep { choose, email, otp }
@@ -43,7 +44,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
   int _resendCooldown = 0;
   Timer? _resendTimer;
-  
+  int _verifyCooldown = 0;
+  late final OtpVerifyCooldown _verifyCooldownController;
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late AnimationController _stepSlideController;
@@ -93,6 +95,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       CurvedAnimation(parent: _floatController, curve: Curves.easeInOut),
     );
 
+    _verifyCooldownController = OtpVerifyCooldown((seconds) {
+      if (mounted) {
+        setState(() => _verifyCooldown = seconds);
+      }
+    });
+
     _fadeController.forward();
     _slideController.forward();
     _stepSlideController.value = 1.0;
@@ -106,6 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   @override
   void dispose() {
     _resendTimer?.cancel();
+    _verifyCooldownController.dispose();
     _emailController.dispose();
     _emailFocusNode.dispose();
     _fadeController.dispose();
@@ -177,7 +186,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     }
   }
 
+  void _startVerifyCooldown(int seconds) {
+    _verifyCooldownController.start(seconds);
+  }
+
   Future<void> _verifyOtp() async {
+    if (_verifyCooldown > 0) return;
+
     final otp = _otpControllers.map((c) => c.text).join();
     if (otp.length < 4) return;
 
@@ -192,6 +207,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     if (result.isSuccess) {
       _handleLoginSuccess(result);
     } else {
+      _startVerifyCooldown(result.retryAfterSeconds ?? 10);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.errorMessage ?? 'Verification failed.')),
       );
@@ -855,6 +871,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                     contentPadding: EdgeInsets.zero,
                   ),
                   onChanged: (value) {
+                    if (_verifyCooldown > 0) return;
                     if (value.isNotEmpty && index < 3) {
                       FocusScope.of(context).requestFocus(_otpFocusNodes[index + 1]);
                     }
@@ -873,7 +890,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           }),
         ),
         const SizedBox(height: 32),
-        if (_isVerifying)
+        if (_verifyCooldown > 0)
+          Text(
+            'Wait ${_verifyCooldown}s before trying again',
+            style: TextStyle(
+              color: cs.error,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+            textAlign: TextAlign.center,
+          )
+        else if (_isVerifying)
           const CircularProgressIndicator(
             color: Color(0xFF10b981),
             strokeWidth: 2,

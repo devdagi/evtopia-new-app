@@ -58,7 +58,7 @@ class OtpNotifier extends StateNotifier<OtpState> {
     return false;
   }
 
-  Future<bool> verifyOtp(String emailOrPhone, String otp) async {
+  Future<OtpResult> verifyOtp(String emailOrPhone, String otp) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     final result = await _service.verifyOtp(emailOrPhone, otp);
     state = state.copyWith(isLoading: false);
@@ -67,10 +67,10 @@ class OtpNotifier extends StateNotifier<OtpState> {
         verificationToken: result.verificationToken ?? '',
         errorMessage: null,
       );
-      return true;
+      return result;
     }
     state = state.copyWith(errorMessage: result.errorMessage);
-    return false;
+    return result;
   }
 
   Future<bool> resetPassword({

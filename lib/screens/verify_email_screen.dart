@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/otp_provider.dart';
+import '../utils/otp_verify_cooldown.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
@@ -20,10 +21,17 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   final _formKey = GlobalKey<FormState>();
   final _otpController = TextEditingController();
   bool _sentOtpFromProfile = false;
+  int _verifyCooldown = 0;
+  late final OtpVerifyCooldown _verifyCooldownController;
 
   @override
   void initState() {
     super.initState();
+    _verifyCooldownController = OtpVerifyCooldown((seconds) {
+      if (mounted) {
+        setState(() => _verifyCooldown = seconds);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeSendOtpFromProfile());
   }
 
@@ -38,11 +46,13 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   void dispose() {
+    _verifyCooldownController.dispose();
     _otpController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_verifyCooldown > 0) return;
     ref.read(otpProvider.notifier).clearError();
     if (!_formKey.currentState!.validate()) return;
 
@@ -64,12 +74,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       return;
     }
 
-    final success = await ref.read(otpProvider.notifier).verifyOtp(
+    final result = await ref.read(otpProvider.notifier).verifyOtp(
           email,
           _otpController.text.trim(),
         );
     if (!mounted) return;
-    if (success) {
+    if (result.isSuccess) {
       final hadPendingEmail =
           ref.read(authProvider).pendingVerificationEmail != null;
       if (hadPendingEmail) {
@@ -100,6 +110,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
           Navigator.of(context).pop();
         }
       }
+    } else {
+      _verifyCooldownController.start(result.retryAfterSeconds ?? 10);
     }
   }
 
@@ -185,11 +197,22 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 ),
                 textAlign: TextAlign.center,
                 validator: Validation.otp,
-                enabled: !otpState.isLoading,
+                enabled: !otpState.isLoading && _verifyCooldown == 0,
               ),
+              if (_verifyCooldown > 0) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Wait ${_verifyCooldown}s before trying again',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: otpState.isLoading ? null : _submit,
+                onPressed: (otpState.isLoading || _verifyCooldown > 0) ? null : _submit,
                 style: AuthUiCommon.primaryButtonStyle(),
                 child: otpState.isLoading
                     ? const SizedBox(

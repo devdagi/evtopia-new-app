@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/otp_provider.dart';
+import '../utils/otp_verify_cooldown.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
@@ -16,10 +17,17 @@ class VerifyOtpScreen extends ConsumerStatefulWidget {
 class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _otpController = TextEditingController();
+  int _verifyCooldown = 0;
+  late final OtpVerifyCooldown _verifyCooldownController;
 
   @override
   void initState() {
     super.initState();
+    _verifyCooldownController = OtpVerifyCooldown((seconds) {
+      if (mounted) {
+        setState(() => _verifyCooldown = seconds);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(otpProvider.notifier).clearError();
     });
@@ -27,11 +35,13 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
 
   @override
   void dispose() {
+    _verifyCooldownController.dispose();
     _otpController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_verifyCooldown > 0) return;
     ref.read(otpProvider.notifier).clearError();
     if (!_formKey.currentState!.validate()) return;
 
@@ -56,12 +66,12 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
       return;
     }
 
-    final success = await ref.read(otpProvider.notifier).verifyOtp(
+    final result = await ref.read(otpProvider.notifier).verifyOtp(
           emailOrPhone,
           _otpController.text.trim(),
         );
     if (!mounted) return;
-    if (success) {
+    if (result.isSuccess) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Code verified. Set your new password.'),
@@ -73,6 +83,8 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
         ),
       );
       Navigator.of(context).pushReplacementNamed('/reset-password');
+    } else {
+      _verifyCooldownController.start(result.retryAfterSeconds ?? 10);
     }
   }
 
@@ -110,11 +122,22 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                     ),
                   ),
                   validator: Validation.otp,
-                  enabled: !otpState.isLoading,
+                  enabled: !otpState.isLoading && _verifyCooldown == 0,
                 ),
+                if (_verifyCooldown > 0) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Wait ${_verifyCooldown}s before trying again',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 const SizedBox(height: 32),
                 FilledButton(
-                  onPressed: otpState.isLoading ? null : _submit,
+                  onPressed: (otpState.isLoading || _verifyCooldown > 0) ? null : _submit,
                   style: AuthUiCommon.primaryButtonStyle(),
                   child: otpState.isLoading
                       ? const SizedBox(

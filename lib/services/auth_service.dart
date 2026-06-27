@@ -6,6 +6,7 @@ import '../core/network/api_client.dart';
 import '../core/constants/api_constants.dart';
 import '../models/user_model.dart';
 import '../models/auth_response_model.dart';
+import '../utils/api_error.dart';
 import 'fcm_service.dart';
 
 /// Result of an auth operation (success with user + token, or error message).
@@ -13,12 +14,14 @@ class AuthResult {
   const AuthResult.success(this.user, this.token, {this.emailVerified = true, this.isNewUser = false, this.profileIncomplete = false})
       : errorMessage = null,
         validationErrors = null,
-        unverifiedEmail = null;
+        unverifiedEmail = null,
+        retryAfterSeconds = null;
   AuthResult._failure(
     this.errorMessage,
     this.validationErrors,
-    String? unverifiedEmailParam,
-  )  : user = null,
+    String? unverifiedEmailParam, {
+    this.retryAfterSeconds,
+  })  : user = null,
         token = null,
         emailVerified = true,
         isNewUser = false,
@@ -29,8 +32,14 @@ class AuthResult {
     String errorMessage, [
     Map<String, List<String>>? validationErrors,
     String? unverifiedEmail,
+    int? retryAfterSeconds,
   ]) =>
-      AuthResult._failure(errorMessage, validationErrors, unverifiedEmail);
+      AuthResult._failure(
+        errorMessage,
+        validationErrors,
+        unverifiedEmail,
+        retryAfterSeconds: retryAfterSeconds,
+      );
 
   final UserModel? user;
   final String? token;
@@ -42,6 +51,8 @@ class AuthResult {
   final Map<String, List<String>>? validationErrors;
   /// When login returns 403 (email not verified), backend sends OTP and returns this email.
   final String? unverifiedEmail;
+  /// Seconds to wait before next OTP verify attempt (HTTP 429 retry_after).
+  final int? retryAfterSeconds;
 
   bool get isSuccess => user != null && token != null;
 }
@@ -444,20 +455,27 @@ class AuthService {
   }
 
   AuthResult _handleDioError(DioException e) {
+    final details = parseApiError(e);
+    if (e.response?.statusCode == 429) {
+      return AuthResult.failure(
+        details.message,
+        null,
+        null,
+        details.retryAfterSeconds,
+      );
+    }
+
     final data = e.response?.data;
-    final msg = data is Map
-        ? _message(data as Map<String, dynamic>)
-        : null;
+    final msg = details.message;
     // 400 Bad Request (invalid credentials) or 401/403 auth errors: show server message
     final status = e.response?.statusCode;
-    if (msg != null && (status == 403 || status == 401 || status == 400)) {
+    if (msg.isNotEmpty && (status == 403 || status == 401 || status == 400)) {
       final payload = data is Map ? _payload(data as Map<String, dynamic>) : null;
       final email = payload?['email'] as String?;
       final unverified = email?.trim().isNotEmpty == true ? email : null;
       return AuthResult.failure(msg, null, unverified);
     }
     if (e.response?.statusCode == 422) {
-      final data = e.response?.data;
       if (data is Map<String, dynamic>) {
         final errors = <String, List<String>>{};
         final errorsMap = data['errors'] as Map<String, dynamic>? ?? data;
@@ -478,14 +496,8 @@ class AuthService {
       }
     }
 
-    if (msg != null) return AuthResult.failure(msg);
+    if (msg.isNotEmpty) return AuthResult.failure(msg);
 
-    if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.receiveTimeout ||
-        e.type == DioExceptionType.connectionError) {
-      return AuthResult.failure('Network error. Check your connection.');
-    }
-
-    return AuthResult.failure(e.message ?? 'Something went wrong.');
+    return AuthResult.failure('Something went wrong.');
   }
 }
