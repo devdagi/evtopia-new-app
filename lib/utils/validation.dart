@@ -50,12 +50,12 @@ class Validation {
     return null;
   }
 
-  /// OTP: numeric, 4–6 digits.
+  /// OTP: numeric, exactly 6 digits.
   static String? otp(String? value) {
     if (value == null || value.trim().isEmpty) return 'OTP is required';
     final v = value.trim();
-    if (!RegExp(r'^\d{4,6}$').hasMatch(v)) {
-      return 'Enter a valid 4–6 digit OTP';
+    if (!RegExp(r'^\d{6}$').hasMatch(v)) {
+      return 'Enter a valid 6-digit OTP';
     }
     return null;
   }

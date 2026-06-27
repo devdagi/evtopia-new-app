@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
-import '../providers/otp_provider.dart';
 import '../utils/otp_verify_cooldown.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
 
-/// Verify email via OTP. Opened from profile ("Verify my email") or after register.
-/// When opened from profile, OTP is sent on load so user can enter the code.
+/// Verify email via OTP. Opened from profile ("Verify my email").
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   const VerifyEmailScreen({super.key});
 
@@ -21,6 +19,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   final _formKey = GlobalKey<FormState>();
   final _otpController = TextEditingController();
   bool _sentOtpFromProfile = false;
+  bool _isLoading = false;
+  String? _errorMessage;
   int _verifyCooldown = 0;
   late final OtpVerifyCooldown _verifyCooldownController;
 
@@ -38,10 +38,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   Future<void> _maybeSendOtpFromProfile() async {
     final authState = ref.read(authProvider);
     final email = authState.user?.email;
-    if (email == null || email.isEmpty || authState.pendingVerificationEmail != null) return;
+    if (email == null || email.isEmpty || authState.pendingVerificationEmail != null) {
+      return;
+    }
     if (_sentOtpFromProfile) return;
     _sentOtpFromProfile = true;
-    await ref.read(otpProvider.notifier).sendOtp(email);
+    await ref.read(authProvider.notifier).sendEmailOtp(email);
   }
 
   @override
@@ -53,7 +55,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   Future<void> _submit() async {
     if (_verifyCooldown > 0) return;
-    ref.read(otpProvider.notifier).clearError();
+    setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) return;
 
     final email = ref.read(authProvider).pendingVerificationEmail ??
@@ -61,39 +63,36 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     if (email == null || email.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Email not found. Please log in again.'),
+          const SnackBar(
+            content: Text('Email not found. Please log in again.'),
             backgroundColor: Colors.orange,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
           ),
         );
       }
       return;
     }
 
-    final result = await ref.read(otpProvider.notifier).verifyOtp(
+    setState(() => _isLoading = true);
+    final result = await ref.read(authProvider.notifier).verifyEmailOtp(
           email,
           _otpController.text.trim(),
         );
     if (!mounted) return;
+    setState(() => _isLoading = false);
+
     if (result.isSuccess) {
       final hadPendingEmail =
           ref.read(authProvider).pendingVerificationEmail != null;
       if (hadPendingEmail) {
         ref.read(authProvider.notifier).clearPendingVerificationEmail();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Email verified. You can now log in.'),
-            backgroundColor: AuthUiCommon.primaryGreen,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Email verified. You can now log in.'),
+              backgroundColor: AuthUiCommon.primaryGreen,
             ),
-          ),
-        );
+          );
+        }
       } else {
         ref.read(authProvider.notifier).markEmailVerified();
         if (mounted) {
@@ -101,10 +100,6 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             SnackBar(
               content: const Text('Email verified. Welcome!'),
               backgroundColor: AuthUiCommon.primaryGreen,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
             ),
           );
           Navigator.of(context).pop();
@@ -112,6 +107,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       }
     } else {
       _verifyCooldownController.start(result.retryAfterSeconds ?? 10);
+      setState(() => _errorMessage = result.errorMessage ?? 'Verification failed.');
     }
   }
 
@@ -120,39 +116,29 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ref.read(authProvider).user?.email;
     if (email == null || email.isEmpty) return;
 
-    ref.read(otpProvider.notifier).clearError();
-    final success = await ref.read(otpProvider.notifier).sendOtp(email);
+    setState(() {
+      _errorMessage = null;
+      _isLoading = true;
+    });
+    final error = await ref.read(authProvider.notifier).sendEmailOtp(email);
     if (!mounted) return;
-    if (success) {
+    setState(() => _isLoading = false);
+
+    if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('OTP sent. Check your email.'),
           backgroundColor: AuthUiCommon.primaryGreen,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
         ),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              ref.read(otpProvider).errorMessage ?? 'Failed to resend OTP'),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      );
+      setState(() => _errorMessage = error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final otpState = ref.watch(otpProvider);
     final email =
         authState.pendingVerificationEmail ?? authState.user?.email ?? '';
 
@@ -171,8 +157,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             title: 'Verify Email',
             subtitle: 'We sent a verification code to $email. Enter it below.',
             children: [
-              if (otpState.errorMessage != null) ...[
-                AuthErrorBanner(message: otpState.errorMessage!),
+              if (_errorMessage != null) ...[
+                AuthErrorBanner(message: _errorMessage!),
                 const SizedBox(height: 20),
               ],
               TextFormField(
@@ -183,7 +169,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 onFieldSubmitted: (_) => _submit(),
                 decoration: AuthUiCommon.inputDecoration(context,
                   labelText: 'Verification code',
-                  hintText: 'e.g. 123456',
+                  hintText: '6-digit code',
                   counterText: '',
                   prefixIcon: const Icon(
                     Icons.pin_outlined,
@@ -197,7 +183,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 ),
                 textAlign: TextAlign.center,
                 validator: Validation.otp,
-                enabled: !otpState.isLoading && _verifyCooldown == 0,
+                enabled: !_isLoading && _verifyCooldown == 0,
               ),
               if (_verifyCooldown > 0) ...[
                 const SizedBox(height: 12),
@@ -212,9 +198,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               ],
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: (otpState.isLoading || _verifyCooldown > 0) ? null : _submit,
+                onPressed: (_isLoading || _verifyCooldown > 0) ? null : _submit,
                 style: AuthUiCommon.primaryButtonStyle(),
-                child: otpState.isLoading
+                child: _isLoading
                     ? const SizedBox(
                         height: 24,
                         width: 24,
@@ -227,7 +213,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               ),
               const SizedBox(height: 8),
               TextButton(
-                onPressed: otpState.isLoading ? null : _resendOtp,
+                onPressed: _isLoading ? null : _resendOtp,
                 style: TextButton.styleFrom(
                   foregroundColor: AuthUiCommon.primaryGreen,
                   padding: const EdgeInsets.symmetric(vertical: 16),

@@ -38,9 +38,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   final TextEditingController _emailController = TextEditingController();
   final FocusNode _emailFocusNode = FocusNode();
   final List<TextEditingController> _otpControllers = 
-      List.generate(4, (index) => TextEditingController());
+      List.generate(6, (index) => TextEditingController());
   final List<FocusNode> _otpFocusNodes = 
-      List.generate(4, (index) => FocusNode());
+      List.generate(6, (index) => FocusNode());
 
   int _resendCooldown = 0;
   Timer? _resendTimer;
@@ -194,7 +194,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     if (_verifyCooldown > 0) return;
 
     final otp = _otpControllers.map((c) => c.text).join();
-    if (otp.length < 4) return;
+    if (otp.length < 6) return;
 
     setState(() => _isVerifying = true);
     final result = await ref
@@ -816,7 +816,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         ),
         const SizedBox(height: 12),
         Text(
-          'Enter the 4-digit code sent to',
+          'Enter the 6-digit code sent to',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: cs.onSurfaceVariant,
           ),
@@ -834,15 +834,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         const SizedBox(height: 40),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(4, (index) {
+          children: List.generate(6, (index) {
             return Container(
               margin: EdgeInsets.only(
-                left: index == 0 ? 0 : 8,
-                right: index == 3 ? 0 : 8,
+                left: index == 0 ? 0 : 6,
+                right: index == 5 ? 0 : 6,
               ),
               child: SizedBox(
-                width: 64,
-                height: 64,
+                width: 48,
+                height: 56,
                 child: TextField(
                   controller: _otpControllers[index],
                   focusNode: _otpFocusNodes[index],
@@ -872,7 +872,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   ),
                   onChanged: (value) {
                     if (_verifyCooldown > 0) return;
-                    if (value.isNotEmpty && index < 3) {
+                    if (value.isNotEmpty && index < 5) {
                       FocusScope.of(context).requestFocus(_otpFocusNodes[index + 1]);
                     }
                     if (_otpControllers.every((c) => c.text.isNotEmpty)) {
