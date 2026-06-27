@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utils/otp_verify_cooldown.dart';
+import '../widgets/auth_ui_common.dart';
 import '../widgets/theme_mode_tile.dart';
 
 enum LoginStep { choose, email, otp }
@@ -278,7 +279,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
                 if (_step == LoginStep.choose)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 48, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 40, 20, 12),
                     child: FadeTransition(
                       opacity: _fadeAnimation,
                       child: _buildWelcomeHeader(theme),
@@ -288,12 +289,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 Expanded(
                   child: Align(
                     alignment: _step == LoginStep.choose
-                        ? const Alignment(0, -0.22)
+                        ? Alignment.topCenter
                         : Alignment.center,
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: _step == LoginStep.choose ? 20 : 32,
-                        vertical: _step == LoginStep.choose ? 0 : 0,
+                      padding: EdgeInsets.fromLTRB(
+                        _step == LoginStep.choose ? 20 : 32,
+                        _step == LoginStep.choose ? 4 : 0,
+                        _step == LoginStep.choose ? 20 : 32,
+                        0,
                       ),
                       child: FadeTransition(
                         opacity: _fadeAnimation,
@@ -325,9 +328,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Expanded(flex: 11, child: _buildPrimaryJoinButton()),
+                              Expanded(child: _buildPrimaryJoinButton()),
                               const SizedBox(width: 10),
-                              Expanded(flex: 9, child: _buildExploreButton()),
+                              Expanded(child: _buildExploreButton()),
                             ],
                           ),
                         ],
@@ -346,14 +349,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1f2937), Color(0xFF000000)],
+          colors: [Color(0xFF1B5E20), AuthUiCommon.primaryGreen],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
+            color: AuthUiCommon.primaryGreen.withValues(alpha: 0.35),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
@@ -368,25 +371,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             _animateStepIn();
           },
           borderRadius: BorderRadius.circular(16),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 17, horizontal: 6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.bolt_rounded, size: 20, color: Colors.white),
-                SizedBox(width: 6),
+                const Icon(Icons.bolt_rounded, size: 20, color: Colors.white),
+                const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
-                    'Join EVTOPIA Free',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: 0.2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: const Text(
+                      'Join EVTOPIA Free',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: 0.2,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
                     ),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -398,39 +403,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildExploreButton() {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      elevation: 0,
-      shadowColor: _evGreen.withValues(alpha: 0.15),
-      shape: RoundedRectangleBorder(
+    return Container(
+      decoration: BoxDecoration(
+        color: AuthUiCommon.primaryGreen.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: _evGreen.withValues(alpha: 0.28), width: 1.5),
+        border: Border.all(color: AuthUiCommon.primaryGreen, width: 1.5),
       ),
-      child: InkWell(
-        onTap: _onSkip,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.explore_outlined, size: 19, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  'Explore First',
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _onSkip,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.explore_outlined, size: 19, color: AuthUiCommon.primaryGreen),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: const Text(
+                      'Browse as Guest',
+                      style: TextStyle(
+                        color: AuthUiCommon.primaryGreen,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -477,22 +484,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           text: TextSpan(
             style: titleStyle,
             children: [
-              const TextSpan(text: 'Welcome to '),
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Image.asset(
-                    'assets/images/appp.png',
-                    height: 48,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Text(
-                        'EVtopia',
-                        style: titleStyle?.copyWith(color: _evGreenDark),
-                      );
-                    },
-                  ),
+                child: Image.asset(
+                  'assets/images/appp.png',
+                  height: 72,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Text(
+                      'EVtopia',
+                      style: titleStyle?.copyWith(color: _evGreenDark),
+                    );
+                  },
                 ),
               ),
             ],
@@ -503,15 +506,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildTagline(ThemeData theme) {
-    return Text(
-      'The Future of electric mobility in Ethiopia',
-      style: theme.textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: theme.colorScheme.onSurfaceVariant,
-        fontSize: 20,
-        height: 1.4,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Text(
+        'Ethiopia\'s Electric Mobility Ecosystem',
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurfaceVariant,
+          fontSize: 22,
+          height: 1.35,
+        ),
+        textAlign: TextAlign.center,
       ),
-      textAlign: TextAlign.center,
     );
   }
 
@@ -520,7 +526,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildTagline(theme),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         _buildEcosystemHub(theme),
       ],
     );
@@ -547,8 +553,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             ),
           ),
           _buildCenterLogoHub(centerSize),
-          Positioned(top: 0, left: 4, child: _buildHubChip(0, chipBg, chipBorder, theme)),
-          Positioned(top: 0, right: 4, child: _buildHubChip(1, chipBg, chipBorder, theme)),
+          Positioned(top: 20, left: 4, child: _buildHubChip(0, chipBg, chipBorder, theme)),
+          Positioned(top: 20, right: 4, child: _buildHubChip(1, chipBg, chipBorder, theme)),
           Positioned(
             top: hubHeight / 2 - 24,
             left: 0,
@@ -965,8 +971,8 @@ class _HubSpokePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final ends = [
-      Offset(size.width * 0.24, 18),
-      Offset(size.width * 0.76, 18),
+      Offset(size.width * 0.24, 38),
+      Offset(size.width * 0.76, 38),
       Offset(54, size.height / 2),
       Offset(size.width - 54, size.height / 2),
       Offset(size.width * 0.28, size.height - 18),
