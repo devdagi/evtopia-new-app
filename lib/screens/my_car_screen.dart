@@ -6,10 +6,12 @@ import '../models/my_car_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
+import '../utils/image_url.dart';
 import '../widgets/auth_ui_common.dart';
+import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 
-/// Profile → My Car: add/edit EV, latest diagnose report, diagnose history.
+/// Profile → My Car: add/edit EV, brand logo, diagnose reports.
 class MyCarScreen extends ConsumerStatefulWidget {
   const MyCarScreen({super.key});
 
@@ -27,26 +29,106 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
   late final TextEditingController _modelController;
   late final TextEditingController _yearController;
 
+  int? _selectedLogoId;
+  /// True when user picked from dropdown (don't overwrite until brand changes).
+  bool _logoPickedManually = false;
+  List<BrandLogoModel> _logos = const [];
+
   @override
   void initState() {
     super.initState();
     _makeController = TextEditingController();
     _modelController = TextEditingController();
     _yearController = TextEditingController();
+    _makeController.addListener(_onBrandChanged);
   }
 
   @override
   void dispose() {
+    _makeController.removeListener(_onBrandChanged);
     _makeController.dispose();
     _modelController.dispose();
     _yearController.dispose();
     super.dispose();
   }
 
+  void _syncLogos(List<BrandLogoModel> logos) {
+    if (_logos.length == logos.length &&
+        (_logos.isEmpty ||
+            (_logos.first.id == logos.first.id &&
+                _logos.last.id == logos.last.id))) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _logos = logos);
+      _autoMatchBrandLogo();
+    });
+  }
+
+  void _onBrandChanged() {
+    if (_logoPickedManually) {
+      // Re-enable auto-match when brand text changes after a manual pick
+      _logoPickedManually = false;
+    }
+    _autoMatchBrandLogo();
+  }
+
+  void _autoMatchBrandLogo() {
+    final brand = _makeController.text.trim().toLowerCase();
+    if (brand.isEmpty || _logos.isEmpty) {
+      if (!_logoPickedManually && _selectedLogoId != null && brand.isEmpty) {
+        setState(() => _selectedLogoId = null);
+      }
+      return;
+    }
+    if (_logoPickedManually) return;
+
+    BrandLogoModel? match;
+    for (final logo in _logos) {
+      if (logo.name.trim().toLowerCase() == brand) {
+        match = logo;
+        break;
+      }
+    }
+    if (match == null) {
+      for (final logo in _logos) {
+        final n = logo.name.trim().toLowerCase();
+        if (brand.contains(n) || n.contains(brand)) {
+          match = logo;
+          break;
+        }
+      }
+    }
+
+    final newId = match?.id;
+    if (newId != _selectedLogoId) {
+      setState(() => _selectedLogoId = newId);
+    }
+  }
+
   void _fillForm(VehicleInfo? vehicle) {
+    _makeController.removeListener(_onBrandChanged);
     _makeController.text = vehicle?.make ?? '';
     _modelController.text = vehicle?.model ?? '';
     _yearController.text = vehicle?.year ?? '';
+    _makeController.addListener(_onBrandChanged);
+    _selectedLogoId = vehicle?.brandLogoId;
+    _logoPickedManually = vehicle?.brandLogoId != null;
+  }
+
+  BrandLogoModel? get _selectedLogo {
+    if (_selectedLogoId == null) return null;
+    for (final l in _logos) {
+      if (l.id == _selectedLogoId) return l;
+    }
+    return null;
+  }
+
+  String? get _previewLogoUrl {
+    final selected = _selectedLogo?.logoUrl;
+    if (selected != null && selected.isNotEmpty) return selected;
+    return null;
   }
 
   Future<void> _saveVehicle() async {
@@ -57,9 +139,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
             make: _makeController.text.trim(),
             model: _modelController.text.trim(),
             year: _yearController.text.trim(),
+            brandLogoId: _selectedLogoId,
+            clearLogo: _selectedLogoId == null,
           );
 
-      // Keep auth user.vehicle in sync for profile display.
       final auth = ref.read(authProvider);
       final user = auth.user;
       if (user != null) {
@@ -90,6 +173,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
         setState(() {
           _editing = false;
           _saving = false;
+          _logoPickedManually = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -184,6 +268,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
           ),
         ),
         data: (myCar) {
+          _syncLogos(myCar.brandLogos);
           final showForm = !myCar.hasVehicle || _editing;
 
           return RefreshIndicator(
@@ -193,6 +278,17 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
               children: [
                 if (showForm) ...[
+                  _LogoHero(
+                    logoUrl: _previewLogoUrl,
+                    title: _makeController.text.trim().isEmpty
+                        ? 'Your EV'
+                        : [
+                            _makeController.text.trim(),
+                            if (_modelController.text.trim().isNotEmpty)
+                              _modelController.text.trim(),
+                          ].join(' '),
+                  ),
+                  const SizedBox(height: 20),
                   _SectionTitle(
                     title: myCar.hasVehicle ? 'Edit My EV' : 'Add My EV',
                     subtitle: myCar.hasVehicle
@@ -205,10 +301,22 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                     makeController: _makeController,
                     modelController: _modelController,
                     yearController: _yearController,
+                    logos: _logos,
+                    selectedLogoId: _selectedLogoId,
+                    onLogoChanged: (id) {
+                      setState(() {
+                        _selectedLogoId = id;
+                        _logoPickedManually = true;
+                      });
+                    },
+                    onModelChanged: () => setState(() {}),
                     saving: _saving,
                     onSave: _saveVehicle,
                     onCancel: myCar.hasVehicle
-                        ? () => setState(() => _editing = false)
+                        ? () => setState(() {
+                              _editing = false;
+                              _logoPickedManually = false;
+                            })
                         : null,
                   ),
                 ] else ...[
@@ -235,7 +343,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                       onOpen: () => _openPdf(myCar.latestReport!.pdfUrl),
                     )
                   else
-                    _EmptyBox(
+                    const _EmptyBox(
                       icon: Icons.description_outlined,
                       text: 'No diagnose report yet',
                     ),
@@ -263,6 +371,63 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _LogoHero extends StatelessWidget {
+  const _LogoHero({this.logoUrl, required this.title});
+
+  final String? logoUrl;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl(logoUrl);
+    return Container(
+      width: double.infinity,
+      height: 160,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (url.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+              child: OptimizedNetworkImage(
+                url: url,
+                fit: BoxFit.contain,
+                cacheWidth: 200,
+                cacheHeight: 120,
+              ),
+            )
+          else
+            const Icon(Icons.electric_car_rounded, size: 64, color: Colors.white54),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 12,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -309,6 +474,7 @@ class _VehicleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final logo = imageUrl(vehicle.logoUrl);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -324,8 +490,25 @@ class _VehicleCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.electric_car_rounded, color: Colors.white, size: 28),
-              const SizedBox(width: 10),
+              if (logo.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(6),
+                    child: OptimizedNetworkImage(
+                      url: logo,
+                      fit: BoxFit.contain,
+                      cacheWidth: 56,
+                      cacheHeight: 56,
+                    ),
+                  ),
+                )
+              else
+                const Icon(Icons.electric_car_rounded, color: Colors.white, size: 28),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   vehicle.displayName,
@@ -342,15 +525,10 @@ class _VehicleCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              if (vehicle.year != null && vehicle.year!.isNotEmpty)
-                _MetaChip(label: 'Year', value: vehicle.year!),
-            ],
-          ),
+          if (vehicle.year != null && vehicle.year!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _MetaChip(label: 'Year', value: vehicle.year!),
+          ],
         ],
       ),
     );
@@ -398,6 +576,10 @@ class _VehicleForm extends StatelessWidget {
     required this.makeController,
     required this.modelController,
     required this.yearController,
+    required this.logos,
+    required this.selectedLogoId,
+    required this.onLogoChanged,
+    required this.onModelChanged,
     required this.saving,
     required this.onSave,
     this.onCancel,
@@ -407,6 +589,10 @@ class _VehicleForm extends StatelessWidget {
   final TextEditingController makeController;
   final TextEditingController modelController;
   final TextEditingController yearController;
+  final List<BrandLogoModel> logos;
+  final int? selectedLogoId;
+  final ValueChanged<int?> onLogoChanged;
+  final VoidCallback onModelChanged;
   final bool saving;
   final VoidCallback onSave;
   final VoidCallback? onCancel;
@@ -414,6 +600,8 @@ class _VehicleForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final yearNow = DateTime.now().year;
+    final showLogoDropdown = logos.isNotEmpty;
+
     return Form(
       key: formKey,
       child: Column(
@@ -438,6 +626,7 @@ class _VehicleForm extends StatelessWidget {
               hintText: 'e.g. Atto 3',
             ),
             textCapitalization: TextCapitalization.words,
+            onChanged: (_) => onModelChanged(),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Model is required' : null,
           ),
@@ -459,6 +648,56 @@ class _VehicleForm extends StatelessWidget {
               return null;
             },
           ),
+          if (showLogoDropdown) ...[
+            const SizedBox(height: 14),
+            DropdownButtonFormField<int?>(
+              value: selectedLogoId,
+              decoration: AuthUiCommon.inputDecoration(
+                context,
+                labelText: 'Brand logo (optional)',
+              ),
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('No logo'),
+                ),
+                ...logos.map(
+                  (l) => DropdownMenuItem<int?>(
+                    value: l.id,
+                    child: Row(
+                      children: [
+                        if (l.logoUrl != null && l.logoUrl!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: OptimizedNetworkImage(
+                                url: imageUrl(l.logoUrl),
+                                fit: BoxFit.contain,
+                                cacheWidth: 28,
+                                cacheHeight: 28,
+                              ),
+                            ),
+                          ),
+                        Expanded(child: Text(l.name)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              onChanged: onLogoChanged,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              selectedLogoId == null
+                  ? 'No matching logo — you can choose one or save without a logo.'
+                  : 'Logo selected. Change Brand to auto-match, or pick another.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
           const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,
@@ -479,7 +718,10 @@ class _VehicleForm extends StatelessWidget {
           ),
           if (onCancel != null) ...[
             const SizedBox(height: 10),
-            TextButton(onPressed: saving ? null : onCancel, child: const Text('Cancel')),
+            TextButton(
+              onPressed: saving ? null : onCancel,
+              child: const Text('Cancel'),
+            ),
           ],
         ],
       ),

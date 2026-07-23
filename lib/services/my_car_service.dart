@@ -27,11 +27,30 @@ class MyCarService {
     throw Exception('Failed to load My Car');
   }
 
+  Future<List<BrandLogoModel>> fetchBrandLogos() async {
+    final response = await _api.dio.get<Map<String, dynamic>>(
+      ApiConstants.brandLogosPath,
+    );
+    if (response.statusCode == 200 && response.data != null) {
+      final payload = _payload(response.data!);
+      final raw = payload['brand_logos'];
+      if (raw is List) {
+        return raw
+            .whereType<Map<String, dynamic>>()
+            .map(BrandLogoModel.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
   Future<VehicleInfo> saveVehicle({
     required String make,
     required String model,
     String? year,
     String? serviceDate,
+    int? brandLogoId,
+    bool clearLogo = false,
   }) async {
     try {
       final response = await _api.dio.post<Map<String, dynamic>>(
@@ -42,6 +61,8 @@ class MyCarService {
           if (year != null && year.isNotEmpty) 'year': int.tryParse(year) ?? year,
           if (serviceDate != null && serviceDate.isNotEmpty)
             'service_date': serviceDate,
+          // Always send so backend knows user choice (null = no logo / skip)
+          'brand_logo_id': clearLogo ? null : brandLogoId,
         },
       );
 

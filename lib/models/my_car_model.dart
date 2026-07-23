@@ -1,3 +1,25 @@
+/// Brand logo from admin (Brand Logos).
+class BrandLogoModel {
+  const BrandLogoModel({
+    required this.id,
+    required this.name,
+    this.logoUrl,
+  });
+
+  final int id;
+  final String name;
+  final String? logoUrl;
+
+  factory BrandLogoModel.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    return BrandLogoModel(
+      id: (id is int) ? id : int.tryParse(id?.toString() ?? '0') ?? 0,
+      name: (json['name'] as String?) ?? '',
+      logoUrl: json['logo_url'] as String?,
+    );
+  }
+}
+
 /// Diagnose report from admin (PDF).
 class DiagnoseReportModel {
   const DiagnoseReportModel({
@@ -32,17 +54,19 @@ class DiagnoseReportModel {
   }
 }
 
-/// My Car payload: vehicle + latest report + history.
+/// My Car payload: vehicle + latest report + history + brand logos.
 class MyCarModel {
   const MyCarModel({
     this.vehicle,
     this.latestReport,
     this.diagnoseHistory = const [],
+    this.brandLogos = const [],
   });
 
   final VehicleInfo? vehicle;
   final DiagnoseReportModel? latestReport;
   final List<DiagnoseReportModel> diagnoseHistory;
+  final List<BrandLogoModel> brandLogos;
 
   bool get hasVehicle => vehicle != null;
 
@@ -57,6 +81,16 @@ class MyCarModel {
       }
     }
 
+    final logosRaw = json['brand_logos'];
+    final logos = <BrandLogoModel>[];
+    if (logosRaw is List) {
+      for (final item in logosRaw) {
+        if (item is Map<String, dynamic>) {
+          logos.add(BrandLogoModel.fromJson(item));
+        }
+      }
+    }
+
     return MyCarModel(
       vehicle: json['vehicle'] != null
           ? VehicleInfo.fromJson(json['vehicle'] as Map<String, dynamic>)
@@ -67,6 +101,7 @@ class MyCarModel {
             )
           : null,
       diagnoseHistory: history,
+      brandLogos: logos,
     );
   }
 }
@@ -79,6 +114,8 @@ class VehicleInfo {
     this.model,
     this.year,
     this.serviceDate,
+    this.brandLogoId,
+    this.logoUrl,
   });
 
   final int? id;
@@ -86,6 +123,8 @@ class VehicleInfo {
   final String? model;
   final String? year;
   final String? serviceDate;
+  final int? brandLogoId;
+  final String? logoUrl;
 
   String get displayName {
     final parts = [make, model].where((e) => e != null && e!.trim().isNotEmpty);
@@ -95,6 +134,7 @@ class VehicleInfo {
 
   factory VehicleInfo.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
+    final logoId = json['brand_logo_id'];
     return VehicleInfo(
       id: id == null
           ? null
@@ -103,6 +143,10 @@ class VehicleInfo {
       model: json['model'] as String?,
       year: json['year']?.toString(),
       serviceDate: json['service_date'] as String?,
+      brandLogoId: logoId == null
+          ? null
+          : (logoId is int ? logoId : int.tryParse(logoId.toString())),
+      logoUrl: json['logo_url'] as String?,
     );
   }
 
@@ -112,5 +156,7 @@ class VehicleInfo {
         if (model != null) 'model': model,
         if (year != null) 'year': year,
         if (serviceDate != null) 'service_date': serviceDate,
+        if (brandLogoId != null) 'brand_logo_id': brandLogoId,
+        if (logoUrl != null) 'logo_url': logoUrl,
       };
 }

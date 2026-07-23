@@ -56,4 +56,5 @@ class ApiConstants {
   // My Car / My EV + diagnose reports
   static const String myCarPath = '/api/my-car';
   static const String myVehiclePath = '/api/my-vehicle';
+  static const String brandLogosPath = '/api/brand-logos';
 }
