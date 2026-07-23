@@ -75,9 +75,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
   List<_MyProductItem> _mostLikedProducts = [];
   int? _deletingId;
   _MyProductItem? _deleteTarget;
-  final GlobalKey _formSectionKey = GlobalKey();
   bool _loadingList = false;
-  bool _showPublishForm = false;
 
   @override
   void initState() {
@@ -219,14 +217,9 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     } catch (_) {}
   }
 
-  void _scrollToForm() {
-    setState(() => _showPublishForm = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = _formSectionKey.currentContext;
-      if (context != null) {
-        Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
-      }
-    });
+  void _updateModal(VoidCallback fn, [StateSetter? modalSetState]) {
+    setState(fn);
+    if (modalSetState != null) modalSetState(fn);
   }
 
   Future<void> _loadCreateData() async {
@@ -246,11 +239,11 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     if (mounted) setState(() => _dataLoading = false);
   }
 
-  Future<void> _pickImage(bool main) async {
+  Future<void> _pickImage(bool main, [StateSetter? modalSetState]) async {
     final picker = ImagePicker();
     final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (x == null || !mounted) return;
-    setState(() {
+    _updateModal(() {
       if (main) {
         if (_imagePaths.isEmpty) {
           _imagePaths.add(x.path);
@@ -267,11 +260,11 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
       if (_imagePaths.length > 1 + _maxExtraImages) {
         _imagePaths = _imagePaths.sublist(0, 1 + _maxExtraImages);
       }
-    });
+    }, modalSetState);
   }
 
-  void _removeImage(int index) {
-    setState(() => _imagePaths.removeAt(index));
+  void _removeImage(int index, [StateSetter? modalSetState]) {
+    _updateModal(() => _imagePaths.removeAt(index), modalSetState);
   }
 
   void _confirmDelete(_MyProductItem item) {
@@ -316,19 +309,19 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     setState(() {});
   }
 
-  Future<void> _submit() async {
-    _error = null;
+  Future<void> _submit([BuildContext? modalContext, StateSetter? modalSetState]) async {
+    _updateModal(() => _error = null, modalSetState);
     if (!_formKey.currentState!.validate()) return;
     if (_imagePaths.isEmpty) {
-      setState(() => _error = 'Please add at least the main image (thumbnail).');
+      _updateModal(() => _error = 'Please add at least the main image (thumbnail).', modalSetState);
       return;
     }
     if (_categoryId == null && _categories.isNotEmpty) {
-      setState(() => _error = 'Please select a category.');
+      _updateModal(() => _error = 'Please select a category.', modalSetState);
       return;
     }
 
-    setState(() => _loading = true);
+    _updateModal(() => _loading = true, modalSetState);
     final api = ref.read(apiClientProvider);
     final formData = FormData.fromMap({
       'name': _name.text.trim(),
@@ -357,6 +350,9 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
         _loadStats();
         _loadMyProducts();
         _clearForm();
+        if (modalContext != null && modalContext.mounted && Navigator.canPop(modalContext)) {
+          Navigator.pop(modalContext);
+        }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -369,16 +365,314 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
         }
         return;
       }
-      setState(() => _error = msg.isNotEmpty ? msg : 'Failed to submit.');
+      _updateModal(() => _error = msg.isNotEmpty ? msg : 'Failed to submit.', modalSetState);
     } catch (e) {
       if (!mounted) return;
       final String err = e is DioException
           ? (e.response?.data?['message']?.toString() ?? e.toString())
           : e.toString();
-      setState(() => _error = err.isNotEmpty ? err : 'Failed to submit.');
+      _updateModal(() => _error = err.isNotEmpty ? err : 'Failed to submit.', modalSetState);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) _updateModal(() => _loading = false, modalSetState);
     }
+  }
+
+  void _openPublishModal() {
+    _error = null;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (modalContext) {
+        return StatefulBuilder(
+          builder: (ctx, modalSetState) {
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
+
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.88,
+              ),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? theme.colorScheme.surfaceContainerHighest
+                    : theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 25,
+                    offset: const Offset(0, -5),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 12),
+                  // Drag Handle Indicator
+                  Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Header Bar
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: (isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32)).withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.add_circle_outline_rounded,
+                            color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Publish Your EV',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                              Text(
+                                'Fill in your vehicle details to list it for buyers',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(modalContext),
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? theme.colorScheme.surfaceContainerHigh
+                                  : Colors.grey.shade200,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.2)),
+                  // Form Scroll Body
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Vehicle Photos',
+                              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 110,
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                children: [
+                                  _ImagePickerTile(
+                                    path: _imagePaths.isNotEmpty ? _imagePaths.first : null,
+                                    onTap: () => _pickImage(true, modalSetState),
+                                    label: 'Main Cover',
+                                    isMain: true,
+                                  ),
+                                  ...List.generate(_imagePaths.length > 1 ? _imagePaths.length - 1 : 0, (i) {
+                                    return _ImagePickerTile(
+                                      path: _imagePaths[i + 1],
+                                      onTap: () => _pickImage(false, modalSetState),
+                                      onRemove: () => _removeImage(i + 1, modalSetState),
+                                      label: 'Extra ${i + 1}',
+                                    );
+                                  }),
+                                  if (_imagePaths.length < 1 + _maxExtraImages)
+                                    _ImagePickerTile(
+                                      path: null,
+                                      onTap: () => _pickImage(false, modalSetState),
+                                      label: 'Add Photo',
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+
+                            if (_error != null) _ErrorContainer(message: _error!),
+
+                            _FormGroup(
+                              title: 'BASIC INFORMATION',
+                              children: [
+                                TextFormField(
+                                  controller: _name,
+                                  decoration: _inputDecoration('Vehicle Title *', Icons.drive_file_rename_outline_rounded),
+                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                ),
+                                const SizedBox(height: 16),
+                                TextFormField(
+                                  controller: _shortDesc,
+                                  decoration: _inputDecoration('Short Description', Icons.description_outlined),
+                                  maxLines: 2,
+                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                ),
+                                const SizedBox(height: 16),
+                                TextFormField(
+                                  controller: _description,
+                                  decoration: _inputDecoration('Full Vehicle Specifications', Icons.article_outlined),
+                                  maxLines: 4,
+                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                ),
+                              ],
+                            ),
+
+                            _FormGroup(
+                              title: 'SPECIFICATIONS',
+                              children: [
+                                if (_categories.isNotEmpty) ...[
+                                  DropdownButtonFormField<int>(
+                                    initialValue: _categoryId,
+                                    isExpanded: true,
+                                    dropdownColor: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
+                                    decoration: _inputDecoration('Category *', Icons.category_outlined),
+                                    items: _categories.map((c) => DropdownMenuItem(value: c['id'] as int?, child: Text(c['name']?.toString() ?? ''))).toList(),
+                                    onChanged: (v) => _updateModal(() => _categoryId = v, modalSetState),
+                                    validator: (v) => v == null ? 'Select category' : null,
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                if (_driveTrains.isNotEmpty) ...[
+                                  DropdownButtonFormField<int>(
+                                    initialValue: _driveTrainId,
+                                    isExpanded: true,
+                                    dropdownColor: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
+                                    decoration: _inputDecoration('Drive Train', Icons.settings_input_component_outlined),
+                                    items: [const DropdownMenuItem(value: null, child: Text('Select drive train')), ..._driveTrains.map((d) => DropdownMenuItem(value: d['id'] as int?, child: Text(d['name']?.toString() ?? '')))],
+                                    onChanged: (v) => _updateModal(() => _driveTrainId = v, modalSetState),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _year,
+                                        decoration: _inputDecoration('Year', Icons.calendar_today_rounded),
+                                        keyboardType: TextInputType.number,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _kilometer,
+                                        decoration: _inputDecoration('Mileage (KM)', Icons.speed_rounded),
+                                        keyboardType: TextInputType.number,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _drivingRange,
+                                        decoration: _inputDecoration('Range (KM)', Icons.electric_car_rounded),
+                                        keyboardType: TextInputType.number,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _batteryCapacity,
+                                        decoration: _inputDecoration('Battery (KWh)', Icons.battery_charging_full_rounded),
+                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+
+                            _FormGroup(
+                              title: 'PRICING & CODE',
+                              children: [
+                                TextFormField(
+                                  controller: _price,
+                                  decoration: _inputDecoration('Listing Price (ETB) *', Icons.payments_outlined),
+                                  keyboardType: TextInputType.number,
+                                  style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF81C784) : _primaryGreen),
+                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                ),
+                                const SizedBox(height: 16),
+                                TextFormField(
+                                  controller: _code,
+                                  readOnly: true,
+                                  decoration: _inputDecoration('Product Code (Auto-generated)', Icons.qr_code_rounded).copyWith(
+                                    suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 54,
+                              child: FilledButton(
+                                onPressed: _loading ? null : () => _submit(modalContext, modalSetState),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: isDark ? const Color(0xFF4CAF50) : _primaryGreen,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                  elevation: 0,
+                                ),
+                                child: _loading
+                                    ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                                    : const Text(
+                                        'Publish Now',
+                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 0.5),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   static const _primaryGreen = Color(0xFF2E7D32);
@@ -391,16 +685,53 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Text(
-          'Publish your car',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : _primaryGreen,
+        title: const Text('Publish Your EV', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: theme.colorScheme.onSurface,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                _primaryGreen.withValues(alpha: 0.15),
+                theme.colorScheme.surface.withValues(alpha: 0.0),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
           ),
         ),
-        backgroundColor: theme.colorScheme.surface,
-        elevation: 0,
-        centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: IconButton(
+              icon: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.sync_rounded, color: _primaryGreen, size: 20),
+              ),
+              onPressed: () async {
+                await _loadStats();
+                await _loadMyProducts();
+                await _loadPopularProducts();
+                await _loadMostLikedProducts();
+                await _loadCreateData();
+              },
+              tooltip: 'Refresh',
+            ),
+          ),
+        ],
       ),
       body: (_dataLoading || _isInitializing)
           ? const SkeletonPostCar()
@@ -421,18 +752,20 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                   children: [
                     // Analytics Dashboard
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_primaryGreen, Color(0xFF1B5E20)],
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? const [Color(0xFF0F2027), Color(0xFF1B5E20), Color(0xFF203A43)]
+                              : const [Color(0xFF1B5E20), Color(0xFF2E7D32), Color(0xFF388E3C)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: _primaryGreen.withValues(alpha: 0.2),
-                            blurRadius: 15,
+                            color: (isDark ? Colors.black : const Color(0xFF2E7D32)).withValues(alpha: 0.25),
+                            blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
                         ],
@@ -440,16 +773,24 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.analytics_rounded, color: Colors.white70, size: 20),
-                              SizedBox(width: 8),
-                              Text(
-                                'Analytics',
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.15),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.analytics_rounded, color: Colors.white, size: 18),
+                              ),
+                              const SizedBox(width: 10),
+                              const Text(
+                                'EV Performance & Analytics',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 16,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
                             ],
@@ -472,12 +813,12 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                     // My products list (filtered)
                     _SectionHeader(
                       title: _listFilter == 'all'
-                          ? 'Total products'
+                          ? 'Total Listed Vehicles'
                           : _listFilter == 'approved'
-                              ? 'Approved products'
+                              ? 'Approved Vehicles'
                               : _listFilter == 'pending'
-                                  ? 'Pending products'
-                                  : 'Declined products',
+                                  ? 'Pending Vehicles'
+                                  : 'Declined Vehicles',
                       onAction: null,
                     ),
                     const SizedBox(height: 12),
@@ -498,7 +839,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                           itemBuilder: (context, index) {
                             final p = _myProducts[index];
                             return SizedBox(
-                              width: 280,
+                              width: 285,
                               child: _MyProductCard(
                                 item: p,
                                 deleting: _deletingId == p.id,
@@ -512,7 +853,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(
-                          'No products in this category.',
+                          'No vehicles found in this section.',
                           style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6), fontSize: 14),
                           textAlign: TextAlign.center,
                         ),
@@ -521,10 +862,10 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
 
                     // Your Popular Products
                     if (_popularProducts.isNotEmpty) ...[
-                      _SectionHeader(title: 'Your Popular Products', onAction: null),
+                      _SectionHeader(title: 'Most Viewed EVs', onAction: null),
                       const Padding(
-                        padding: EdgeInsets.only(left: 4, bottom: 8),
-                        child: Text('By number of visitors', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        padding: EdgeInsets.only(left: 12, bottom: 8),
+                        child: Text('Ranked by customer visits', style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                       SizedBox(
                         height: 92,
@@ -548,10 +889,10 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
 
                     // Your Most Liked EV
                     if (_mostLikedProducts.isNotEmpty) ...[
-                      _SectionHeader(title: 'Your Most Liked EV', onAction: null),
+                      _SectionHeader(title: 'Most Favorited EVs', onAction: null),
                       const Padding(
-                        padding: EdgeInsets.only(left: 4, bottom: 8),
-                        child: Text('Products liked by customers', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        padding: EdgeInsets.only(left: 12, bottom: 8),
+                        child: Text('Ranked by customer saves', style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                       SizedBox(
                         height: 92,
@@ -573,214 +914,22 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                       const SizedBox(height: 32),
                     ],
 
-                    // Publish Your EV button (shows form and scrolls to it)
+                    // Publish Your EV button (opens slide-up modal bottom sheet)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: FilledButton.icon(
-                        onPressed: _scrollToForm,
-                        icon: const Icon(Icons.add_circle_outline),
-                        label: const Text('Publish Your EV'),
+                        onPressed: _openPublishModal,
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                        label: const Text('Publish Your EV', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         style: FilledButton.styleFrom(
-                          backgroundColor: _primaryGreen,
+                          backgroundColor: isDark ? const Color(0xFF4CAF50) : _primaryGreen,
+                          foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          elevation: 0,
                         ),
                       ),
                     ),
-
-                    // Post form (only visible after "Publish Your EV" is clicked)
-                    if (_showPublishForm) ...[
-                      _SectionHeader(title: 'Sell your car'),
-                      const SizedBox(height: 16),
-                      Container(
-                        key: _formSectionKey,
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                        color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Product Images',
-                              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 110,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                children: [
-                                  _ImagePickerTile(
-                                    path: _imagePaths.isNotEmpty ? _imagePaths.first : null,
-                                    onTap: () => _pickImage(true),
-                                    label: 'Main Cover',
-                                    isMain: true,
-                                  ),
-                                  ...List.generate(_imagePaths.length > 1 ? _imagePaths.length - 1 : 0, (i) {
-                                    return _ImagePickerTile(
-                                      path: _imagePaths[i + 1],
-                                      onTap: () => _pickImage(false),
-                                      onRemove: () => _removeImage(i + 1),
-                                      label: 'Extra ${i + 1}',
-                                    );
-                                  }),
-                                  if (_imagePaths.length < 1 + _maxExtraImages)
-                                    _ImagePickerTile(
-                                      path: null,
-                                      onTap: () => _pickImage(false),
-                                      label: 'Add More',
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            if (_error != null) _ErrorContainer(message: _error!),
-
-                            _FormGroup(
-                              title: 'BASIC INFORMATION',
-                              children: [
-                                TextFormField(
-                                  controller: _name,
-                                  decoration: _inputDecoration('Product Name *', Icons.drive_file_rename_outline_rounded),
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  controller: _shortDesc,
-                                  decoration: _inputDecoration('Short description', Icons.description_outlined),
-                                  maxLines: 2,
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  controller: _description,
-                                  decoration: _inputDecoration('Full Details', Icons.article_outlined),
-                                  maxLines: 4,
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                              ],
-                            ),
-
-                            _FormGroup(
-                              title: 'SPECIFICATIONS',
-                              children: [
-                                if (_categories.isNotEmpty) ...[
-                                  DropdownButtonFormField<int>(
-                                    value: _categoryId,
-                                    isExpanded: true,
-                                    decoration: _inputDecoration('Category *', Icons.category_outlined),
-                                    items: _categories.map((c) => DropdownMenuItem(value: c['id'] as int?, child: Text(c['name']?.toString() ?? ''))).toList(),
-                                    onChanged: (v) => setState(() => _categoryId = v),
-                                    validator: (v) => v == null ? 'Select category' : null,
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                                if (_driveTrains.isNotEmpty) ...[
-                                  DropdownButtonFormField<int>(
-                                    value: _driveTrainId,
-                                    isExpanded: true,
-                                    decoration: _inputDecoration('Drive Train', Icons.settings_input_component_outlined),
-                                    items: [const DropdownMenuItem(value: null, child: Text('Select drive train')), ..._driveTrains.map((d) => DropdownMenuItem(value: d['id'] as int?, child: Text(d['name']?.toString() ?? '')))],
-                                    onChanged: (v) => setState(() => _driveTrainId = v),
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _year,
-                                        decoration: _inputDecoration('Year', Icons.calendar_today_rounded),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _kilometer,
-                                        decoration: _inputDecoration('Mileage', Icons.speed_rounded),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _drivingRange,
-                                        decoration: _inputDecoration('Range (KM)', Icons.electric_car_rounded),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _batteryCapacity,
-                                        decoration: _inputDecoration('Bat (KWh)', Icons.battery_charging_full_rounded),
-                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-
-                            _FormGroup(
-                              title: 'PRICING & CODE',
-                              children: [
-                                TextFormField(
-                                  controller: _price,
-                                  decoration: _inputDecoration('Price *', Icons.payments_outlined),
-                                  keyboardType: TextInputType.number,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, color: _primaryGreen),
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  controller: _code,
-                                  decoration: _inputDecoration('Product code', Icons.qr_code_rounded),
-                                  keyboardType: TextInputType.number,
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _loading ? null : _submit,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _primaryGreen,
-                                padding: const EdgeInsets.symmetric(vertical: 18),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                elevation: 0,
-                              ),
-                              child: _loading
-                                  ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                  : const Text(
-                                      'Publish Now',
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 40),
-                    ],
                   ],
                 ),
               ),
@@ -839,21 +988,39 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
   }
 
   InputDecoration _inputDecoration(String label, IconData icon) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, size: 20),
+      prefixIcon: Icon(
+        icon,
+        size: 20,
+        color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+      ),
       filled: true,
+      fillColor: isDark
+          ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5)
+          : const Color(0xFFF8F9FA),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(
+          color: theme.dividerColor.withValues(alpha: 0.2),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : theme.dividerColor.withValues(alpha: 0.3),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: _primaryGreen, width: 1.5),
+        borderSide: BorderSide(
+          color: isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32),
+          width: 1.5,
+        ),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
@@ -872,25 +1039,38 @@ class _StatItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: Colors.white70, size: 24),
-        const SizedBox(height: 8),
+        Icon(icon, color: selected ? const Color(0xFF69F0AE) : Colors.white70, size: 22),
+        const SizedBox(height: 6),
         Text(
           '$value',
-          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
         ),
+        const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+          style: TextStyle(
+            color: selected ? Colors.white : Colors.white.withValues(alpha: 0.7),
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+          ),
         ),
       ],
     );
     if (onTap == null) return child;
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: selected ? BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(12)) : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white.withValues(alpha: 0.2) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? Colors.white.withValues(alpha: 0.3) : Colors.transparent,
+          ),
+        ),
         child: child,
       ),
     );
@@ -906,20 +1086,41 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-          ),
+        Row(
+          children: [
+            Container(
+              width: 4,
+              height: 18,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
         ),
         if (onAction != null)
           TextButton(
             onPressed: onAction,
-            child: const Text('See All', style: TextStyle(color: Color(0xFF2E7D32))),
+            child: Text(
+              'See All',
+              style: TextStyle(
+                color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
       ],
     );
@@ -941,28 +1142,63 @@ class _PopularLikedCard extends StatelessWidget {
       margin: const EdgeInsets.only(right: 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
+        color: isDark ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5) : Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 4))],
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : theme.dividerColor.withValues(alpha: 0.3),
+        ),
+        boxShadow: [
+          if (!isDark)
+            BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 4)),
+        ],
       ),
       child: Row(
         children: [
-          Text('$rank', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey.shade600, fontSize: 16)),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1B5E20).withValues(alpha: 0.3) : const Color(0xFFE8F5E9),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '#$rank',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+                fontSize: 13,
+              ),
+            ),
+          ),
           const SizedBox(width: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: item.thumbnail.isNotEmpty
-                ? Image.network(item.thumbnail, width: 56, height: 56, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.directions_car, size: 56))
-                : const Icon(Icons.directions_car, size: 56),
+                ? Image.network(
+                    item.thumbnail,
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Icon(Icons.directions_car_rounded, size: 52, color: theme.colorScheme.onSurfaceVariant),
+                  )
+                : Icon(Icons.directions_car_rounded, size: 52, color: theme.colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
                 const SizedBox(height: 4),
-                Text(subtitle, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
               ],
             ),
           ),
@@ -990,14 +1226,22 @@ class _MyProductCard extends StatelessWidget {
       margin: const EdgeInsets.only(right: 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
+        color: isDark
+            ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
+            : Colors.white,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : theme.dividerColor.withValues(alpha: 0.3),
+        ),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
+          if (!isDark)
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
         ],
       ),
       child: Row(
@@ -1010,45 +1254,62 @@ class _MyProductCard extends StatelessWidget {
                     width: 70,
                     height: 70,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _carPlaceholder(),
+                    errorBuilder: (_, __, ___) => _carPlaceholder(isDark),
                   )
-                : _carPlaceholder(),
+                : _carPlaceholder(isDark),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${formatPrice(item.price)} ETB',
-                  style: const TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: (isDeclined ? Colors.red : isApproved ? Colors.green : Colors.orange).withValues(alpha: 0.1),
+                    color: (isDeclined ? Colors.red : isApproved ? Colors.green : Colors.orange).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     isDeclined ? 'Declined' : (isApproved ? 'Approved' : 'Pending Approval'),
                     style: TextStyle(
-                      color: isDeclined ? Colors.red.shade700 : (isApproved ? Colors.green.shade700 : Colors.orange.shade800),
+                      color: isDeclined
+                          ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
+                          : (isApproved
+                              ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
+                              : (isDark ? Colors.orange.shade300 : Colors.orange.shade800)),
                       fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 if (isDeclined && item.declineReason != null) ...[
-                  const SizedBox(height: 6),
-                  Text('Reason: ${item.declineReason!}', style: TextStyle(fontSize: 11, color: Colors.red.shade700), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Reason: ${item.declineReason!}',
+                    style: TextStyle(fontSize: 11, color: isDark ? Colors.red.shade300 : Colors.red.shade700),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ],
             ),
@@ -1056,8 +1317,8 @@ class _MyProductCard extends StatelessWidget {
           if (onDelete != null)
             PopupMenuButton<String>(
               icon: deleting
-                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.more_vert_rounded, color: Colors.grey),
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(Icons.more_vert_rounded, color: theme.colorScheme.onSurfaceVariant),
               onSelected: (value) {
                 if (value == 'delete') onDelete!();
               },
@@ -1079,12 +1340,12 @@ class _MyProductCard extends StatelessWidget {
     );
   }
 
-  Widget _carPlaceholder() {
+  Widget _carPlaceholder(bool isDark) {
     return Container(
       width: 70,
       height: 70,
-      color: Colors.grey.shade100,
-      child: const Icon(Icons.directions_car_rounded, color: Colors.grey),
+      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
+      child: Icon(Icons.directions_car_rounded, color: isDark ? Colors.white38 : Colors.grey),
     );
   }
 }
@@ -1100,6 +1361,9 @@ class _ImagePickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: Column(
@@ -1114,16 +1378,29 @@ class _ImagePickerTile extends StatelessWidget {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
+                    color: isDark
+                        ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
+                        : Colors.grey.shade50,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: path != null ? const Color(0xFF2E7D32) : Colors.grey.shade300,
+                      color: path != null
+                          ? (isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32))
+                          : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.grey.shade300),
                       width: path != null ? 2 : 1,
                     ),
                   ),
                   child: path != null
-                      ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(path!), fit: BoxFit.cover))
-                      : Icon(isMain ? Icons.camera_alt_rounded : Icons.add_photo_alternate_outlined, color: Colors.grey.shade400, size: 28),
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.file(File(path!), fit: BoxFit.cover),
+                        )
+                      : Icon(
+                          isMain ? Icons.camera_alt_rounded : Icons.add_photo_alternate_outlined,
+                          color: isDark
+                              ? (isMain ? const Color(0xFF81C784) : Colors.white38)
+                              : (isMain ? const Color(0xFF2E7D32) : Colors.grey.shade400),
+                          size: 28,
+                        ),
                 ),
               ),
               if (onRemove != null)
@@ -1144,7 +1421,13 @@ class _ImagePickerTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             label,
-            style: TextStyle(fontSize: 10, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+            style: TextStyle(
+              fontSize: 10,
+              color: isMain
+                  ? (isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32))
+                  : theme.colorScheme.onSurfaceVariant,
+              fontWeight: isMain ? FontWeight.bold : FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -1161,6 +1444,8 @@ class _FormGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -1171,9 +1456,11 @@ class _FormGroup extends StatelessWidget {
             child: Text(
               title,
               style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.1,
+                color: isDark
+                    ? const Color(0xFF81C784)
+                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.2,
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../models/my_car_model.dart';
 import '../models/user_model.dart';
@@ -200,13 +201,26 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
     }
   }
 
-  Future<void> _openPdf(String? url) async {
-    if (url == null || url.trim().isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+  void _openPdf(String? url, [String? title]) {
+    if (url == null || url.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Report PDF document is unavailable.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _InAppReportViewerScreen(
+          url: url,
+          title: title ?? 'Diagnostic Report',
+        ),
+      ),
+    );
   }
 
   String _formatDate(String? raw) {
@@ -386,7 +400,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                       report: myCar.latestReport!,
                       highlight: true,
                       dateLabel: _formatDate(myCar.latestReport!.diagnoseDate),
-                      onOpen: () => _openPdf(myCar.latestReport!.pdfUrl),
+                      onOpen: () => _openPdf(myCar.latestReport!.pdfUrl, myCar.latestReport!.title),
                     )
                   else
                     const _EmptyBox(
@@ -408,7 +422,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                           report: r,
                           highlight: false,
                           dateLabel: _formatDate(r.diagnoseDate),
-                          onOpen: () => _openPdf(r.pdfUrl),
+                          onOpen: () => _openPdf(r.pdfUrl, r.title),
                         ),
                       ),
                     ),
@@ -1154,6 +1168,153 @@ class _EmptyBox extends StatelessWidget {
               height: 1.4,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InAppReportViewerScreen extends StatefulWidget {
+  final String url;
+  final String title;
+
+  const _InAppReportViewerScreen({
+    required this.url,
+    required this.title,
+  });
+
+  @override
+  State<_InAppReportViewerScreen> createState() => _InAppReportViewerScreenState();
+}
+
+class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
+  final PdfViewerController _pdfViewerController = PdfViewerController();
+  bool _isLoading = true;
+  bool _hasError = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.title,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            Text(
+              'EVtopia In-App Document Viewer',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.zoom_in_rounded),
+            tooltip: 'Zoom In',
+            onPressed: () => _pdfViewerController.zoomLevel = (_pdfViewerController.zoomLevel + 0.25).clamp(1.0, 3.0),
+          ),
+          IconButton(
+            icon: const Icon(Icons.zoom_out_rounded),
+            tooltip: 'Zoom Out',
+            onPressed: () => _pdfViewerController.zoomLevel = (_pdfViewerController.zoomLevel - 0.25).clamp(1.0, 3.0),
+          ),
+          IconButton(
+            icon: const Icon(Icons.open_in_browser_rounded),
+            tooltip: 'Open in Browser',
+            onPressed: () async {
+              final uri = Uri.tryParse(widget.url);
+              if (uri != null && await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          SfPdfViewer.network(
+            widget.url,
+            controller: _pdfViewerController,
+            onDocumentLoaded: (_) {
+              if (mounted) setState(() => _isLoading = false);
+            },
+            onDocumentLoadFailed: (_) {
+              if (mounted) {
+                setState(() {
+                  _isLoading = false;
+                  _hasError = true;
+                });
+              }
+            },
+          ),
+          if (_isLoading)
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(
+                    color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Loading Diagnostic Report...',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_hasError)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: 64,
+                      color: theme.colorScheme.error,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Could not render PDF in-app',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tap below to open the report using your device browser or PDF viewer.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        final uri = Uri.tryParse(widget.url);
+                        if (uri != null && await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      icon: const Icon(Icons.open_in_new_rounded),
+                      label: const Text('Open External Browser'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2E7D32),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
