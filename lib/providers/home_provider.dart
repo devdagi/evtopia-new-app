@@ -78,6 +78,9 @@ final topLikedProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
 /// Request a tab switch from child screens. Set to desired index (0-3); MainShellScreen listens and resets to null.
 final mainTabRequestNotifier = ValueNotifier<int?>(null);
 
+/// Search query passed to EVs ProductsScreen (e.g. from Home search bar)
+final productSearchQueryNotifier = ValueNotifier<String>('');
+
 /// User's favorite (liked) products. Returns empty list if not authenticated.
 final favoriteProductsProvider = FutureProvider<List<ProductModel>>((ref) async {
   final auth = ref.watch(authProvider);
@@ -141,7 +144,7 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
       _page = _page + 1;
       _hasMore = current.length + res.posts.length < res.total;
       state = AsyncValue.data([...current, ...res.posts]);
-    } catch (e, st) {
+    } catch (e) {
       state = AsyncValue.data(current);
     }
   }

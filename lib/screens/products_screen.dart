@@ -65,15 +65,39 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    productSearchQueryNotifier.addListener(_onExternalSearchQueryChanged);
+    _checkExternalSearchQuery();
     _load();
   }
 
   @override
   void dispose() {
+    productSearchQueryNotifier.removeListener(_onExternalSearchQueryChanged);
     _debounceTimer?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _checkExternalSearchQuery() {
+    final query = productSearchQueryNotifier.value;
+    if (query.isNotEmpty) {
+      _search = query;
+      _searchController.text = query;
+      productSearchQueryNotifier.value = '';
+    }
+  }
+
+  void _onExternalSearchQueryChanged() {
+    final query = productSearchQueryNotifier.value;
+    if (query.isNotEmpty && mounted) {
+      setState(() {
+        _search = query;
+        _searchController.text = query;
+      });
+      productSearchQueryNotifier.value = '';
+      _load(force: true);
+    }
   }
 
   void _onScroll() {

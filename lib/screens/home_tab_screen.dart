@@ -232,51 +232,8 @@ class _Content extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    // Search Bar Shortcut
-                    Material(
-                      color: isDark
-                          ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.6)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      elevation: isDark ? 0 : 2,
-                      shadowColor: Colors.black.withValues(alpha: 0.04),
-                      child: InkWell(
-                        onTap: () => mainTabRequestNotifier.value = 1, // navigate to products search tab
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.1)
-                                  : theme.dividerColor.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.search_rounded, color: Color(0xFF2E7D32), size: 22),
-                              const SizedBox(width: 12),
-                              Text(
-                                'Search EVs, services & insights...',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                                ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF2E7D32).withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(Icons.tune_rounded, color: Color(0xFF2E7D32), size: 16),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    // Search Bar Field
+                    const _HomeSearchField(),
                   ],
                 ),
               ),
@@ -1644,6 +1601,114 @@ class _TopLikedCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeSearchField extends StatefulWidget {
+  const _HomeSearchField();
+
+  @override
+  State<_HomeSearchField> createState() => _HomeSearchFieldState();
+}
+
+class _HomeSearchFieldState extends State<_HomeSearchField> {
+  final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submitSearch(String query) {
+    FocusScope.of(context).unfocus();
+    final text = query.trim();
+    if (text.isNotEmpty) {
+      productSearchQueryNotifier.value = text;
+    }
+    mainTabRequestNotifier.value = 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark
+            ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.6)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.1)
+              : theme.dividerColor.withValues(alpha: 0.3),
+        ),
+        boxShadow: [
+          if (!isDark)
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+        ],
+      ),
+      child: TextField(
+        controller: _controller,
+        textInputAction: TextInputAction.search,
+        onSubmitted: _submitSearch,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search EVs, services & insights...',
+          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+          ),
+          prefixIcon: IconButton(
+            icon: const Icon(Icons.search_rounded, color: Color(0xFF2E7D32), size: 22),
+            onPressed: () => _submitSearch(_controller.text),
+          ),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_controller.text.isNotEmpty)
+                IconButton(
+                  icon: Icon(Icons.close_rounded, size: 18, color: colorScheme.onSurfaceVariant),
+                  onPressed: () {
+                    _controller.clear();
+                  },
+                ),
+              IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2E7D32).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF2E7D32), size: 16),
+                ),
+                onPressed: () => _submitSearch(_controller.text),
+                tooltip: 'Search',
+              ),
+            ],
+          ),
+          border: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         ),
       ),
     );
