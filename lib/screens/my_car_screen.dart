@@ -8,7 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/auth_ui_common.dart';
-import '../widgets/optimized_network_image.dart';
+import '../widgets/brand_logo_image.dart';
 import '../widgets/skeleton_loader.dart';
 
 /// Profile → My Car: add/edit EV, brand logo, diagnose reports.
@@ -111,7 +111,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
     _makeController.removeListener(_onBrandChanged);
     _makeController.text = vehicle?.make ?? '';
     _modelController.text = vehicle?.model ?? '';
-    _yearController.text = vehicle?.year ?? '';
+    // MySQL YEAR may arrive as "2024" or a date-like string
+    final rawYear = vehicle?.year?.trim() ?? '';
+    final yearMatch = RegExp(r'(\d{4})').firstMatch(rawYear);
+    _yearController.text = yearMatch?.group(1) ?? rawYear;
     _makeController.addListener(_onBrandChanged);
     _selectedLogoId = vehicle?.brandLogoId;
     _logoPickedManually = vehicle?.brandLogoId != null;
@@ -323,8 +326,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                   _VehicleCard(
                     vehicle: myCar.vehicle!,
                     onEdit: () {
-                      _fillForm(myCar.vehicle);
-                      setState(() => _editing = true);
+                      setState(() {
+                        _fillForm(myCar.vehicle);
+                        _editing = true;
+                      });
                     },
                   ),
                   const SizedBox(height: 28),
@@ -402,11 +407,11 @@ class _LogoHero extends StatelessWidget {
           if (url.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-              child: OptimizedNetworkImage(
+              child: BrandLogoImage(
                 url: url,
+                width: 160,
+                height: 100,
                 fit: BoxFit.contain,
-                cacheWidth: 200,
-                cacheHeight: 120,
               ),
             )
           else
@@ -498,11 +503,11 @@ class _VehicleCard extends StatelessWidget {
                     height: 56,
                     color: Colors.white,
                     padding: const EdgeInsets.all(6),
-                    child: OptimizedNetworkImage(
+                    child: BrandLogoImage(
                       url: logo,
+                      width: 44,
+                      height: 44,
                       fit: BoxFit.contain,
-                      cacheWidth: 56,
-                      cacheHeight: 56,
                     ),
                   ),
                 )
@@ -601,6 +606,9 @@ class _VehicleForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final yearNow = DateTime.now().year;
     final showLogoDropdown = logos.isNotEmpty;
+    // Avoid Dropdown assert when selected id is not yet in items
+    final safeLogoId =
+        logos.any((l) => l.id == selectedLogoId) ? selectedLogoId : null;
 
     return Form(
       key: formKey,
@@ -651,7 +659,8 @@ class _VehicleForm extends StatelessWidget {
           if (showLogoDropdown) ...[
             const SizedBox(height: 14),
             DropdownButtonFormField<int?>(
-              value: selectedLogoId,
+              value: safeLogoId,
+              isExpanded: true,
               decoration: AuthUiCommon.inputDecoration(
                 context,
                 labelText: 'Brand logo (optional)',
@@ -669,18 +678,19 @@ class _VehicleForm extends StatelessWidget {
                         if (l.logoUrl != null && l.logoUrl!.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(right: 10),
-                            child: SizedBox(
+                            child: BrandLogoImage(
+                              url: imageUrl(l.logoUrl),
                               width: 28,
                               height: 28,
-                              child: OptimizedNetworkImage(
-                                url: imageUrl(l.logoUrl),
-                                fit: BoxFit.contain,
-                                cacheWidth: 28,
-                                cacheHeight: 28,
-                              ),
+                              fit: BoxFit.contain,
                             ),
                           ),
-                        Expanded(child: Text(l.name)),
+                        Expanded(
+                          child: Text(
+                            l.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -690,7 +700,7 @@ class _VehicleForm extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              selectedLogoId == null
+              safeLogoId == null
                   ? 'No matching logo — you can choose one or save without a logo.'
                   : 'Logo selected. Change Brand to auto-match, or pick another.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(

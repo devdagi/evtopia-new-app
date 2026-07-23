@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+/// Renders brand logos from network. Android cannot decode SVG via [Image.network],
+/// so SVG URLs use [SvgPicture.network]; raster formats use [Image.network].
+class BrandLogoImage extends StatelessWidget {
+  const BrandLogoImage({
+    super.key,
+    required this.url,
+    this.width,
+    this.height,
+    this.fit = BoxFit.contain,
+    this.color,
+  });
+
+  final String url;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final Color? color;
+
+  bool get _isSvg {
+    final path = url.split('?').first.toLowerCase();
+    return path.endsWith('.svg');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (url.isEmpty) {
+      return Icon(
+        Icons.electric_car_rounded,
+        size: height ?? width ?? 40,
+        color: color ?? Colors.white54,
+      );
+    }
+
+    if (_isSvg) {
+      return SvgPicture.network(
+        url,
+        width: width,
+        height: height,
+        fit: fit,
+        colorFilter: color == null
+            ? null
+            : ColorFilter.mode(color!, BlendMode.srcIn),
+        placeholderBuilder: (_) => SizedBox(
+          width: width,
+          height: height,
+          child: const Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Image.network(
+      url,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (_, __, ___) => Icon(
+        Icons.electric_car_rounded,
+        size: height ?? width ?? 40,
+        color: color ?? Colors.white54,
+      ),
+    );
+  }
+}
