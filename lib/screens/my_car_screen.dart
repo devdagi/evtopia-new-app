@@ -1226,16 +1226,7 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
             tooltip: 'Zoom Out',
             onPressed: () => _pdfViewerController.zoomLevel = (_pdfViewerController.zoomLevel - 0.25).clamp(1.0, 3.0),
           ),
-          IconButton(
-            icon: const Icon(Icons.open_in_browser_rounded),
-            tooltip: 'Open in Browser',
-            onPressed: () async {
-              final uri = Uri.tryParse(widget.url);
-              if (uri != null && await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            },
-          ),
+
         ],
       ),
       body: Stack(
