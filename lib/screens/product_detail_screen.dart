@@ -254,7 +254,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               children: [
                 _ShareOption(
                   label: 'SMS',
-                  icon: Icons.sms_rounded,
+                  icon: const Icon(Icons.sms_rounded, size: 28, color: _primaryGreen),
                   onTap: () {
                     final uri = Uri.parse(
                       'sms:?body=${Uri.encodeComponent('${product.name}\n$shareLink')}',
@@ -264,7 +264,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 ),
                 _ShareOption(
                   label: 'Email',
-                  icon: Icons.alternate_email_rounded,
+                  icon: const Icon(Icons.alternate_email_rounded, size: 28, color: _primaryGreen),
                   onTap: () {
                     final uri = Uri.parse(
                       'mailto:?subject=${Uri.encodeComponent(product.name)}&body=${Uri.encodeComponent(shareLink)}',
@@ -274,7 +274,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 ),
                 _ShareOption(
                   label: 'WhatsApp',
-                  icon: FontAwesomeIcons.whatsapp,
+                  icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 28, color: _primaryGreen),
                   onTap: () {
                     final uri = Uri.parse(
                       'https://wa.me/?text=${Uri.encodeComponent('${product.name}\n$shareLink')}',
@@ -397,10 +397,8 @@ class _ShareOption extends StatelessWidget {
   const _ShareOption({required this.label, required this.icon, required this.onTap});
 
   final String label;
-  final IconData icon;
+  final Widget icon;
   final VoidCallback onTap;
-
-  static const _primaryGreen = Color(0xFF2E7D32);
 
   @override
   Widget build(BuildContext context) {
@@ -423,7 +421,7 @@ class _ShareOption extends StatelessWidget {
                 ),
               ],
             ),
-            child: Icon(icon, size: 28, color: _primaryGreen),
+            child: icon,
           ),
           const SizedBox(height: 8),
           Text(label, style: Theme.of(context).textTheme.bodySmall),
@@ -441,7 +439,7 @@ class _SocialPlatformIcon extends StatelessWidget {
   final Color color;
   final double size;
 
-  static IconData? _iconForPlatform(String name) {
+  static FaIconData? _iconForPlatform(String name) {
     final lower = name.toLowerCase();
     if (lower.contains('facebook')) return FontAwesomeIcons.facebook;
     if (lower.contains('instagram')) return FontAwesomeIcons.instagram;

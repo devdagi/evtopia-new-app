@@ -140,12 +140,12 @@ android {
 
     compileOptions {
         coreLibraryDesugaringEnabled true
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_1_8
+        jvmTarget = JavaVersion.VERSION_17
     }
 
     defaultConfig {
@@ -196,7 +196,7 @@ dependencies {
     implementation "com.google.android.gms:play-services-auth:20.7.0" 
     implementation "com.google.firebase:firebase-analytics"
     // Firebase dependencies
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0"  
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.2.20"  
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
      implementation 'androidx.window:window:1.0.0'
     implementation 'androidx.window:window-java:1.0.0'

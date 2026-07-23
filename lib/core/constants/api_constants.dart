@@ -52,4 +52,8 @@ class ApiConstants {
   static const String userProductCreateDataPath = '/api/user/product/create-data';
   static const String userProductStorePath = '/api/user/product/store';
   static String userProductDeletePath(int id) => '/api/user/product/$id';
+
+  // My Car / My EV + diagnose reports
+  static const String myCarPath = '/api/my-car';
+  static const String myVehiclePath = '/api/my-vehicle';
 }

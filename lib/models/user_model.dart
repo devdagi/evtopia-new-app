@@ -16,7 +16,7 @@ class VehicleModel {
     return VehicleModel(
       make: json['make'] as String?,
       model: json['model'] as String?,
-      year: json['year'] as String?,
+      year: json['year']?.toString(),
       serviceDate: json['service_date'] as String?,
     );
   }

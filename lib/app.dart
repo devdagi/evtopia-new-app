@@ -16,6 +16,7 @@ import 'models/notification_model.dart';
 import 'screens/notification_detail_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/post_car_screen.dart';
+import 'screens/my_car_screen.dart';
 import 'screens/about_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
 import 'widgets/connectivity_banner.dart';
@@ -192,6 +193,11 @@ class EvtopiaApp extends ConsumerWidget {
               return MaterialPageRoute(
                 settings: settings,
                 builder: (_) => const PostCarScreen(),
+              );
+            case '/my-car':
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => const MyCarScreen(),
               );
             case '/about':
               return MaterialPageRoute(

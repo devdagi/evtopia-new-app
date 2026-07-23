@@ -76,7 +76,7 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
                           color: primaryColor.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(FontAwesomeIcons.wifi, size: 48, color: primaryColor),
+                        child: FaIcon(FontAwesomeIcons.wifi, size: 48, color: primaryColor),
                       ),
                     ),
                   ),

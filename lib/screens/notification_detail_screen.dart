@@ -120,19 +120,39 @@ class _NotificationDetailScreenState
                 ),
               ),
             ),
-            if (hasUrl) ...[
+            if (hasUrl || n.type == 'diagnose_report') ...[
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => _openUrl(n.url!),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                  label: const Text('Go to'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+              if (hasUrl)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _openUrl(n.url!),
+                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
+                    label: Text(
+                      n.type == 'diagnose_report'
+                          ? 'Open Diagnose Report'
+                          : 'Go to',
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
                 ),
-              ),
+              if (n.type == 'diagnose_report') ...[
+                if (hasUrl) const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed('/my-car'),
+                    icon: const Icon(Icons.electric_car_rounded, size: 20),
+                    label: const Text('Open My Car'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),

@@ -140,6 +140,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         title: 'My Activity',
                         items: [
                           _ProfileListItem(
+                            icon: Icons.electric_car_rounded,
+                            text: 'My Car',
+                            onTap: () => Navigator.of(context).pushNamed('/my-car'),
+                          ),
+                          _ProfileListItem(
                             icon: Icons.favorite_rounded,
                             text: "Liked EV's",
                             onTap: () => Navigator.of(context).pushNamed('/liked-evs'),

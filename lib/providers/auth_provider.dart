@@ -220,6 +220,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       pendingVerificationEmail: null,
     );
   }
+  /// Update local user after My EV save (without full profile API).
+  void setUser(UserModel user) {
+    state = state.copyWith(user: user, errorMessage: null);
+  }
+
   Future<bool> updateProfile({
     required String name,
     String? phone,
