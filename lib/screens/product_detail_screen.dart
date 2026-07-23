@@ -513,150 +513,222 @@ class _ProductImageSectionState extends State<_ProductImageSection> {
         ),
       );
     }
-    return Container(
-      height: 340,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+    return Column(
+      children: [
+        Container(
+          height: 340,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            onPageChanged: (i) => setState(() => _currentIndex = i),
-            itemCount: thumbnails.length,
-            itemBuilder: (context, i) {
-              return GestureDetector(
-                onTap: () => _showFullScreenImage(context, i),
-                child: Hero(
-                  tag: 'product_image_${widget.productName}_$i',
-                  child: _buildImage(thumbnails[i], colorScheme),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PageView.builder(
+                controller: _pageController,
+                onPageChanged: (i) => setState(() => _currentIndex = i),
+                itemCount: thumbnails.length,
+                itemBuilder: (context, i) {
+                  return GestureDetector(
+                    onTap: () => _showFullScreenImage(context, i),
+                    child: Hero(
+                      tag: 'product_image_${widget.productName}_$i',
+                      child: _buildImage(thumbnails[i], colorScheme),
+                    ),
+                  );
+                },
+              ),
+              // Gradient overlay
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.25),
+                          Colors.transparent,
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.35),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              );
-            },
-          ),
-          // Gradient overlay
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.2),
-                      Colors.transparent,
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.3),
+              ),
+
+              // Stats overlay — bottom left
+              if ((widget.visitCount ?? 0) > 0 || (widget.favoritesCount ?? 0) > 0)
+                Positioned(
+                  bottom: 14,
+                  left: 14,
+                  child: Row(
+                    children: [
+                      if ((widget.visitCount ?? 0) > 0) ...[
+                        _StatBadge(
+                          icon: Icons.visibility_rounded,
+                          value: widget.visitCount!,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if ((widget.favoritesCount ?? 0) > 0)
+                        _StatBadge(
+                          icon: Icons.favorite_rounded,
+                          value: widget.favoritesCount!,
+                          iconColor: const Color(0xFFEF9A9A),
+                        ),
                     ],
                   ),
                 ),
+
+              // Glass Counter & Fullscreen Zoom Badge (Top Right)
+              Positioned(
+                top: 16,
+                right: 16,
+                child: GestureDetector(
+                  onTap: () => _showFullScreenImage(context, _currentIndex),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${_currentIndex + 1} / ${thumbnails.length}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.fullscreen_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
+
+              // Dots indicator overlay (Bottom center)
+              if (thumbnails.length > 1)
+                Positioned(
+                  bottom: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(
+                        thumbnails.length,
+                        (i) => AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: _currentIndex == i
+                                ? const Color(0xFF38E57C)
+                                : Colors.white.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          height: 5,
+                          width: _currentIndex == i ? 20 : 5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // Interactive Thumbnail Strip Below Hero Image
+        if (thumbnails.length > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 62,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: thumbnails.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final isSelected = i == _currentIndex;
+                final thumbUrl = imageUrl(thumbnails[i]);
+                return GestureDetector(
+                  onTap: () {
+                    _pageController.animateToPage(
+                      i,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOutCubic,
+                    );
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFF2E7D32)
+                            : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        width: isSelected ? 2.5 : 1,
+                      ),
+                      boxShadow: [
+                        if (isSelected)
+                          BoxShadow(
+                            color: const Color(0xFF2E7D32).withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            spreadRadius: 1,
+                          ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: thumbUrl.isEmpty
+                        ? Container(
+                            color: colorScheme.surfaceContainerHighest,
+                            child: const Icon(Icons.image_not_supported, size: 20),
+                          )
+                        : OptimizedNetworkImage(
+                            url: thumbUrl,
+                            cacheWidth: 150,
+                            fit: BoxFit.cover,
+                          ),
+                  ),
+                );
+              },
             ),
           ),
-
-          // Stats overlay — bottom left
-          if ((widget.visitCount ?? 0) > 0 || (widget.favoritesCount ?? 0) > 0)
-            Positioned(
-              bottom: 14,
-              left: 14,
-              child: Row(
-                children: [
-                  if ((widget.visitCount ?? 0) > 0) ...[
-                    _StatBadge(
-                      icon: Icons.visibility_rounded,
-                      value: widget.visitCount!,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if ((widget.favoritesCount ?? 0) > 0)
-                    _StatBadge(
-                      icon: Icons.favorite_rounded,
-                      value: widget.favoritesCount!,
-                      iconColor: const Color(0xFFEF9A9A),
-                    ),
-                ],
-              ),
-            ),
-          if (thumbnails.length > 1) ...[
-            Positioned(
-              top: 20,
-              right: 20,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                    ),
-                    child: Text(
-                      '${_currentIndex + 1} / ${thumbnails.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 20,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: List.generate(
-                    thumbnails.length,
-                    (i) => AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutCubic,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: _currentIndex == i
-                            ? const Color(0xFF4CAF50)
-                            : Colors.white.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _currentIndex == i
-                                ? const Color(0xFF4CAF50).withValues(alpha: 0.4)
-                                : Colors.transparent,
-                            blurRadius: _currentIndex == i ? 8 : 0,
-                            spreadRadius: _currentIndex == i ? 1 : 0,
-                          ),
-                        ],
-                      ),
-                      height: 6,
-                      width: _currentIndex == i ? 28 : 6,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 
@@ -671,7 +743,6 @@ class _ProductImageSectionState extends State<_ProductImageSection> {
     return OptimizedNetworkImage(
       url: url,
       cacheWidth: 800,
-      cacheHeight: 600,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => ColoredBox(
         color: colorScheme.surfaceContainerHighest,
@@ -1270,8 +1341,6 @@ class _ProductDetailsCard extends StatelessWidget {
 
   final String description;
 
-  static const _primaryGreen = Color(0xFF2E7D32);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1324,8 +1393,6 @@ class _SimilarProductsSection extends StatelessWidget {
 
   final List<RelatedProductModel> relatedProducts;
   final void Function(int productId) onProductTap;
-
-  static const _primaryGreen = Color(0xFF2E7D32);
 
   @override
   Widget build(BuildContext context) {

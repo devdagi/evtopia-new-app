@@ -18,6 +18,7 @@ import 'screens/notifications_screen.dart';
 import 'screens/post_car_screen.dart';
 import 'screens/my_car_screen.dart';
 import 'screens/about_screen.dart';
+import 'screens/our_service_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
 import 'widgets/connectivity_banner.dart';
 import 'providers/connectivity_provider.dart';
@@ -203,6 +204,11 @@ class EvtopiaApp extends ConsumerWidget {
               return MaterialPageRoute(
                 settings: settings,
                 builder: (_) => const AboutScreen(),
+              );
+            case '/our-service':
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => const OurServiceScreen(),
               );
             case '/verify-email':
               return _buildAuthRoute(const VerifyEmailScreen(), settings);
