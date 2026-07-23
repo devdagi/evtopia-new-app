@@ -356,7 +356,10 @@ class _Content extends ConsumerWidget {
             child: _SectionHeader(
               title: 'Recently Added EVs',
               subtitle: 'Explore the latest electric listings',
-              onActionTap: () => mainTabRequestNotifier.value = 1,
+              onActionTap: () {
+                productSortByNotifier.value = 'newest';
+                mainTabRequestNotifier.value = 1;
+              },
               actionLabel: 'View All',
             ),
           ),
@@ -596,7 +599,10 @@ class _PopularProductsSection extends StatelessWidget {
         _SectionHeader(
           title: 'Community Favorites',
           subtitle: 'Top rated EVs trending right now',
-          onActionTap: () => mainTabRequestNotifier.value = 1,
+          onActionTap: () {
+            productSortByNotifier.value = 'most_liked';
+            mainTabRequestNotifier.value = 1;
+          },
         ),
         const SizedBox(height: 14),
         SizedBox(

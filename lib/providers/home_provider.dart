@@ -81,6 +81,10 @@ final mainTabRequestNotifier = ValueNotifier<int?>(null);
 /// Search query passed to EVs ProductsScreen (e.g. from Home search bar)
 final productSearchQueryNotifier = ValueNotifier<String>('');
 
+/// Sort filters passed to EVs ProductsScreen (e.g. from Home page See All buttons)
+final productSortByNotifier = ValueNotifier<String?>(null);
+final productSortTypeNotifier = ValueNotifier<String?>(null);
+
 /// User's favorite (liked) products. Returns empty list if not authenticated.
 final favoriteProductsProvider = FutureProvider<List<ProductModel>>((ref) async {
   final auth = ref.watch(authProvider);

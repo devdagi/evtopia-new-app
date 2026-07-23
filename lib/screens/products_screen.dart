@@ -66,13 +66,18 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     productSearchQueryNotifier.addListener(_onExternalSearchQueryChanged);
+    productSortByNotifier.addListener(_onExternalSortChanged);
+    productSortTypeNotifier.addListener(_onExternalSortChanged);
     _checkExternalSearchQuery();
+    _checkExternalSort();
     _load();
   }
 
   @override
   void dispose() {
     productSearchQueryNotifier.removeListener(_onExternalSearchQueryChanged);
+    productSortByNotifier.removeListener(_onExternalSortChanged);
+    productSortTypeNotifier.removeListener(_onExternalSortChanged);
     _debounceTimer?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
@@ -97,6 +102,31 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       });
       productSearchQueryNotifier.value = '';
       _load(force: true);
+    }
+  }
+
+  void _checkExternalSort() {
+    final sortBy = productSortByNotifier.value;
+    final sortType = productSortTypeNotifier.value;
+    if (sortBy != null || sortType != null) {
+      _sortBy = sortBy;
+      _sortType = sortType;
+      productSortByNotifier.value = null;
+      productSortTypeNotifier.value = null;
+    }
+  }
+
+  void _onExternalSortChanged() {
+    final sortBy = productSortByNotifier.value;
+    final sortType = productSortTypeNotifier.value;
+    if ((sortBy != null || sortType != null) && mounted) {
+      setState(() {
+        _sortBy = sortBy;
+        _sortType = sortType;
+      });
+      productSortByNotifier.value = null;
+      productSortTypeNotifier.value = null;
+      _load(force: true, sorting: true);
     }
   }
 
