@@ -431,7 +431,14 @@ class _LogoHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final url = imageUrl(logoUrl);
+
+    final heroGradients = isDark
+        ? const [Color(0xFF0F2027), Color(0xFF1B5E20), Color(0xFF203A43)]
+        : const [Color(0xFF1B5E20), Color(0xFF2E7D32), Color(0xFF388E3C)];
+
     return Container(
       width: double.infinity,
       height: 180,
@@ -439,13 +446,13 @@ class _LogoHero extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2E7D32).withValues(alpha: 0.3),
+            color: (isDark ? Colors.black : const Color(0xFF2E7D32)).withValues(alpha: 0.25),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
         ],
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)],
+        gradient: LinearGradient(
+          colors: heroGradients,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -456,7 +463,7 @@ class _LogoHero extends StatelessWidget {
           Positioned(
             right: -30,
             top: -30,
-            child: Icon(Icons.electric_car_rounded, size: 180, color: Colors.white.withValues(alpha: 0.05)),
+            child: Icon(Icons.electric_car_rounded, size: 180, color: Colors.white.withValues(alpha: 0.06)),
           ),
           if (url.isNotEmpty)
             Padding(
@@ -469,7 +476,7 @@ class _LogoHero extends StatelessWidget {
               ),
             )
           else
-            const Icon(Icons.directions_car_filled_rounded, size: 72, color: Colors.white54),
+            const Icon(Icons.directions_car_filled_rounded, size: 72, color: Colors.white70),
           Positioned(
             left: 20,
             right: 20,
@@ -477,9 +484,9 @@ class _LogoHero extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.2),
+                color: Colors.black.withValues(alpha: 0.25),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
               ),
               child: Text(
                 title,
@@ -510,6 +517,7 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -519,7 +527,7 @@ class _SectionTitle extends StatelessWidget {
               width: 4,
               height: 20,
               decoration: BoxDecoration(
-                color: const Color(0xFF2E7D32),
+                color: isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -527,6 +535,7 @@ class _SectionTitle extends StatelessWidget {
             Text(
               title,
               style: theme.textTheme.titleLarge?.copyWith(
+                color: theme.colorScheme.onSurface,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.2,
               ),
@@ -560,21 +569,27 @@ class _VehicleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final logo = imageUrl(vehicle.logoUrl);
+
+    final cardGradients = isDark
+        ? const [Color(0xFF0F2027), Color(0xFF1B5E20), Color(0xFF203A43)]
+        : const [Color(0xFF1B5E20), Color(0xFF2E7D32), Color(0xFF388E3C)];
+
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)],
+        gradient: LinearGradient(
+          colors: cardGradients,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF203A43).withValues(alpha: 0.4),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
+            color: (isDark ? Colors.black : const Color(0xFF2E7D32)).withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -593,7 +608,7 @@ class _VehicleCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
+                        color: Colors.black.withValues(alpha: 0.15),
                         blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),
@@ -612,7 +627,7 @@ class _VehicleCard extends StatelessWidget {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
+                    color: Colors.white.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                   ),
@@ -627,7 +642,7 @@ class _VehicleCard extends StatelessWidget {
                       Text(
                         vehicle.make!,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.white70,
+                          color: Colors.white.withValues(alpha: 0.8),
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
                         ),
@@ -648,7 +663,7 @@ class _VehicleCard extends StatelessWidget {
                 ),
               ),
               Material(
-                color: Colors.white.withValues(alpha: 0.15),
+                color: Colors.white.withValues(alpha: 0.18),
                 shape: const CircleBorder(),
                 child: InkWell(
                   onTap: onEdit,
@@ -667,7 +682,14 @@ class _VehicleCard extends StatelessWidget {
               children: [
                 _MetaChip(icon: Icons.calendar_today_rounded, label: 'Model Year', value: vehicle.year!),
                 const Spacer(),
-                const Icon(Icons.eco_rounded, color: Color(0xFF00C853), size: 28),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00C853).withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.eco_rounded, color: Color(0xFF69F0AE), size: 24),
+                ),
               ],
             ),
           ],
@@ -689,9 +711,9 @@ class _MetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.2),
+        color: Colors.black.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -703,7 +725,7 @@ class _MetaChip extends StatelessWidget {
             children: [
               Text(
                 label.toUpperCase(),
-                style: const TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                style: const TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
               ),
               Text(
                 value,
@@ -761,17 +783,23 @@ class _VehicleForm extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5) : Colors.white,
+          color: isDark
+              ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
+              : Colors.white,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             if (!isDark)
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 20,
                 offset: const Offset(0, 10),
               ),
           ],
-          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.1)
+                : theme.dividerColor.withValues(alpha: 0.3),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -827,6 +855,7 @@ class _VehicleForm extends StatelessWidget {
               DropdownButtonFormField<int?>(
                 initialValue: safeLogoId,
                 isExpanded: true,
+                dropdownColor: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
                 decoration: AuthUiCommon.inputDecoration(
                   context,
                   labelText: 'Brand logo (optional)',
@@ -888,7 +917,8 @@ class _VehicleForm extends StatelessWidget {
               child: FilledButton(
                 onPressed: saving ? null : onSave,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E7D32),
+                  backgroundColor: isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32),
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 0,
                 ),
@@ -945,23 +975,23 @@ class _ReportTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
+
     return Container(
       decoration: BoxDecoration(
         color: highlight
-            ? (isDark ? const Color(0xFF1B5E20).withValues(alpha: 0.2) : const Color(0xFFE8F5E9))
-            : (isDark ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5) : Colors.white),
+            ? (isDark ? const Color(0xFF1B5E20).withValues(alpha: 0.25) : const Color(0xFFE8F5E9))
+            : (isDark ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45) : Colors.white),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: highlight
-              ? const Color(0xFF4CAF50).withValues(alpha: 0.3)
-              : theme.dividerColor.withValues(alpha: 0.4),
+              ? (isDark ? const Color(0xFF4CAF50).withValues(alpha: 0.5) : const Color(0xFF2E7D32).withValues(alpha: 0.4))
+              : (isDark ? Colors.white.withValues(alpha: 0.08) : theme.dividerColor.withValues(alpha: 0.3)),
           width: highlight ? 1.5 : 1,
         ),
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: highlight ? const Color(0xFF4CAF50).withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.02),
+              color: highlight ? const Color(0xFF2E7D32).withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.03),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -1010,7 +1040,9 @@ class _ReportTile extends StatelessWidget {
                         report.title?.isNotEmpty == true ? report.title! : 'Diagnostic Scan Report',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: highlight ? (isDark ? Colors.white : const Color(0xFF1B5E20)) : null,
+                          color: highlight
+                              ? (isDark ? const Color(0xFF81C784) : const Color(0xFF1B5E20))
+                              : theme.colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1034,6 +1066,7 @@ class _ReportTile extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                             height: 1.3,
                           ),
                         ),
@@ -1044,7 +1077,7 @@ class _ReportTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
+                    color: isDark ? theme.colorScheme.surfaceContainerHigh : theme.colorScheme.surface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -1077,10 +1110,12 @@ class _EmptyBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3) : const Color(0xFFF8F9FA),
+        color: isDark
+            ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
+            : const Color(0xFFF8F9FA),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.5),
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : theme.dividerColor.withValues(alpha: 0.4),
           style: BorderStyle.solid,
         ),
       ),
@@ -1089,7 +1124,7 @@ class _EmptyBox extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: isDark ? theme.colorScheme.surfaceContainerHigh : theme.colorScheme.surface,
               shape: BoxShape.circle,
               boxShadow: [
                 if (!isDark)
@@ -1100,12 +1135,13 @@ class _EmptyBox extends StatelessWidget {
                   ),
               ],
             ),
-            child: Icon(icon, size: 40, color: const Color(0xFF2E7D32).withValues(alpha: 0.7)),
+            child: Icon(icon, size: 40, color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32)),
           ),
           const SizedBox(height: 16),
           Text(
             title,
             style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),
