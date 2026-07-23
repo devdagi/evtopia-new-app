@@ -585,7 +585,7 @@ class _PopularProductsSection extends StatelessWidget {
   const _PopularProductsSection({required this.products});
 
   final List<ProductModel> products;
-  static const double _sectionHeight = 235;
+  static const double _sectionHeight = 212;
 
   @override
   Widget build(BuildContext context) {
@@ -957,7 +957,7 @@ void _openServiceDetail(BuildContext context, ServiceModel service) {
 class _ProductsSection extends ConsumerWidget {
   const _ProductsSection();
 
-  static const double _sectionHeight = 235;
+  static const double _sectionHeight = 212;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1128,7 +1128,7 @@ class _ProductCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                   child: AspectRatio(
-                    aspectRatio: 1.35,
+                    aspectRatio: 1.4,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -1216,7 +1216,7 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -1225,28 +1225,22 @@ class _ProductCard extends StatelessWidget {
                         product.name,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontSize: 12,
                           height: 1.25,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            showDiscount
-                                ? 'ETB ${product.discountPrice!.toStringAsFixed(0).replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]},")}'
-                                : 'ETB ${product.price.toStringAsFixed(0).replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]},")}',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: primaryGreen,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 6),
+                      Text(
+                        showDiscount
+                            ? 'ETB ${product.discountPrice!.toStringAsFixed(0).replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]},")}'
+                            : 'ETB ${product.price.toStringAsFixed(0).replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]},")}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: primaryGreen,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                        ),
                       ),
                       if (showDiscount) ...[
                         const SizedBox(height: 2),
