@@ -259,8 +259,8 @@ class _Content extends ConsumerWidget {
                   onTap: () => Navigator.of(context).pushNamed('/our-service'),
                 ),
                 _QuickActionButton(
-                  icon: Icons.local_fire_department_outlined,
-                  label: 'Top Liked',
+                  icon: Icons.favorite_outline,
+                  label: 'Favorites',
                   onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
                 ),
                 _QuickActionButton(
