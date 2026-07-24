@@ -10,6 +10,7 @@ dependencies:
   cupertino_icons: ^1.0.2
   flutter_screenutil: ^5.9.0
   connectivity_wrapper: ^1.1.4
+  connectivity_plus: ^6.1.5
   gap: ^3.0.1
   wakelock_plus: ^1.4.0
   page_transition: ^2.1.0

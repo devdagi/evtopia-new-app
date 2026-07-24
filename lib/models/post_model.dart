@@ -46,10 +46,14 @@ class PostModel {
     }
     List<PostPdf>? pdfs;
     if (json['pdfs'] is List) {
-      pdfs = (json['pdfs'] as List)
-          .whereType<Map<String, dynamic>>()
-          .map(PostPdf.fromJson)
-          .toList();
+      pdfs = [];
+      for (final item in json['pdfs'] as List) {
+        if (item is Map<String, dynamic>) {
+          pdfs.add(PostPdf.fromJson(item));
+        } else if (item is Map) {
+          pdfs.add(PostPdf.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
     }
     List<String>? videoLinks;
     if (json['video_links'] is List) {

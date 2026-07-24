@@ -1,10 +1,21 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final connectivityProvider = StateNotifierProvider<ConnectivityNotifier, bool>((ref) {
   return ConnectivityNotifier();
 });
+
+/// Call inside a [FutureProvider] / [FutureProvider.family] so a failed offline
+/// fetch is retried automatically when the network comes back.
+void invalidateOnReconnect(Ref ref) {
+  ref.listen<bool>(connectivityProvider, (previous, next) {
+    if (previous == false && next == true) {
+      ref.invalidateSelf();
+    }
+  });
+}
 
 class ConnectivityNotifier extends StateNotifier<bool> {
   ConnectivityNotifier() : super(true) {

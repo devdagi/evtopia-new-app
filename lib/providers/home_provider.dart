@@ -17,25 +17,18 @@ final homeServiceProvider = Provider<HomeService>((ref) {
 });
 
 final homeDataProvider = FutureProvider<HomeDataModel?>((ref) async {
-  // Only re-fetch when connectivity is restored (false → true), not when it goes offline
-  ref.listen(connectivityProvider, (prev, next) {
-    if (prev == false && next == true) ref.invalidateSelf();
-  });
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getHome();
 });
 
 final latestEvsProvider = FutureProvider<List<LatestEvModel>>((ref) async {
-  ref.listen(connectivityProvider, (prev, next) {
-    if (prev == false && next == true) ref.invalidateSelf();
-  });
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getLatestEvs();
 });
 
 /// GET /api/products?page=1&per_page=12&search=&min_price=0&max_price=10000000
 final productsProvider = FutureProvider<ProductsResponse?>((ref) async {
-  ref.listen(connectivityProvider, (prev, next) {
-    if (prev == false && next == true) ref.invalidateSelf();
-  });
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 12,
@@ -47,9 +40,7 @@ final productsProvider = FutureProvider<ProductsResponse?>((ref) async {
 
 /// Latest 10 products for home page "Our Latest EV's" section (GET /api/products with sort_by=newest).
 final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
-  ref.listen(connectivityProvider, (prev, next) {
-    if (prev == false && next == true) ref.invalidateSelf();
-  });
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 10,
@@ -62,9 +53,7 @@ final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
 
 /// Top 10 most liked EVs for home page (GET /api/products with sort_by=most_liked).
 final topLikedProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
-  ref.listen(connectivityProvider, (prev, next) {
-    if (prev == false && next == true) ref.invalidateSelf();
-  });
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 10,
@@ -87,6 +76,7 @@ final productSortTypeNotifier = ValueNotifier<String?>(null);
 
 /// User's favorite (liked) products. Returns empty list if not authenticated.
 final favoriteProductsProvider = FutureProvider<List<ProductModel>>((ref) async {
+  invalidateOnReconnect(ref);
   final auth = ref.watch(authProvider);
   if (auth.user == null || !auth.isAuthenticated) return [];
   return ref.watch(homeServiceProvider).getFavoriteProducts();
@@ -94,26 +84,31 @@ final favoriteProductsProvider = FutureProvider<List<ProductModel>>((ref) async 
 
 /// GET /api/product-details?product_id=X
 final productDetailProvider = FutureProvider.family<ProductDetailModel?, int>((ref, productId) async {
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getProductDetails(productId);
 });
 
 /// GET /api/service-details?service_id=X
 final serviceDetailProvider = FutureProvider.family<ServiceDetailModel?, int>((ref, serviceId) async {
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getServiceDetails(serviceId);
 });
 
 /// GET /api/shops
 final shopsProvider = FutureProvider<ShopsResponse?>((ref) async {
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getShops(page: 1, perPage: 10);
 });
 
 /// GET /api/contact-us – from old app (product detail Contact Us bottom sheet).
 final contactUsProvider = FutureProvider<ContactUsModel?>((ref) async {
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getContactUs();
 });
 
 /// GET /api/blog-details?post_id=X
 final blogDetailProvider = FutureProvider.family<BlogDetailModel?, int>((ref, postId) async {
+  invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getBlogDetails(postId);
 });
 
@@ -127,40 +122,61 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
   int _page = 0;
   int _total = 0;
   bool _hasMore = true;
+  bool _loading = false;
   static const int _perPage = 10;
 
   int get total => _total;
   bool get hasMore => _hasMore;
 
   Future<void> loadMore() async {
-    if (!_hasMore) return;
+    if (!_hasMore || _loading) return;
+    _loading = true;
     final current = state.value ?? [];
     final isInitial = current.isEmpty;
     if (isInitial) state = const AsyncValue.loading();
     try {
       final res = await _service.getBlogs(page: _page + 1, perPage: _perPage);
       if (res == null) {
-        state = AsyncValue.data(current);
-        _hasMore = false;
+        if (isInitial) {
+          state = AsyncValue.error(
+            Exception('Failed to load blogs'),
+            StackTrace.current,
+          );
+        } else {
+          state = AsyncValue.data(current);
+        }
         return;
       }
       _total = res.total;
       _page = _page + 1;
       _hasMore = current.length + res.posts.length < res.total;
       state = AsyncValue.data([...current, ...res.posts]);
-    } catch (e) {
-      state = AsyncValue.data(current);
+    } catch (e, st) {
+      if (isInitial) {
+        state = AsyncValue.error(e, st);
+      } else {
+        state = AsyncValue.data(current);
+      }
+    } finally {
+      _loading = false;
     }
   }
 
   Future<void> refresh() async {
     _page = 0;
     _hasMore = true;
+    _loading = false;
     state = const AsyncValue.data([]);
     await loadMore();
   }
 }
 
 final blogsListProvider = StateNotifierProvider<BlogsNotifier, AsyncValue<List<PostModel>>>((ref) {
-  return BlogsNotifier(ref.watch(homeServiceProvider));
+  final notifier = BlogsNotifier(ref.watch(homeServiceProvider));
+  ref.listen<bool>(connectivityProvider, (previous, next) {
+    if (previous == false && next == true) {
+      notifier.refresh();
+    }
+  });
+  return notifier;
 });

@@ -27,7 +27,26 @@ class ServiceDetailScreen extends ConsumerWidget {
       body: async.when(
         data: (ServiceDetailModel? service) {
           if (service == null) {
-            return const Center(child: Text('Service not found'));
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 48),
+                  const SizedBox(height: 16),
+                  Text('Service not found', style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () =>
+                        ref.invalidate(serviceDetailProvider(serviceId)),
+                    child: const Text('Retry'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Back'),
+                  ),
+                ],
+              ),
+            );
           }
           return Stack(
             children: [
@@ -108,6 +127,16 @@ class ServiceDetailScreen extends ConsumerWidget {
               const Icon(Icons.error_outline, size: 48),
               const SizedBox(height: 16),
               Text('Failed to load service', style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () =>
+                    ref.invalidate(serviceDetailProvider(serviceId)),
+                child: const Text('Retry'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Back'),
+              ),
             ],
           ),
         ),

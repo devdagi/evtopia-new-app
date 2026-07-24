@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/notification_model.dart';
 import 'auth_provider.dart';
+import 'connectivity_provider.dart';
 import '../services/notification_service.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
@@ -141,5 +142,14 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
 
 final notificationProvider =
     StateNotifierProvider<NotificationNotifier, NotificationState>((ref) {
-  return NotificationNotifier(ref.watch(notificationServiceProvider));
+  final notifier = NotificationNotifier(ref.watch(notificationServiceProvider));
+  ref.listen<bool>(connectivityProvider, (previous, next) {
+    if (previous == false && next == true) {
+      final user = ref.read(authProvider).user;
+      if (user != null && user.id > 0) {
+        notifier.fetchNotifications(user.id);
+      }
+    }
+  });
+  return notifier;
 });

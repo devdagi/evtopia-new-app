@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/product_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/connectivity_provider.dart';
 import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
@@ -258,6 +259,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(connectivityProvider, (previous, next) {
+      if (previous == false && next == true) {
+        _load(force: true);
+      }
+    });
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final topPad = MediaQuery.of(context).padding.top;

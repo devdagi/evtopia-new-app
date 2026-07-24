@@ -139,25 +139,40 @@ class HomeService {
   }
 
   /// GET /api/blog-details?post_id=X. Backend: { data: { post, related_posts } }.
+  /// Returns null only when the post is genuinely missing (404).
+  /// Network/parse failures throw so Riverpod can show Retry instead of caching null.
   Future<BlogDetailModel?> getBlogDetails(int postId) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.blogDetailsPath,
         queryParameters: {'post_id': postId},
       );
-      if (response.statusCode != 200 || response.data == null) return null;
-      final data = response.data!['data'];
-      if (data is! Map<String, dynamic>) return null;
-      final postJson = data['post'];
-      final relatedList = data['related_posts'];
-      if (postJson is! Map<String, dynamic>) return null;
+      if (response.statusCode != 200 || response.data == null) {
+        throw StateError('Blog details request failed (${response.statusCode})');
+      }
+      final data = _toMapStringDynamic(response.data!['data']);
+      if (data == null) {
+        throw StateError('Invalid blog details response');
+      }
+      final postJson = _toMapStringDynamic(data['post']);
+      if (postJson == null) {
+        throw StateError('Blog post missing in response');
+      }
       final post = PostModel.fromJson(postJson);
-      final related = relatedList is List
-          ? relatedList.whereType<Map<String, dynamic>>().map(PostModel.fromJson).toList()
-          : <PostModel>[];
+      final relatedList = data['related_posts'];
+      final related = <PostModel>[];
+      if (relatedList is List) {
+        for (final item in relatedList) {
+          final map = _toMapStringDynamic(item);
+          if (map != null) {
+            related.add(PostModel.fromJson(map));
+          }
+        }
+      }
       return BlogDetailModel(post: post, relatedPosts: related);
-    } on DioException catch (_) {
-      return null;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
     }
   }
 
@@ -202,24 +217,32 @@ class HomeService {
   }
 
   /// GET /api/product-details?product_id=X. Backend: { data: { product, related_products } } – full UI/API from old app.
+  /// Returns null only on 404. Network/parse failures throw so providers can Retry.
   Future<ProductDetailModel?> getProductDetails(int productId) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.productDetailsPath,
         queryParameters: {'product_id': productId},
       );
-      if (response.statusCode != 200 || response.data == null) return null;
-      final data = response.data!['data'];
-      if (data is! Map<String, dynamic>) return null;
-      final product = data['product'];
-      if (product is! Map<String, dynamic>) return null;
+      if (response.statusCode != 200 || response.data == null) {
+        throw StateError('Product details request failed (${response.statusCode})');
+      }
+      final data = _toMapStringDynamic(response.data!['data']);
+      if (data == null) {
+        throw StateError('Invalid product details response');
+      }
+      final product = _toMapStringDynamic(data['product']);
+      if (product == null) {
+        throw StateError('Product missing in response');
+      }
       final main = ProductDetailModel.fromJson(product);
       final relatedList = data['related_products'];
-      List<RelatedProductModel> related = [];
+      final related = <RelatedProductModel>[];
       if (relatedList is List) {
         for (final e in relatedList) {
-          if (e is Map<String, dynamic>) {
-            related.add(RelatedProductModel.fromJson(e));
+          final map = _toMapStringDynamic(e);
+          if (map != null) {
+            related.add(RelatedProductModel.fromJson(map));
           }
         }
       }
@@ -248,8 +271,9 @@ class HomeService {
         visitCount: main.visitCount,
         favoritesCount: main.favoritesCount,
       );
-    } on DioException catch (_) {
-      return null;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
     }
   }
 
@@ -298,24 +322,32 @@ class HomeService {
   }
 
   /// GET /api/service-details?service_id=X. Backend: { data: { product, related_products, popular_products } }.
+  /// Returns null only on 404. Network/parse failures throw so providers can Retry.
   Future<ServiceDetailModel?> getServiceDetails(int serviceId) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.serviceDetailsPath,
         queryParameters: {'service_id': serviceId},
       );
-      if (response.statusCode != 200 || response.data == null) return null;
-      final data = response.data!['data'];
-      if (data is! Map<String, dynamic>) return null;
-      final product = data['product'];
-      if (product is! Map<String, dynamic>) return null;
+      if (response.statusCode != 200 || response.data == null) {
+        throw StateError('Service details request failed (${response.statusCode})');
+      }
+      final data = _toMapStringDynamic(response.data!['data']);
+      if (data == null) {
+        throw StateError('Invalid service details response');
+      }
+      final product = _toMapStringDynamic(data['product']);
+      if (product == null) {
+        throw StateError('Service missing in response');
+      }
       final main = ServiceDetailModel.fromJson(product);
       final relatedList = data['related_products'];
-      List<ServiceModel> related = [];
+      final related = <ServiceModel>[];
       if (relatedList is List) {
         for (final e in relatedList) {
-          if (e is Map<String, dynamic>) {
-            related.add(ServiceModel.fromJson(e));
+          final map = _toMapStringDynamic(e);
+          if (map != null) {
+            related.add(ServiceModel.fromJson(map));
           }
         }
       }
@@ -332,8 +364,9 @@ class HomeService {
         categories: main.categories,
         relatedServices: related,
       );
-    } on DioException catch (_) {
-      return null;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
     }
   }
 

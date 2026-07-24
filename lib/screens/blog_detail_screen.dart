@@ -28,7 +28,12 @@ class BlogDetailScreen extends ConsumerWidget {
       backgroundColor: theme.scaffoldBackgroundColor,
       body: async.when(
         data: (detail) {
-          if (detail == null) return _ErrorState(theme: theme);
+          if (detail == null) {
+            return _ErrorState(
+              theme: theme,
+              onRetry: () => ref.invalidate(blogDetailProvider(postId)),
+            );
+          }
 
           return CustomScrollView(
             physics: const BouncingScrollPhysics(),

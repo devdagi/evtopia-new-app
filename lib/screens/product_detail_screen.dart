@@ -53,7 +53,33 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       body: async.when(
         data: (ProductDetailModel? product) {
           if (product == null) {
-            return const Center(child: Text('Product not found'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.error_outline, size: 48, color: colorScheme.error),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Product not found',
+                      style: theme.textTheme.bodyLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () =>
+                          ref.invalidate(productDetailProvider(widget.productId)),
+                      child: const Text('Retry'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Back'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           return Stack(
             children: [
@@ -153,6 +179,16 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   'Failed to load product',
                   style: theme.textTheme.bodyLarge,
                   textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () =>
+                      ref.invalidate(productDetailProvider(widget.productId)),
+                  child: const Text('Retry'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Back'),
                 ),
               ],
             ),

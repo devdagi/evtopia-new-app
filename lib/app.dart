@@ -191,7 +191,12 @@ class EvtopiaApp extends ConsumerWidget {
                 builder: (_) => const BlogsScreen(),
               );
             case '/blog-detail': {
-              final id = settings.arguments is int ? settings.arguments as int : null;
+              final args = settings.arguments;
+              final id = args is int
+                  ? args
+                  : args is num
+                      ? args.toInt()
+                      : int.tryParse(args?.toString() ?? '');
               if (id == null) break;
               return MaterialPageRoute(
                 settings: settings,
