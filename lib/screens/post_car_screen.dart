@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/constants/api_constants.dart';
 import '../providers/auth_provider.dart';
 import '../utils/image_url.dart';
+import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 
 const int _maxExtraImages = 7;
@@ -1173,12 +1174,18 @@ class _PopularLikedCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: item.thumbnail.isNotEmpty
-                ? Image.network(
-                    item.thumbnail,
+                ? OptimizedNetworkImage(
+                    url: item.thumbnail,
                     width: 52,
                     height: 52,
+                    cacheWidth: 52,
+                    cacheHeight: 52,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Icon(Icons.directions_car_rounded, size: 52, color: theme.colorScheme.onSurfaceVariant),
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.directions_car_rounded,
+                      size: 52,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   )
                 : Icon(Icons.directions_car_rounded, size: 52, color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -1249,10 +1256,12 @@ class _MyProductCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: item.thumbnail.isNotEmpty
-                ? Image.network(
-                    item.thumbnail,
+                ? OptimizedNetworkImage(
+                    url: item.thumbnail,
                     width: 70,
                     height: 70,
+                    cacheWidth: 70,
+                    cacheHeight: 70,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => _carPlaceholder(isDark),
                   )

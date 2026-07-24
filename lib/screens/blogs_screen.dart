@@ -228,8 +228,8 @@ class _BlogCard extends StatelessWidget {
                           )
                         : OptimizedNetworkImage(
                             url: url,
-                            cacheWidth: 1000,
-                            cacheHeight: 600,
+                            cacheWidth: 400,
+                            cacheHeight: 240,
                             fit: BoxFit.cover,
                           ),
                   ),

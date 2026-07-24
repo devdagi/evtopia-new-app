@@ -243,8 +243,8 @@ class _ServiceImageSectionState extends State<_ServiceImageSection> {
     }
     return OptimizedNetworkImage(
       url: url,
-      cacheWidth: 800,
-      cacheHeight: 600,
+      cacheWidth: MediaQuery.sizeOf(context).width,
+      cacheHeight: MediaQuery.sizeOf(context).width * 0.75,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => ColoredBox(
         color: colorScheme.surfaceContainerHighest,

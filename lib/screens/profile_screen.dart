@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -371,7 +372,7 @@ class _UserInfoCard extends StatelessWidget {
                     radius: 42,
                     backgroundColor: _primaryGreen.withAlpha(50),
                     backgroundImage: profilePhoto != null && profilePhoto.isNotEmpty
-                        ? NetworkImage(imageUrl(profilePhoto))
+                        ? CachedNetworkImageProvider(imageUrl(profilePhoto))
                         : null,
                     onBackgroundImageError: (_, __) {},
                     child: (profilePhoto == null || profilePhoto.isEmpty)

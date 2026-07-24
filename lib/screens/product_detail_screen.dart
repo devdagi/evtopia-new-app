@@ -778,7 +778,7 @@ class _ProductImageSectionState extends State<_ProductImageSection> {
     }
     return OptimizedNetworkImage(
       url: url,
-      cacheWidth: 800,
+      cacheWidth: MediaQuery.sizeOf(context).width,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => ColoredBox(
         color: colorScheme.surfaceContainerHighest,
@@ -848,7 +848,11 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
                   maxScale: 4,
                   child: url.isEmpty
                       ? const Center(child: Icon(Icons.image_not_supported, size: 60, color: Colors.white54))
-                      : Image.network(url, fit: BoxFit.contain),
+                      : OptimizedNetworkImage(
+                          url: url,
+                          fit: BoxFit.contain,
+                          cacheWidth: MediaQuery.sizeOf(context).width,
+                        ),
                 );
               },
             ),

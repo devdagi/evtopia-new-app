@@ -228,7 +228,11 @@ class _BannerImage extends StatelessWidget {
         ),
       );
     }
-    return OptimizedNetworkImage(url: url, fit: BoxFit.cover);
+    return OptimizedNetworkImage(
+      url: url,
+      cacheWidth: MediaQuery.sizeOf(context).width,
+      fit: BoxFit.cover,
+    );
   }
 }
 
@@ -330,7 +334,12 @@ class _ImageGallery extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               child: SizedBox(
                 width: 240,
-                child: OptimizedNetworkImage(url: imageUrl(images[i]), fit: BoxFit.cover),
+                child: OptimizedNetworkImage(
+                  url: imageUrl(images[i]),
+                  cacheWidth: 240,
+                  cacheHeight: 160,
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
           ),
@@ -376,7 +385,12 @@ class _RelatedTile extends StatelessWidget {
               child: SizedBox(
                 width: 80,
                 height: 80,
-                child: OptimizedNetworkImage(url: imageUrl(post.banner), fit: BoxFit.cover),
+                child: OptimizedNetworkImage(
+                  url: imageUrl(post.banner),
+                  cacheWidth: 80,
+                  cacheHeight: 80,
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             const Gap(16),

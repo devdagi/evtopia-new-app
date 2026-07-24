@@ -10,6 +10,7 @@ import '../providers/auth_provider.dart';
 import '../utils/image_url.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
+import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -299,12 +300,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             width: 120,
                             height: 120,
                             child: profilePhotoUrl.isNotEmpty
-                                ? Image.network(
-                                    profilePhotoUrl,
+                                ? OptimizedNetworkImage(
+                                    url: profilePhotoUrl,
                                     fit: BoxFit.cover,
                                     width: 120,
                                     height: 120,
-                                    errorBuilder: (_, __, ___) => _profilePhotoPlaceholder(theme),
+                                    cacheWidth: 120,
+                                    cacheHeight: 120,
+                                    errorBuilder: (_, __, ___) =>
+                                        _profilePhotoPlaceholder(theme),
                                   )
                                 : _profilePhotoPlaceholder(theme),
                           ),

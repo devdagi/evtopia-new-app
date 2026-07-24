@@ -284,7 +284,7 @@ class _ServiceCard extends StatelessWidget {
                       )
                     : OptimizedNetworkImage(
                         url: url,
-                        cacheWidth: 600,
+                        cacheWidth: 360,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(
                           color: isDark ? const Color(0xFF282B33) : const Color(0xFFE5E8EC),

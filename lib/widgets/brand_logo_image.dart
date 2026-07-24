@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'optimized_network_image.dart';
+
 /// Renders brand logos from network. Android cannot decode SVG via [Image.network],
-/// so SVG URLs use [SvgPicture.network]; raster formats use [Image.network].
+/// so SVG URLs use [SvgPicture.network]; raster formats use [OptimizedNetworkImage].
 class BrandLogoImage extends StatelessWidget {
   const BrandLogoImage({
     super.key,
@@ -57,14 +59,17 @@ class BrandLogoImage extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      url,
+    final size = height ?? width ?? 40;
+    return OptimizedNetworkImage(
+      url: url,
       width: width,
       height: height,
+      cacheWidth: width ?? size,
+      cacheHeight: height ?? size,
       fit: fit,
       errorBuilder: (_, __, ___) => Icon(
         Icons.electric_car_rounded,
-        size: height ?? width ?? 40,
+        size: size,
         color: color ?? Colors.white54,
       ),
     );
