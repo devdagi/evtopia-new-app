@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/notification_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
+import '../utils/force_refresh.dart';
 import '../widgets/skeleton_loader.dart';
 import 'notification_detail_screen.dart';
 
@@ -23,10 +24,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  void _load() {
+  Future<void> _load({bool forceRefresh = false}) async {
     final userId = ref.read(authProvider).user?.id;
     if (userId != null) {
-      ref.read(notificationProvider.notifier).fetchNotifications(userId);
+      await ref.read(notificationProvider.notifier).fetchNotifications(
+            userId,
+            forceRefresh: forceRefresh,
+          );
     }
   }
 
@@ -101,7 +105,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       ),
                     )
                   : RefreshIndicator(
-                      onRefresh: () async => _load(),
+                      onRefresh: () async {
+                        await ForceRefresh.clearImageCaches();
+                        await _load(forceRefresh: true);
+                      },
                       child: ListView.builder(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,

@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 
 import '../models/post_model.dart';
 import '../providers/home_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -72,13 +73,8 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
               IconButton(
                 icon: const Icon(Icons.refresh_rounded, color: Colors.white),
                 onPressed: () async {
-                  // Drop cached post details so reopen/reload is fresh.
                   ref.invalidate(blogDetailProvider);
-                  final posts = ref.read(blogsListProvider).value ?? [];
-                  for (final post in posts) {
-                    final url = imageUrl(post.banner);
-                    await OptimizedNetworkImage.evict(url);
-                  }
+                  await ForceRefresh.clearImageCaches();
                   await ref.read(blogsListProvider.notifier).refresh();
                 },
               ),

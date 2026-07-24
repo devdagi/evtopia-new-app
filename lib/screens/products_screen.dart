@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -150,7 +151,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
   int _requestId = 0;
 
-  Future<void> _load({bool resetPage = true, bool sorting = false, bool force = false}) async {
+  Future<void> _load({bool resetPage = true, bool sorting = false, bool force = false, bool forceRefresh = false}) async {
     if (_loading && !force) return;
     if (resetPage) _page = 1;
     final currentRequestId = ++_requestId;
@@ -167,6 +168,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           maxPrice: _maxPrice,
           sortBy: _sortBy,
           sortType: _sortType,
+          forceRefresh: forceRefresh,
         );
     if (!mounted) return;
     if (currentRequestId != _requestId) return;
@@ -262,7 +264,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   Widget build(BuildContext context) {
     ref.listen<bool>(connectivityProvider, (previous, next) {
       if (previous == false && next == true) {
-        _load(force: true);
+        _load(force: true, forceRefresh: true);
       }
     });
     final theme = Theme.of(context);
@@ -575,7 +577,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                         _load();
                       })
                     : RefreshIndicator(
-                        onRefresh: () => _load(),
+                        onRefresh: () async {
+                          await ForceRefresh.clearImageCaches();
+                          await _load(force: true, forceRefresh: true);
+                        },
                         color: _green,
                         child: GridView.builder(
                           controller: _scrollController,

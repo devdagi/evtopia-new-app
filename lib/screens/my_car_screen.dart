@@ -7,6 +7,7 @@ import '../models/my_car_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/brand_logo_image.dart';
@@ -280,7 +281,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                 ),
                 child: const Icon(Icons.sync_rounded, color: _primaryGreen, size: 20),
               ),
-              onPressed: () => ref.invalidate(myCarProvider),
+              onPressed: () async {
+                await ForceRefresh.clearImageCaches();
+                ref.invalidate(myCarProvider);
+              },
               tooltip: 'Refresh',
             ),
           ),
@@ -310,7 +314,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                 ),
                 const SizedBox(height: 24),
                 FilledButton.icon(
-                  onPressed: () => ref.invalidate(myCarProvider),
+                  onPressed: () async {
+                    await ForceRefresh.clearImageCaches();
+                    ref.invalidate(myCarProvider);
+                  },
                   style: FilledButton.styleFrom(
                     backgroundColor: _primaryGreen,
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -330,7 +337,11 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
           return RefreshIndicator(
             color: _primaryGreen,
             backgroundColor: colorScheme.surface,
-            onRefresh: () async => ref.invalidate(myCarProvider),
+            onRefresh: () async {
+              await ForceRefresh.clearImageCaches();
+              ref.invalidate(myCarProvider);
+              await ref.read(myCarProvider.future);
+            },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
               physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),

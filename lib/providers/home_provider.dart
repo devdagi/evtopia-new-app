@@ -18,12 +18,12 @@ final homeServiceProvider = Provider<HomeService>((ref) {
 
 final homeDataProvider = FutureProvider<HomeDataModel?>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getHome();
+  return ref.watch(homeServiceProvider).getHome(forceRefresh: true);
 });
 
 final latestEvsProvider = FutureProvider<List<LatestEvModel>>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getLatestEvs();
+  return ref.watch(homeServiceProvider).getLatestEvs(forceRefresh: true);
 });
 
 /// GET /api/products?page=1&per_page=12&search=&min_price=0&max_price=10000000
@@ -35,6 +35,7 @@ final productsProvider = FutureProvider<ProductsResponse?>((ref) async {
         search: '',
         minPrice: 0,
         maxPrice: 10000000,
+        forceRefresh: true,
       );
 });
 
@@ -48,6 +49,7 @@ final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
         minPrice: 0,
         maxPrice: 10000000,
         sortBy: 'newest',
+        forceRefresh: true,
       );
 });
 
@@ -61,6 +63,7 @@ final topLikedProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
         minPrice: 0,
         maxPrice: 10000000,
         sortBy: 'most_liked',
+        forceRefresh: true,
       );
 });
 
@@ -79,31 +82,31 @@ final favoriteProductsProvider = FutureProvider<List<ProductModel>>((ref) async 
   invalidateOnReconnect(ref);
   final auth = ref.watch(authProvider);
   if (auth.user == null || !auth.isAuthenticated) return [];
-  return ref.watch(homeServiceProvider).getFavoriteProducts();
+  return ref.watch(homeServiceProvider).getFavoriteProducts(forceRefresh: true);
 });
 
 /// GET /api/product-details?product_id=X
 final productDetailProvider = FutureProvider.family<ProductDetailModel?, int>((ref, productId) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getProductDetails(productId);
+  return ref.watch(homeServiceProvider).getProductDetails(productId, forceRefresh: true);
 });
 
 /// GET /api/service-details?service_id=X
 final serviceDetailProvider = FutureProvider.family<ServiceDetailModel?, int>((ref, serviceId) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getServiceDetails(serviceId);
+  return ref.watch(homeServiceProvider).getServiceDetails(serviceId, forceRefresh: true);
 });
 
 /// GET /api/shops
 final shopsProvider = FutureProvider<ShopsResponse?>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getShops(page: 1, perPage: 10);
+  return ref.watch(homeServiceProvider).getShops(page: 1, perPage: 10, forceRefresh: true);
 });
 
 /// GET /api/contact-us – from old app (product detail Contact Us bottom sheet).
 final contactUsProvider = FutureProvider<ContactUsModel?>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getContactUs();
+  return ref.watch(homeServiceProvider).getContactUs(forceRefresh: true);
 });
 
 /// GET /api/blog-details?post_id=X

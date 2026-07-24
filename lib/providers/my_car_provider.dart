@@ -11,5 +11,5 @@ final myCarServiceProvider = Provider<MyCarService>((ref) {
 
 final myCarProvider = FutureProvider.autoDispose<MyCarModel>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(myCarServiceProvider).fetchMyCar();
+  return ref.watch(myCarServiceProvider).fetchMyCar(forceRefresh: true);
 });

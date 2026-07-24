@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../core/constants/api_constants.dart';
 import '../core/network/api_client.dart';
 import '../models/notification_model.dart';
+import '../utils/force_refresh.dart';
 
 /// Result of fetching notifications (list + unread count).
 class NotificationListResult {
@@ -23,11 +24,18 @@ class NotificationService {
 
   /// GET /api/mobile-notifications?user_id=
   /// Returns list and total unread (data.notifications, data.total).
-  Future<NotificationListResult?> getNotifications(int userId) async {
+  Future<NotificationListResult?> getNotifications(
+    int userId, {
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.mobileNotificationsPath,
-        queryParameters: {'user_id': userId},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'user_id': userId},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];
@@ -56,11 +64,15 @@ class NotificationService {
   }
 
   /// GET /api/count_notification?user_id=
-  Future<int> getUnreadCount(int userId) async {
+  Future<int> getUnreadCount(int userId, {bool forceRefresh = false}) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.countNotificationPath,
-        queryParameters: {'user_id': userId},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'user_id': userId},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return 0;
       final data = response.data!['data'];

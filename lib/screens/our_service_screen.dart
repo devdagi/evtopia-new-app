@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/service_model.dart';
 import '../providers/home_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -32,10 +33,14 @@ class _OurServiceScreenState extends ConsumerState<OurServiceScreen>
   bool _animationStarted = false;
   AnimationController? _animController;
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     if (_loading) return;
     setState(() => _loading = true);
-    final res = await ref.read(homeServiceProvider).getServices(page: _page, perPage: _perPage);
+    final res = await ref.read(homeServiceProvider).getServices(
+          page: _page,
+          perPage: _perPage,
+          forceRefresh: forceRefresh,
+        );
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -120,13 +125,14 @@ class _OurServiceScreenState extends ConsumerState<OurServiceScreen>
           ? const SkeletonListPage(itemCount: 4, itemHeight: 300)
           : RefreshIndicator(
               onRefresh: () async {
+                await ForceRefresh.clearImageCaches();
                 setState(() {
                   _page = 1;
                   _services = [];
                   _animationStarted = false;
                   _animController?.reset();
                 });
-                await _load();
+                await _load(forceRefresh: true);
               },
               color: const Color(0xFF2E7D32),
               child: _services.isEmpty && !_loading

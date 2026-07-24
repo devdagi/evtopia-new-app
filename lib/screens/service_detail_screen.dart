@@ -5,6 +5,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import '../models/service_detail_model.dart';
 import '../models/service_model.dart';
 import '../providers/home_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -36,8 +37,10 @@ class ServiceDetailScreen extends ConsumerWidget {
                   Text('Service not found', style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () =>
-                        ref.invalidate(serviceDetailProvider(serviceId)),
+                    onPressed: () async {
+                      await ForceRefresh.clearImageCaches();
+                      ref.invalidate(serviceDetailProvider(serviceId));
+                    },
                     child: const Text('Retry'),
                   ),
                   TextButton(
@@ -129,8 +132,10 @@ class ServiceDetailScreen extends ConsumerWidget {
               Text('Failed to load service', style: theme.textTheme.bodyLarge),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: () =>
-                    ref.invalidate(serviceDetailProvider(serviceId)),
+                onPressed: () async {
+                  await ForceRefresh.clearImageCaches();
+                  ref.invalidate(serviceDetailProvider(serviceId));
+                },
                 child: const Text('Retry'),
               ),
               TextButton(

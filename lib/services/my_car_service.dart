@@ -4,6 +4,7 @@ import '../core/constants/api_constants.dart';
 import '../core/network/api_client.dart';
 import '../models/my_car_model.dart';
 import '../utils/api_error.dart';
+import '../utils/force_refresh.dart';
 
 class MyCarService {
   MyCarService(this._api);
@@ -16,9 +17,11 @@ class MyCarService {
     return body;
   }
 
-  Future<MyCarModel> fetchMyCar() async {
+  Future<MyCarModel> fetchMyCar({bool forceRefresh = false}) async {
     final response = await _api.dio.get<Map<String, dynamic>>(
       ApiConstants.myCarPath,
+      queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+      options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
     );
     if (response.statusCode == 200 && response.data != null) {
       final payload = _payload(response.data!);
@@ -27,9 +30,11 @@ class MyCarService {
     throw Exception('Failed to load My Car');
   }
 
-  Future<List<BrandLogoModel>> fetchBrandLogos() async {
+  Future<List<BrandLogoModel>> fetchBrandLogos({bool forceRefresh = false}) async {
     final response = await _api.dio.get<Map<String, dynamic>>(
       ApiConstants.brandLogosPath,
+      queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+      options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
     );
     if (response.statusCode == 200 && response.data != null) {
       final payload = _payload(response.data!);

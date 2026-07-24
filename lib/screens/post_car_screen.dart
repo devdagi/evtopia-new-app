@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../core/constants/api_constants.dart';
 import '../providers/auth_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -109,10 +110,14 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     super.dispose();
   }
 
-  Future<void> _loadStats() async {
+  Future<void> _loadStats({bool forceRefresh = false}) async {
     final api = ref.read(apiClientProvider);
     try {
-      final res = await api.dio.get(ApiConstants.userProductStatsPath);
+      final res = await api.dio.get(
+        ApiConstants.userProductStatsPath,
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
       if (!mounted) return;
       final data = res.data?['data'];
       if (data != null) {
@@ -136,12 +141,16 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     if (mounted) setState(() => _loadingList = false);
   }
 
-  Future<void> _loadMyProducts() async {
+  Future<void> _loadMyProducts({bool forceRefresh = false}) async {
     final api = ref.read(apiClientProvider);
     try {
       final res = await api.dio.get(
         ApiConstants.userProductMyProductsPath,
-        queryParameters: {'filter': _listFilter, 'per_page': 50},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'filter': _listFilter, 'per_page': 50},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (!mounted) return;
       final list = res.data?['data']?['products'] as List? ?? [];
@@ -164,12 +173,16 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     } catch (_) {}
   }
 
-  Future<void> _loadPopularProducts() async {
+  Future<void> _loadPopularProducts({bool forceRefresh = false}) async {
     final api = ref.read(apiClientProvider);
     try {
       final res = await api.dio.get(
         ApiConstants.userProductMyProductsPath,
-        queryParameters: {'sort': 'popular', 'per_page': 10},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'sort': 'popular', 'per_page': 10},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (!mounted) return;
       final list = res.data?['data']?['products'] as List? ?? [];
@@ -191,12 +204,16 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     } catch (_) {}
   }
 
-  Future<void> _loadMostLikedProducts() async {
+  Future<void> _loadMostLikedProducts({bool forceRefresh = false}) async {
     final api = ref.read(apiClientProvider);
     try {
       final res = await api.dio.get(
         ApiConstants.userProductMyProductsPath,
-        queryParameters: {'sort': 'most_liked', 'per_page': 10},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'sort': 'most_liked', 'per_page': 10},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (!mounted) return;
       final list = res.data?['data']?['products'] as List? ?? [];
@@ -223,10 +240,14 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     if (modalSetState != null) modalSetState(fn);
   }
 
-  Future<void> _loadCreateData() async {
+  Future<void> _loadCreateData({bool forceRefresh = false}) async {
     final api = ref.read(apiClientProvider);
     try {
-      final res = await api.dio.get(ApiConstants.userProductCreateDataPath);
+      final res = await api.dio.get(
+        ApiConstants.userProductCreateDataPath,
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
       if (!mounted) return;
       final data = res.data?['data'];
       if (data != null) {
@@ -723,11 +744,12 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                 child: const Icon(Icons.sync_rounded, color: _primaryGreen, size: 20),
               ),
               onPressed: () async {
-                await _loadStats();
-                await _loadMyProducts();
-                await _loadPopularProducts();
-                await _loadMostLikedProducts();
-                await _loadCreateData();
+                await ForceRefresh.clearImageCaches();
+                await _loadStats(forceRefresh: true);
+                await _loadMyProducts(forceRefresh: true);
+                await _loadPopularProducts(forceRefresh: true);
+                await _loadMostLikedProducts(forceRefresh: true);
+                await _loadCreateData(forceRefresh: true);
               },
               tooltip: 'Refresh',
             ),
@@ -738,11 +760,12 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
           ? const SkeletonPostCar()
           : RefreshIndicator(
               onRefresh: () async {
-                await _loadStats();
-                await _loadMyProducts();
-                await _loadPopularProducts();
-                await _loadMostLikedProducts();
-                await _loadCreateData();
+                await ForceRefresh.clearImageCaches();
+                await _loadStats(forceRefresh: true);
+                await _loadMyProducts(forceRefresh: true);
+                await _loadPopularProducts(forceRefresh: true);
+                await _loadMostLikedProducts(forceRefresh: true);
+                await _loadCreateData(forceRefresh: true);
               },
               color: _primaryGreen,
               child: SingleChildScrollView(

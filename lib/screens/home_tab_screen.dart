@@ -9,6 +9,7 @@ import '../models/service_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -41,12 +42,16 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     return RefreshIndicator(
       color: const Color(0xFF2E7D32),
       onRefresh: () async {
+        await ForceRefresh.clearImageCaches();
         ref.invalidate(homeDataProvider);
         ref.invalidate(productsProvider);
         ref.invalidate(latestProductsProvider);
         ref.invalidate(topLikedProductsProvider);
         if (user != null) {
-          ref.read(notificationProvider.notifier).refreshUnreadCount(user.id);
+          ref.read(notificationProvider.notifier).refreshUnreadCount(
+                user.id,
+                forceRefresh: true,
+              );
         }
         await ref.read(homeDataProvider.future);
         await ref.read(productsProvider.future);
@@ -83,7 +88,10 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                 ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () => ref.invalidate(homeDataProvider),
+                  onPressed: () async {
+                    await ForceRefresh.clearImageCaches();
+                    ref.invalidate(homeDataProvider);
+                  },
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF2E7D32),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -997,7 +1005,10 @@ class _ProductsSection extends ConsumerWidget {
       ),
       error: (e, st) => _ProductsError(
         theme: theme,
-        onRetry: () => ref.invalidate(latestProductsProvider),
+        onRetry: () async {
+          await ForceRefresh.clearImageCaches();
+          ref.invalidate(latestProductsProvider);
+        },
       ),
     );
   }

@@ -7,6 +7,7 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import '../models/product_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -44,7 +45,10 @@ class LikedEvsScreen extends ConsumerWidget {
               actions: [
                 IconButton(
                   icon: const Icon(Icons.refresh_outlined, color: Colors.white),
-                  onPressed: () => ref.invalidate(favoriteProductsProvider),
+                  onPressed: () async {
+                    await ForceRefresh.clearImageCaches();
+                    ref.invalidate(favoriteProductsProvider);
+                  },
                   tooltip: 'Refresh',
                 ),
               ],
@@ -123,7 +127,13 @@ class LikedEvsScreen extends ConsumerWidget {
                 child: SkeletonProductList(itemCount: 6),
               ),
               error: (err, _) => SliverFillRemaining(
-                child: _ErrorState(theme: theme, onRetry: () => ref.invalidate(favoriteProductsProvider)),
+                child: _ErrorState(
+                  theme: theme,
+                  onRetry: () async {
+                    await ForceRefresh.clearImageCaches();
+                    ref.invalidate(favoriteProductsProvider);
+                  },
+                ),
               ),
             ),
           ],

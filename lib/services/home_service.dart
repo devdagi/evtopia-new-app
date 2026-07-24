@@ -11,6 +11,7 @@ import '../models/product_detail_model.dart'; // ProductDetailModel, RelatedProd
 import '../models/service_detail_model.dart';
 import '../models/service_model.dart';
 import '../models/shop_model.dart';
+import '../utils/force_refresh.dart';
 
 /// Fetches home, services, and blogs from evtopia-ecom API.
 class HomeService {
@@ -19,9 +20,13 @@ class HomeService {
   final ApiClient _api;
 
   /// GET /api/home - returns banners, popular_products, popular_services, posts. Backend wraps in { message, data }.
-  Future<HomeDataModel?> getHome() async {
+  Future<HomeDataModel?> getHome({bool forceRefresh = false}) async {
     try {
-      final response = await _api.dio.get<Map<String, dynamic>>(ApiConstants.homePath);
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        ApiConstants.homePath,
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];
       if (data is! Map<String, dynamic>) return null;
@@ -34,11 +39,19 @@ class HomeService {
   }
 
   /// GET /api/services - optional page, per_page. Backend: { data: { total, services } }.
-  Future<ServicesResponse?> getServices({int page = 1, int perPage = 10}) async {
+  Future<ServicesResponse?> getServices({
+    int page = 1,
+    int perPage = 10,
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.servicesPath,
-        queryParameters: {'page': page, 'per_page': perPage},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'page': page, 'per_page': perPage},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];
@@ -55,9 +68,13 @@ class HomeService {
   }
 
   /// GET /api/latest-evs - returns raw JSON array (no data wrapper).
-  Future<List<LatestEvModel>> getLatestEvs() async {
+  Future<List<LatestEvModel>> getLatestEvs({bool forceRefresh = false}) async {
     try {
-      final response = await _api.dio.get<dynamic>(ApiConstants.latestEvsPath);
+      final response = await _api.dio.get<dynamic>(
+        ApiConstants.latestEvsPath,
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
       if (response.statusCode != 200 || response.data == null) return [];
       final list = response.data;
       if (list is! List) return [];
@@ -74,11 +91,18 @@ class HomeService {
 
   /// GET /api/latest-products - returns { message, data: { products: [...] } }. Latest products for home section.
   /// Returns null if server returns non-JSON (e.g. HTML when route is not deployed).
-  Future<ProductsResponse?> getLatestProducts({int limit = 8}) async {
+  Future<ProductsResponse?> getLatestProducts({
+    int limit = 8,
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<dynamic>(
         ApiConstants.latestProductsPath,
-        queryParameters: {'limit': limit},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'limit': limit},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final body = response.data;
@@ -126,19 +150,11 @@ class HomeService {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.blogsPath,
-        queryParameters: {
-          'page': page,
-          'per_page': perPage,
-          if (forceRefresh) '_ts': DateTime.now().millisecondsSinceEpoch,
-        },
-        options: forceRefresh
-            ? Options(
-                headers: const {
-                  'Cache-Control': 'no-cache',
-                  'Pragma': 'no-cache',
-                },
-              )
-            : null,
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'page': page, 'per_page': perPage},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];
@@ -164,18 +180,11 @@ class HomeService {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.blogDetailsPath,
-        queryParameters: {
-          'post_id': postId,
-          if (forceRefresh) '_ts': DateTime.now().millisecondsSinceEpoch,
-        },
-        options: forceRefresh
-            ? Options(
-                headers: const {
-                  'Cache-Control': 'no-cache',
-                  'Pragma': 'no-cache',
-                },
-              )
-            : null,
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'post_id': postId},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) {
         throw StateError('Blog details request failed (${response.statusCode})');
@@ -217,6 +226,7 @@ class HomeService {
     double maxPrice = 10000000,
     String? sortBy,
     String? sortType,
+    bool forceRefresh = false,
   }) async {
     try {
       final params = <String, dynamic>{
@@ -230,7 +240,11 @@ class HomeService {
       if (sortType != null && sortType.isNotEmpty) params['sort_type'] = sortType;
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.productsPath,
-        queryParameters: params,
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: params,
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];
@@ -248,11 +262,18 @@ class HomeService {
 
   /// GET /api/product-details?product_id=X. Backend: { data: { product, related_products } } – full UI/API from old app.
   /// Returns null only on 404. Network/parse failures throw so providers can Retry.
-  Future<ProductDetailModel?> getProductDetails(int productId) async {
+  Future<ProductDetailModel?> getProductDetails(
+    int productId, {
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.productDetailsPath,
-        queryParameters: {'product_id': productId},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'product_id': productId},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) {
         throw StateError('Product details request failed (${response.statusCode})');
@@ -318,8 +339,12 @@ class HomeService {
   }
 
   /// GET /api/favorite-products - list of user's favorite products. Auth required.
-  Future<List<ProductModel>> getFavoriteProducts() async {
-    final response = await _api.dio.get<Map<String, dynamic>>(ApiConstants.favoriteProductsPath);
+  Future<List<ProductModel>> getFavoriteProducts({bool forceRefresh = false}) async {
+    final response = await _api.dio.get<Map<String, dynamic>>(
+      ApiConstants.favoriteProductsPath,
+      queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+      options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+    );
     if (response.statusCode != 200 || response.data == null) return [];
     final data = response.data!['data'];
     if (data is! Map<String, dynamic>) return [];
@@ -332,9 +357,13 @@ class HomeService {
   }
 
   /// GET /api/contact-us – contact info (phone, email, social_links). From old app.
-  Future<ContactUsModel?> getContactUs() async {
+  Future<ContactUsModel?> getContactUs({bool forceRefresh = false}) async {
     try {
-      final response = await _api.dio.get<Map<String, dynamic>>(ApiConstants.contactUsPath);
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        ApiConstants.contactUsPath,
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!;
       final inner = data['data'];
@@ -354,11 +383,18 @@ class HomeService {
 
   /// GET /api/service-details?service_id=X. Backend: { data: { product, related_products, popular_products } }.
   /// Returns null only on 404. Network/parse failures throw so providers can Retry.
-  Future<ServiceDetailModel?> getServiceDetails(int serviceId) async {
+  Future<ServiceDetailModel?> getServiceDetails(
+    int serviceId, {
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.serviceDetailsPath,
-        queryParameters: {'service_id': serviceId},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'service_id': serviceId},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) {
         throw StateError('Service details request failed (${response.statusCode})');
@@ -402,11 +438,19 @@ class HomeService {
   }
 
   /// GET /api/shops - optional page, per_page. Backend: { data: { total, shops } }.
-  Future<ShopsResponse?> getShops({int page = 1, int perPage = 10}) async {
+  Future<ShopsResponse?> getShops({
+    int page = 1,
+    int perPage = 10,
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.shopsPath,
-        queryParameters: {'page': page, 'per_page': perPage},
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {'page': page, 'per_page': perPage},
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];

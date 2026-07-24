@@ -7,6 +7,7 @@ import 'package:gap/gap.dart';
 
 import '../models/post_model.dart';
 import '../providers/home_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -31,7 +32,10 @@ class BlogDetailScreen extends ConsumerWidget {
           if (detail == null) {
             return _ErrorState(
               theme: theme,
-              onRetry: () => ref.invalidate(blogDetailProvider(postId)),
+              onRetry: () async {
+                await ForceRefresh.clearImageCaches();
+                ref.invalidate(blogDetailProvider(postId));
+              },
             );
           }
 
@@ -58,17 +62,7 @@ class BlogDetailScreen extends ConsumerWidget {
                       child: Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
                     ),
                     onPressed: () async {
-                      final banner = imageUrl(detail.post.banner);
-                      await OptimizedNetworkImage.evict(banner);
-                      for (final img in detail.post.images ?? const <String>[]) {
-                        await OptimizedNetworkImage.evict(imageUrl(img));
-                      }
-                      // Evict inline description images (best-effort src scrape).
-                      final html = detail.post.description ?? '';
-                      final srcRe = RegExp(r'''src=["']([^"']+)["']''', caseSensitive: false);
-                      for (final m in srcRe.allMatches(html)) {
-                        await OptimizedNetworkImage.evict(imageUrl(m.group(1)));
-                      }
+                      await ForceRefresh.clearImageCaches();
                       ref.invalidate(blogDetailProvider(postId));
                     },
                   ),
@@ -303,7 +297,13 @@ class BlogDetailScreen extends ConsumerWidget {
           );
         },
         loading: () => const SkeletonProductDetail(),
-        error: (err, _) => _ErrorState(theme: theme, onRetry: () => ref.invalidate(blogDetailProvider(postId))),
+        error: (err, _) => _ErrorState(
+          theme: theme,
+          onRetry: () async {
+            await ForceRefresh.clearImageCaches();
+            ref.invalidate(blogDetailProvider(postId));
+          },
+        ),
       ),
     );
   }

@@ -11,6 +11,7 @@ import '../models/contact_us_model.dart';
 import '../models/product_detail_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
+import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -69,8 +70,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     ),
                     const SizedBox(height: 16),
                     FilledButton(
-                      onPressed: () =>
-                          ref.invalidate(productDetailProvider(widget.productId)),
+                      onPressed: () async {
+                        await ForceRefresh.clearImageCaches();
+                        ref.invalidate(productDetailProvider(widget.productId));
+                      },
                       child: const Text('Retry'),
                     ),
                     TextButton(
@@ -183,8 +186,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: () =>
-                      ref.invalidate(productDetailProvider(widget.productId)),
+                  onPressed: () async {
+                    await ForceRefresh.clearImageCaches();
+                    ref.invalidate(productDetailProvider(widget.productId));
+                  },
                   child: const Text('Retry'),
                 ),
                 TextButton(
