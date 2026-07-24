@@ -12,6 +12,7 @@ import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/verified_by_evtopia_badge.dart';
 import 'product_detail_screen.dart';
 import 'service_detail_screen.dart';
 
@@ -1202,14 +1203,20 @@ class _ProductCard extends StatelessWidget {
                               child: Text(
                                 product.discountPercentage != null
                                     ? '-${product.discountPercentage!.toStringAsFixed(0)}%'
-                                    : 'Sale',
+                                    : 'SALE',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 10,
                                 ),
                               ),
                             ),
+                          ),
+                        if (product.verifiedByEvtopia)
+                          const Positioned(
+                            bottom: 8,
+                            left: 8,
+                            child: VerifiedByEvtopiaBadge(compact: true),
                           ),
                       ],
                     ),

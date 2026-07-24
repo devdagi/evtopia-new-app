@@ -20,6 +20,7 @@ class ProductModel {
     this.isFavorite = false,
     this.favoritesCount,
     this.createdAt,
+    this.verifiedByEvtopia = false,
   });
 
   final int id;
@@ -49,6 +50,8 @@ class ProductModel {
   final int? favoritesCount;
   /// The date the product was posted.
   final String? createdAt;
+  /// Admin-marked "Verified By EVTOPIA" badge.
+  final bool verifiedByEvtopia;
 
   ProductModel copyWith({
     int? id,
@@ -70,6 +73,7 @@ class ProductModel {
     bool? isFavorite,
     int? favoritesCount,
     String? createdAt,
+    bool? verifiedByEvtopia,
   }) {
     return ProductModel(
       id: id ?? this.id,
@@ -91,6 +95,7 @@ class ProductModel {
       isFavorite: isFavorite ?? this.isFavorite,
       favoritesCount: favoritesCount ?? this.favoritesCount,
       createdAt: createdAt ?? this.createdAt,
+      verifiedByEvtopia: verifiedByEvtopia ?? this.verifiedByEvtopia,
     );
   }
 
@@ -124,6 +129,7 @@ class ProductModel {
       isFavorite: json['is_favorite'] == true,
       favoritesCount: json['favorites_count'] != null ? _int(json['favorites_count']) : null,
       createdAt: _str(json['created_at']),
+      verifiedByEvtopia: json['verified_by_evtopia'] == true,
     );
   }
 }

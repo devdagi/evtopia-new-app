@@ -270,6 +270,7 @@ class HomeService {
         relatedProducts: related,
         visitCount: main.visitCount,
         favoritesCount: main.favoritesCount,
+        verifiedByEvtopia: main.verifiedByEvtopia,
       );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;

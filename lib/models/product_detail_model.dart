@@ -72,6 +72,7 @@ class ProductDetailModel {
     this.relatedProducts = const [],
     this.visitCount,
     this.favoritesCount,
+    this.verifiedByEvtopia = false,
   });
 
   final int id;
@@ -98,6 +99,7 @@ class ProductDetailModel {
   final List<RelatedProductModel> relatedProducts;
   final int? visitCount;
   final int? favoritesCount;
+  final bool verifiedByEvtopia;
 
   bool get isUserListing => shopId == null && (sellerEmail != null || sellerPhone != null);
 
@@ -162,6 +164,7 @@ class ProductDetailModel {
       relatedProducts: const [],
       visitCount: json['visit_count'] != null ? _int(json['visit_count']) : null,
       favoritesCount: json['total_favorites'] != null ? _int(json['total_favorites']) : null,
+      verifiedByEvtopia: json['verified_by_evtopia'] == true,
     );
   }
 }

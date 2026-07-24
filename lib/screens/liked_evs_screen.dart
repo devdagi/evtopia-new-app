@@ -10,6 +10,7 @@ import '../providers/home_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/verified_by_evtopia_badge.dart';
 import 'product_detail_screen.dart';
 
 /// Screen showing the user's liked (favorited) EVs. Uses [favoriteProductsProvider].
@@ -305,6 +306,10 @@ class _LikedEvTile extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (product.verifiedByEvtopia) ...[
+                          const SizedBox(height: 6),
+                          const VerifiedByEvtopiaBadge(compact: true),
+                        ],
                       ],
                     ),
                   ),

@@ -11,6 +11,7 @@ import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/verified_by_evtopia_badge.dart';
 import 'product_detail_screen.dart';
 
 const _green = Color(0xFF2E7D32);
@@ -733,6 +734,13 @@ class _EvGridCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
+
+                  if (product.verifiedByEvtopia)
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: const VerifiedByEvtopiaBadge(compact: true),
                     ),
 
                   // Top Right: Frosted Heart Button

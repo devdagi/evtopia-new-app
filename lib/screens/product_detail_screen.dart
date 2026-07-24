@@ -14,6 +14,7 @@ import '../providers/home_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/verified_by_evtopia_badge.dart';
 
 /// Product detail screen (from old app: floating app bar, image gallery, description card, specs, share, contact).
 class ProductDetailScreen extends ConsumerStatefulWidget {
@@ -1012,6 +1013,10 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                           ),
                         ),
                       ),
+                    if (p.verifiedByEvtopia) ...[
+                      if (p.brand != null && p.brand!.isNotEmpty) const SizedBox(width: 8),
+                      const VerifiedByEvtopiaBadge(),
+                    ],
                     const Spacer(),
                     if (p.discountPercentage != null && p.discountPercentage! > 0)
                       Container(
