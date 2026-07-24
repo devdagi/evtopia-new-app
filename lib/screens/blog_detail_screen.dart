@@ -163,7 +163,7 @@ class BlogDetailScreen extends ConsumerWidget {
                         Divider(height: 1, color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                         const Gap(32),
 
-                        // Content
+                        // Content: paragraphs with optional mid-article images (linked only when wrapped in <a>)
                         if (detail.post.description != null && detail.post.description!.isNotEmpty)
                           HtmlWidget(
                             detail.post.description!,
@@ -172,10 +172,86 @@ class BlogDetailScreen extends ConsumerWidget {
                               color: colorScheme.onSurface.withValues(alpha: 0.9),
                               fontSize: 16,
                             ),
+                            customStylesBuilder: (element) {
+                              if (element.localName == 'img') {
+                                return {
+                                  'display': 'block',
+                                  'margin': '1.5em auto',
+                                  'max-width': '100%',
+                                  'height': 'auto',
+                                  'border-radius': '12px',
+                                };
+                              }
+                              if (element.classes.contains('ql-align-center')) {
+                                return {'text-align': 'center'};
+                              }
+                              if (element.localName == 'a') {
+                                return {
+                                  'color': '#2E7D32',
+                                  'text-decoration': 'underline',
+                                };
+                              }
+                              if (element.localName == 'p') {
+                                return {'margin-bottom': '1.1em'};
+                              }
+                              return null;
+                            },
+                            customWidgetBuilder: (element) {
+                              if (element.localName != 'img') return null;
+                              final src = element.attributes['src'];
+                              if (src == null || src.isEmpty) return null;
+
+                              final parent = element.parent;
+                              final href = parent?.localName == 'a'
+                                  ? parent!.attributes['href']
+                                  : null;
+                              final url = imageUrl(src);
+                              final screenW = MediaQuery.sizeOf(context).width;
+
+                              Widget image = ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: OptimizedNetworkImage(
+                                  url: url,
+                                  fit: BoxFit.contain,
+                                  cacheWidth: screenW,
+                                ),
+                              );
+
+                              image = Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                child: Center(child: image),
+                              );
+
+                              // Only tappable when Quill wrapped the image in a link.
+                              if (href != null && href.trim().isNotEmpty) {
+                                return GestureDetector(
+                                  onTap: () async {
+                                    var raw = href.trim();
+                                    if (!raw.startsWith('http://') &&
+                                        !raw.startsWith('https://') &&
+                                        !raw.startsWith('/')) {
+                                      raw = 'https://$raw';
+                                    }
+                                    final uri = Uri.tryParse(raw);
+                                    if (uri != null && await canLaunchUrl(uri)) {
+                                      await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                    }
+                                  },
+                                  child: image,
+                                );
+                              }
+                              return image;
+                            },
                             onTapUrl: (url) async {
                               final uri = Uri.tryParse(url);
                               if (uri != null && await canLaunchUrl(uri)) {
-                                await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                await launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
                                 return true;
                               }
                               return false;

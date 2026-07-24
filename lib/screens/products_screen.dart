@@ -957,30 +957,30 @@ class _EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 80,
-              height: 80,
+              width: 64,
+              height: 64,
               decoration: BoxDecoration(
                 color: _green.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.electric_car_rounded,
-                size: 40,
+                size: 32,
                 color: _green,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             Text(
               "No EV's found",
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
-                fontSize: 18,
+                fontSize: 17,
               ),
             ),
             const SizedBox(height: 6),
@@ -991,7 +991,7 @@ class _EmptyState extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: onReset,
               style: ElevatedButton.styleFrom(
