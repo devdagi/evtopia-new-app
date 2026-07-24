@@ -75,7 +75,7 @@ class ApiClient {
   Future<void> clearToken() async {
     _storedToken = null;
     _storedRefreshToken = null;
-    await SecureStorage.clearTokens();
+    await SecureStorage.clearSession();
   }
 }
 

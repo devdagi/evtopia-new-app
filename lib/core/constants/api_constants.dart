@@ -45,6 +45,7 @@ class ApiConstants {
 
   static const String tokenKey = 'auth_token';
   static const String refreshTokenKey = 'refresh_token';
+  static const String cachedUserKey = 'cached_user';
 
   // User publish product (sell your car)
   static const String userProductStatsPath = '/api/user/product/stats';

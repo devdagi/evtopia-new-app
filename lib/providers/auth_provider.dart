@@ -86,21 +86,76 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final hasToken = await _authService.isLoggedIn();
       if (!hasToken) {
+        await _authService.clearCachedUser();
         state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
         return;
       }
-      // Token exists: restore session by fetching current user from /api/me
+
+      // Prefer cached user immediately so offline launches don't flash Welcome,
+      // then refresh from /api/me in the background when the network is available.
+      final cached = await _authService.getCachedUser();
+      if (cached != null) {
+        state = state.copyWith(user: cached, isInitializing: false, errorMessage: null);
+        unawaited(_refreshSessionInBackground());
+        return;
+      }
+
+      // No cache yet (first launch after update): try /api/me briefly, else stay signed in.
+      final user = await _authService
+          .fetchCurrentUser()
+          .timeout(const Duration(seconds: 4), onTimeout: () => null);
+      if (user != null) {
+        state = state.copyWith(user: user, isInitializing: false, errorMessage: null);
+        unawaited(FcmService.instance.syncPendingToken());
+        return;
+      }
+
+      final stillLoggedIn = await _authService.isLoggedIn();
+      if (!stillLoggedIn) {
+        await _authService.clearCachedUser();
+        state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
+        return;
+      }
+
+      // Token exists but network/cache unavailable — still enter the app.
+      state = state.copyWith(
+        user: const UserModel(id: 0, name: '', email: ''),
+        isInitializing: false,
+        errorMessage: null,
+      );
+    } catch (_) {
+      final stillLoggedIn = await _authService.isLoggedIn();
+      if (stillLoggedIn) {
+        final cached = await _authService.getCachedUser();
+        state = state.copyWith(
+          user: cached ?? const UserModel(id: 0, name: '', email: ''),
+          isInitializing: false,
+          errorMessage: null,
+        );
+        return;
+      }
+      state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
+    }
+  }
+
+  Future<void> _refreshSessionInBackground() async {
+    try {
       final user = await _authService
           .fetchCurrentUser()
           .timeout(const Duration(seconds: 12), onTimeout: () => null);
       if (user != null) {
-        state = state.copyWith(user: user, isInitializing: false, errorMessage: null);
+        state = state.copyWith(user: user, errorMessage: null);
         unawaited(FcmService.instance.syncPendingToken());
-      } else {
-        state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
+        return;
       }
-    } catch (_) {
-      state = state.copyWith(user: null, isInitializing: false, errorMessage: null);
+      // Only log out if the server rejected the token (cleared locally on 401).
+      final stillLoggedIn = await _authService.isLoggedIn();
+      if (!stillLoggedIn) {
+        await _authService.clearCachedUser();
+        state = const AuthState();
+      }
+    } on Object {
+      // Keep the cached offline session on network errors.
     }
   }
 
@@ -223,6 +278,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// Update local user after My EV save (without full profile API).
   void setUser(UserModel user) {
     state = state.copyWith(user: user, errorMessage: null);
+    unawaited(_authService.cacheUser(user));
   }
 
   Future<bool> updateProfile({

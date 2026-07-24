@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 
 import '../core/network/api_client.dart';
 import '../core/constants/api_constants.dart';
+import '../core/storage/secure_storage.dart';
 import '../models/user_model.dart';
 import '../models/auth_response_model.dart';
 import '../utils/api_error.dart';
@@ -92,6 +94,7 @@ class AuthService {
         if (auth != null) {
           await _api.setToken(auth.token);
           if (auth.refreshToken != null) await _api.setRefreshToken(auth.refreshToken);
+          await cacheUser(auth.user);
           await FcmService.instance.syncTokenWithBackend();
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
@@ -146,6 +149,7 @@ class AuthService {
         if (auth != null) {
           await _api.setToken(auth.token);
           if (auth.refreshToken != null) await _api.setRefreshToken(auth.refreshToken);
+          await cacheUser(auth.user);
           await FcmService.instance.syncTokenWithBackend();
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
@@ -197,6 +201,7 @@ class AuthService {
           if (auth.refreshToken != null) {
             await _api.setRefreshToken(auth.refreshToken);
           }
+          await cacheUser(auth.user);
           await FcmService.instance.syncTokenWithBackend();
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(
@@ -233,7 +238,35 @@ class AuthService {
     return token != null && token.isNotEmpty;
   }
 
+  /// Persist user for offline session restore.
+  Future<void> cacheUser(UserModel user) async {
+    await SecureStorage.setCachedUserJson(jsonEncode(user.toJson()));
+  }
+
+  /// Read last known user (used when /api/me fails due to no network).
+  Future<UserModel?> getCachedUser() async {
+    try {
+      final raw = await SecureStorage.getCachedUserJson();
+      if (raw == null || raw.isEmpty) return null;
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) {
+        return UserModel.fromJson(map);
+      }
+      if (map is Map) {
+        return UserModel.fromJson(Map<String, dynamic>.from(map));
+      }
+    } on Object {
+      // Corrupt cache — ignore and fall through.
+    }
+    return null;
+  }
+
+  Future<void> clearCachedUser() async {
+    await SecureStorage.clearCachedUser();
+  }
+
   /// Fetch current user from /api/me (validates token, returns user or null if invalid/expired).
+  /// Network failures return null without clearing the token so offline restore can use cache.
   Future<UserModel?> fetchCurrentUser() async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(ApiConstants.mePath);
@@ -247,6 +280,7 @@ class AuthService {
           if (newToken != null && newToken.isNotEmpty) {
             await _api.setToken(newToken.startsWith('Bearer ') ? newToken.replaceFirst('Bearer ', '') : newToken);
           }
+          await cacheUser(user);
           return user;
         }
       }
@@ -261,7 +295,9 @@ class AuthService {
               final payload = _payload(retry.data!);
               final userJson = payload['user'];
               if (userJson != null) {
-                return UserModel.fromJson(userJson as Map<String, dynamic>);
+                final user = UserModel.fromJson(userJson as Map<String, dynamic>);
+                await cacheUser(user);
+                return user;
               }
             }
           } on DioException {
@@ -357,6 +393,7 @@ class AuthService {
           final userJson = payload['user'];
           if (userJson != null) {
             final user = UserModel.fromJson(userJson as Map<String, dynamic>);
+            await cacheUser(user);
             return AuthResult.success(user, _api.token ?? '');
           }
         }
@@ -385,6 +422,7 @@ class AuthService {
         final userJson = payload['user'];
         if (userJson != null) {
           final user = UserModel.fromJson(userJson as Map<String, dynamic>);
+          await cacheUser(user);
           return AuthResult.success(user, _api.token ?? '');
         }
       }

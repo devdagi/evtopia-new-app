@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/network/api_client.dart';
 import 'providers/auth_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell_screen.dart';
@@ -32,8 +33,15 @@ class AuthWrapper extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
-    // Show welcome/login immediately while session restore runs in background.
+    // While restoring session: if a token exists, show a brief loader instead of
+    // Welcome — otherwise offline launches flash the login screen before restore.
     if (authState.isInitializing) {
+      final hasToken = ApiClient().token != null && ApiClient().token!.isNotEmpty;
+      if (hasToken) {
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      }
       return const LoginScreen();
     }
     if (authState.canShowMainApp) {

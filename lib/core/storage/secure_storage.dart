@@ -16,6 +16,8 @@ class SecureStorage {
   static Future<String?> getToken() => _storage.read(key: ApiConstants.tokenKey);
   static Future<String?> getRefreshToken() =>
       _storage.read(key: ApiConstants.refreshTokenKey);
+  static Future<String?> getCachedUserJson() =>
+      _storage.read(key: ApiConstants.cachedUserKey);
 
   static Future<void> setToken(String? value) async {
     if (value != null && value.isNotEmpty) {
@@ -33,8 +35,25 @@ class SecureStorage {
     }
   }
 
+  static Future<void> setCachedUserJson(String? value) async {
+    if (value != null && value.isNotEmpty) {
+      await _storage.write(key: ApiConstants.cachedUserKey, value: value);
+    } else {
+      await _storage.delete(key: ApiConstants.cachedUserKey);
+    }
+  }
+
   static Future<void> clearTokens() async {
     await _storage.delete(key: ApiConstants.tokenKey);
     await _storage.delete(key: ApiConstants.refreshTokenKey);
+  }
+
+  static Future<void> clearCachedUser() async {
+    await _storage.delete(key: ApiConstants.cachedUserKey);
+  }
+
+  static Future<void> clearSession() async {
+    await clearTokens();
+    await clearCachedUser();
   }
 }
