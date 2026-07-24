@@ -86,7 +86,8 @@ final favoriteProductsProvider = FutureProvider<List<ProductModel>>((ref) async 
 });
 
 /// GET /api/product-details?product_id=X
-final productDetailProvider = FutureProvider.family<ProductDetailModel?, int>((ref, productId) async {
+final productDetailProvider =
+    FutureProvider.autoDispose.family<ProductDetailModel?, int>((ref, productId) async {
   invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getProductDetails(productId, forceRefresh: true);
 });

@@ -1652,7 +1652,16 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
   @override
   void initState() {
     super.initState();
-    _liked = false; // product detail model doesn't carry is_favorite; default false
+    _liked = widget.product.isFavorite;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ContactBottomBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.product.id != widget.product.id ||
+        oldWidget.product.isFavorite != widget.product.isFavorite) {
+      _liked = widget.product.isFavorite;
+    }
   }
 
   Future<void> _toggleLike() async {
@@ -1667,6 +1676,9 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
     setState(() { _liking = true; _liked = !_liked; });
     try {
       await ref.read(homeServiceProvider).toggleFavorite(widget.product.id);
+      if (!mounted) return;
+      // Sync Liked EVs list; keep local heart state so the bar doesn't reload.
+      ref.invalidate(favoriteProductsProvider);
     } catch (_) {
       setState(() => _liked = !_liked); // revert on error
     } finally {

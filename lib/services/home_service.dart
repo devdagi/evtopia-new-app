@@ -321,6 +321,7 @@ class HomeService {
         relatedProducts: related,
         visitCount: main.visitCount,
         favoritesCount: main.favoritesCount,
+        isFavorite: main.isFavorite,
         verifiedByEvtopia: main.verifiedByEvtopia,
       );
     } on DioException catch (e) {

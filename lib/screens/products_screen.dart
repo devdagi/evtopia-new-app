@@ -223,6 +223,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           );
         }
       });
+      ref.invalidate(favoriteProductsProvider);
+      ref.invalidate(productDetailProvider(product.id));
     } catch (_) {}
   }
 
