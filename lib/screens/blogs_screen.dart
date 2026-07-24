@@ -71,7 +71,16 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                onPressed: () => ref.read(blogsListProvider.notifier).refresh(),
+                onPressed: () async {
+                  // Drop cached post details so reopen/reload is fresh.
+                  ref.invalidate(blogDetailProvider);
+                  final posts = ref.read(blogsListProvider).value ?? [];
+                  for (final post in posts) {
+                    final url = imageUrl(post.banner);
+                    await OptimizedNetworkImage.evict(url);
+                  }
+                  await ref.read(blogsListProvider.notifier).refresh();
+                },
               ),
               const Gap(8),
             ],

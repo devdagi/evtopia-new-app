@@ -51,6 +51,29 @@ class BlogDetailScreen extends ConsumerWidget {
                   ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
+                actions: [
+                  IconButton(
+                    icon: const CircleAvatar(
+                      backgroundColor: Colors.black26,
+                      child: Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
+                    ),
+                    onPressed: () async {
+                      final banner = imageUrl(detail.post.banner);
+                      await OptimizedNetworkImage.evict(banner);
+                      for (final img in detail.post.images ?? const <String>[]) {
+                        await OptimizedNetworkImage.evict(imageUrl(img));
+                      }
+                      // Evict inline description images (best-effort src scrape).
+                      final html = detail.post.description ?? '';
+                      final srcRe = RegExp(r'''src=["']([^"']+)["']''', caseSensitive: false);
+                      for (final m in srcRe.allMatches(html)) {
+                        await OptimizedNetworkImage.evict(imageUrl(m.group(1)));
+                      }
+                      ref.invalidate(blogDetailProvider(postId));
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 flexibleSpace: FlexibleSpaceBar(
                   stretchModes: const [StretchMode.zoomBackground],
                   background: Stack(

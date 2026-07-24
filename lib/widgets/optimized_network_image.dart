@@ -32,6 +32,16 @@ class OptimizedNetworkImage extends StatelessWidget {
 
   static const double _defaultLogicalWidth = 400;
 
+  /// Remove a URL from the disk/memory image cache (e.g. after pull-to-refresh).
+  static Future<void> evict(String url) async {
+    if (url.isEmpty) return;
+    try {
+      await CachedNetworkImage.evictFromCache(url);
+    } on Object {
+      // Ignore eviction failures.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (url.isEmpty) {

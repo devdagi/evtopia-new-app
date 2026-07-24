@@ -109,7 +109,8 @@ final contactUsProvider = FutureProvider<ContactUsModel?>((ref) async {
 /// GET /api/blog-details?post_id=X
 final blogDetailProvider = FutureProvider.family<BlogDetailModel?, int>((ref, postId) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getBlogDetails(postId);
+  // Always bypass HTTP/image stale reads when (re)loading a post.
+  return ref.watch(homeServiceProvider).getBlogDetails(postId, forceRefresh: true);
 });
 
 /// Paginated blogs list for Blogs screen. Loads page 1 then loadMore() for next pages.
@@ -128,14 +129,28 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
   int get total => _total;
   bool get hasMore => _hasMore;
 
-  Future<void> loadMore() async {
+  Future<void> refresh() async {
+    _page = 0;
+    _hasMore = true;
+    _loading = false;
+    state = const AsyncValue.loading();
+    await loadMore(forceRefresh: true);
+  }
+
+  Future<void> loadMore({bool forceRefresh = false}) async {
     if (!_hasMore || _loading) return;
     _loading = true;
     final current = state.value ?? [];
-    final isInitial = current.isEmpty;
-    if (isInitial) state = const AsyncValue.loading();
+    final isInitial = current.isEmpty || forceRefresh;
+    if (isInitial && state is! AsyncLoading) {
+      state = const AsyncValue.loading();
+    }
     try {
-      final res = await _service.getBlogs(page: _page + 1, perPage: _perPage);
+      final res = await _service.getBlogs(
+        page: _page + 1,
+        perPage: _perPage,
+        forceRefresh: forceRefresh,
+      );
       if (res == null) {
         if (isInitial) {
           state = AsyncValue.error(
@@ -149,8 +164,11 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
       }
       _total = res.total;
       _page = _page + 1;
-      _hasMore = current.length + res.posts.length < res.total;
-      state = AsyncValue.data([...current, ...res.posts]);
+      final merged = forceRefresh || current.isEmpty
+          ? res.posts
+          : [...current, ...res.posts];
+      _hasMore = merged.length < res.total;
+      state = AsyncValue.data(merged);
     } catch (e, st) {
       if (isInitial) {
         state = AsyncValue.error(e, st);
@@ -160,14 +178,6 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
     } finally {
       _loading = false;
     }
-  }
-
-  Future<void> refresh() async {
-    _page = 0;
-    _hasMore = true;
-    _loading = false;
-    state = const AsyncValue.data([]);
-    await loadMore();
   }
 }
 

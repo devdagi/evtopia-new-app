@@ -118,11 +118,27 @@ class HomeService {
   }
 
   /// GET /api/mobile_blogs - optional page, per_page. Backend: { data: { total, posts } }.
-  Future<PostsResponse?> getBlogs({int page = 1, int perPage = 10}) async {
+  Future<PostsResponse?> getBlogs({
+    int page = 1,
+    int perPage = 10,
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.blogsPath,
-        queryParameters: {'page': page, 'per_page': perPage},
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+          if (forceRefresh) '_ts': DateTime.now().millisecondsSinceEpoch,
+        },
+        options: forceRefresh
+            ? Options(
+                headers: const {
+                  'Cache-Control': 'no-cache',
+                  'Pragma': 'no-cache',
+                },
+              )
+            : null,
       );
       if (response.statusCode != 200 || response.data == null) return null;
       final data = response.data!['data'];
@@ -141,11 +157,25 @@ class HomeService {
   /// GET /api/blog-details?post_id=X. Backend: { data: { post, related_posts } }.
   /// Returns null only when the post is genuinely missing (404).
   /// Network/parse failures throw so Riverpod can show Retry instead of caching null.
-  Future<BlogDetailModel?> getBlogDetails(int postId) async {
+  Future<BlogDetailModel?> getBlogDetails(
+    int postId, {
+    bool forceRefresh = false,
+  }) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.blogDetailsPath,
-        queryParameters: {'post_id': postId},
+        queryParameters: {
+          'post_id': postId,
+          if (forceRefresh) '_ts': DateTime.now().millisecondsSinceEpoch,
+        },
+        options: forceRefresh
+            ? Options(
+                headers: const {
+                  'Cache-Control': 'no-cache',
+                  'Pragma': 'no-cache',
+                },
+              )
+            : null,
       );
       if (response.statusCode != 200 || response.data == null) {
         throw StateError('Blog details request failed (${response.statusCode})');
