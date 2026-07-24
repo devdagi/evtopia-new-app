@@ -318,7 +318,7 @@ class _Content extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _SectionHeader(
-              title: 'Garage Services',
+              title: 'Our Services',
               subtitle: 'Professional EV maintenance & quick assistance',
               onActionTap: () => Navigator.of(context).pushNamed('/our-service'),
               actionLabel: 'View All',
@@ -606,10 +606,10 @@ class _PopularProductsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionHeader(
-          title: 'Community Favorites',
-          subtitle: 'Top rated EVs trending right now',
+          title: 'Most Viewed EVs',
+          subtitle: 'Trending based on customer views',
           onActionTap: () {
-            productSortByNotifier.value = 'most_liked';
+            productSortTypeNotifier.value = 'popular_products';
             mainTabRequestNotifier.value = 1;
           },
         ),
@@ -1428,9 +1428,12 @@ class _TopLikedSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionHeader(
-              title: "Most Popular EVs",
-              subtitle: 'Highest community ratings & favorites',
-              onActionTap: () => mainTabRequestNotifier.value = 1,
+              title: 'Community Favorites',
+              subtitle: 'Most liked EVs by the community',
+              onActionTap: () {
+                productSortByNotifier.value = 'most_liked';
+                mainTabRequestNotifier.value = 1;
+              },
               trailing: const Icon(Icons.favorite_rounded, color: Color(0xFFE53935), size: 20),
             ),
             const SizedBox(height: 14),
@@ -1462,7 +1465,7 @@ class _TopLikedSection extends ConsumerWidget {
       loading: () => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: const [
-          _SectionHeader(title: "Most Popular EVs", subtitle: 'Highest community ratings & favorites'),
+          _SectionHeader(title: 'Community Favorites', subtitle: 'Most liked EVs by the community'),
           SizedBox(height: 14),
           SizedBox(
             height: _sectionHeight,
