@@ -1694,7 +1694,7 @@ class _HomeSearchFieldState extends State<_HomeSearchField> {
           fontWeight: FontWeight.w600,
         ),
         decoration: InputDecoration(
-          hintText: 'Search EVs, services & insights...',
+          hintText: 'Search EVs...',
           hintStyle: theme.textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
