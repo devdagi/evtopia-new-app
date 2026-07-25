@@ -117,9 +117,8 @@ class AuthService {
         return AuthResult.failure('Please enter your email or phone number.');
       }
       
-      // CRITICAL: Trim password to match web behavior
-      final cleanPassword = password.trim();
-      if (cleanPassword.isEmpty) {
+      // CRITICAL: Do not trim password — spaces may be intentional.
+      if (password.isEmpty) {
         return AuthResult.failure('Please enter your password.');
       }
       
@@ -133,7 +132,7 @@ class AuthService {
       final requestData = {
         if (isEmail) 'email': identifier,
         if (!isEmail) 'phone': identifier,
-        'password': cleanPassword, // Use trimmed password
+        'password': password,
         if (deviceKey != null && deviceKey.isNotEmpty) 'device_key': deviceKey,
         'device_type': deviceType,
       };

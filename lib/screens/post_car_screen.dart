@@ -36,6 +36,32 @@ class _MyProductItem {
     this.visitsCount = 0,
     this.favoritesCount = 0,
   });
+
+  static int _parseId(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static int _parseInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  factory _MyProductItem.fromMap(Map<String, dynamic> m) {
+    return _MyProductItem(
+      id: _parseId(m['id']),
+      name: m['name']?.toString() ?? '',
+      price: (m['price'] as num?)?.toDouble() ?? 0,
+      thumbnail: m['thumbnail']?.toString() ?? '',
+      isApprove: m['is_approve'] as bool? ?? false,
+      isActive: m['is_active'] as bool? ?? false,
+      declineReason: m['decline_reason']?.toString(),
+      visitsCount: _parseInt(m['visits_count']),
+      favoritesCount: _parseInt(m['favorites_count']),
+    );
+  }
 }
 
 class PostCarScreen extends ConsumerStatefulWidget {
@@ -157,17 +183,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
       setState(() {
         _myProducts = list.map((e) {
           final m = Map<String, dynamic>.from(e as Map);
-          return _MyProductItem(
-            id: m['id'] as int,
-            name: m['name']?.toString() ?? '',
-            price: (m['price'] as num?)?.toDouble() ?? 0,
-            thumbnail: m['thumbnail']?.toString() ?? '',
-            isApprove: m['is_approve'] as bool? ?? false,
-            isActive: m['is_active'] as bool? ?? false,
-            declineReason: m['decline_reason']?.toString(),
-            visitsCount: m['visits_count'] as int? ?? 0,
-            favoritesCount: m['favorites_count'] as int? ?? 0,
-          );
+          return _MyProductItem.fromMap(m);
         }).toList();
       });
     } catch (_) {}
@@ -189,16 +205,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
       setState(() {
         _popularProducts = list.map((e) {
           final m = Map<String, dynamic>.from(e as Map);
-          return _MyProductItem(
-            id: m['id'] as int,
-            name: m['name']?.toString() ?? '',
-            price: (m['price'] as num?)?.toDouble() ?? 0,
-            thumbnail: m['thumbnail']?.toString() ?? '',
-            isApprove: m['is_approve'] as bool? ?? false,
-            isActive: m['is_active'] as bool? ?? false,
-            visitsCount: m['visits_count'] as int? ?? 0,
-            favoritesCount: m['favorites_count'] as int? ?? 0,
-          );
+          return _MyProductItem.fromMap(m);
         }).toList();
       });
     } catch (_) {}
@@ -220,16 +227,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
       setState(() {
         _mostLikedProducts = list.map((e) {
           final m = Map<String, dynamic>.from(e as Map);
-          return _MyProductItem(
-            id: m['id'] as int,
-            name: m['name']?.toString() ?? '',
-            price: (m['price'] as num?)?.toDouble() ?? 0,
-            thumbnail: m['thumbnail']?.toString() ?? '',
-            isApprove: m['is_approve'] as bool? ?? false,
-            isActive: m['is_active'] as bool? ?? false,
-            visitsCount: m['visits_count'] as int? ?? 0,
-            favoritesCount: m['favorites_count'] as int? ?? 0,
-          );
+          return _MyProductItem.fromMap(m);
         }).toList();
       });
     } catch (_) {}
@@ -313,8 +311,11 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
         }
       });
     } catch (_) {}
-    if (mounted) setState(() => _deleteTarget = null);
-    setState(() => _deletingId = null);
+    if (!mounted) return;
+    setState(() {
+      _deleteTarget = null;
+      _deletingId = null;
+    });
   }
 
   void _clearForm() {

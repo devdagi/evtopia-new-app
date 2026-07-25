@@ -6,11 +6,11 @@ import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
+import '../utils/safe_url.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/theme_mode_tile.dart';
 import 'legal_page_screen.dart';
 import '../widgets/skeleton_loader.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
@@ -233,17 +233,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     try {
-      if (await canLaunchUrl(emailLaunchUri)) {
-        await launchUrl(emailLaunchUri, mode: LaunchMode.externalApplication);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not launch email client'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
+      final launched = await launchAllowedUri(emailLaunchUri);
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not launch email client'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {

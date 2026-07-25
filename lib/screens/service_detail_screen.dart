@@ -7,6 +7,7 @@ import '../models/service_model.dart';
 import '../providers/home_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import 'service_request_sheet.dart';
@@ -368,6 +369,7 @@ class _ServiceDescriptionCard extends StatelessWidget {
           HtmlWidget(
             description,
             textStyle: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            onTapUrl: (url) async => launchAllowedUrl(url),
           ),
         ],
       ),

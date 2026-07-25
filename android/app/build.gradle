@@ -105,6 +105,8 @@ plugins {
     id "com.android.application"
     // START: FlutterFire Configuration
     id 'com.google.gms.google-services'
+    id 'com.google.firebase.crashlytics'
+    id 'com.google.firebase.firebase-perf'
     // END: FlutterFire Configuration
     id "kotlin-android"
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -174,12 +176,16 @@ android {
 
     buildTypes {
         release {
+            if (!keystorePropertiesFile.exists()) {
+                throw new GradleException(
+                    "Missing key.properties — release builds must not fall back to debug signing. " +
+                    "Create android/key.properties with storeFile, storePassword, keyAlias, and keyPassword."
+                )
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig = keystorePropertiesFile.exists()
-                ? signingConfigs.release
-                : signingConfigs.debug
+            signingConfig signingConfigs.release
         }
     }
 }
@@ -190,15 +196,14 @@ flutter {
 
 // Firebase and Google Play Services dependencies
 dependencies {
-    // Firebase BOM
-    implementation platform("com.google.firebase:firebase-bom:32.7.2")
-    implementation "com.google.firebase:firebase-auth"
-    implementation "com.google.android.gms:play-services-auth:20.7.0" 
+    // Firebase BOM — let BOM resolve messaging; do not pin an ancient version.
+    implementation platform("com.google.firebase:firebase-bom:33.7.0")
     implementation "com.google.firebase:firebase-analytics"
-    // Firebase dependencies
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.2.20"  
+    implementation "com.google.firebase:firebase-messaging"
+    implementation "com.google.firebase:firebase-crashlytics"
+    implementation "com.google.firebase:firebase-perf"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.2.20"
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
-     implementation 'androidx.window:window:1.0.0'
+    implementation 'androidx.window:window:1.0.0'
     implementation 'androidx.window:window-java:1.0.0'
-    implementation 'com.google.firebase:firebase-messaging:15.0.0'
 }

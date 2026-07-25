@@ -108,6 +108,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _floatController.repeat(reverse: true);
 
     _emailFocusNode.addListener(() {
+      if (!mounted) return;
       setState(() => _emailFocused = _emailFocusNode.hasFocus);
     });
   }
@@ -147,6 +148,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     setState(() => _resendCooldown = 60);
     _resendTimer?.cancel();
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_resendCooldown > 0) {
         setState(() => _resendCooldown--);
       } else {

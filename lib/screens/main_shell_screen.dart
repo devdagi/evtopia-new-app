@@ -37,14 +37,14 @@ class _NotificationPollingControllerState
   void _startPolling() {
     _timer?.cancel();
     final userId = ref.read(authProvider).user?.id;
-    if (userId == null) return;
+    if (userId == null || userId <= 0) return;
     _timer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!mounted) {
         _timer?.cancel();
         return;
       }
       final uid = ref.read(authProvider).user?.id;
-      if (uid != null) {
+      if (uid != null && uid > 0) {
         ref.read(notificationProvider.notifier).refreshUnreadCount(uid);
       }
     });

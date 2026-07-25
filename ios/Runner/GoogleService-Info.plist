@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyAMGI17spgvdx67PfXT9aPoLfBO9Ybar7g</string>
+	<string>AIzaSyA14ilHGiko7uiaug2gpljOPglmhBS8K1w</string>
 	<key>GCM_SENDER_ID</key>
-	<string>365813639617</string>
+	<string>535643456506</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.evtopia</string>
 	<key>PROJECT_ID</key>
-	<string>evtopia-cabd3</string>
+	<string>evtopia-app</string>
 	<key>STORAGE_BUCKET</key>
-	<string>evtopia-cabd3.firebasestorage.app</string>
+	<string>evtopia-app.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,8 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:365813639617:ios:2400c199a39e98f96ba740</string>
+	<string>1:535643456506:ios:74b745a1a5d89e6db35a43</string>
+	<key>CLIENT_ID</key>
+	<string>535643456506-o7kicr71it74k4u35gr283f6tdli5tts.apps.googleusercontent.com</string>
 </dict>
 </plist>

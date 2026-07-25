@@ -23,9 +23,15 @@ class NotificationModel {
   final String? url;
   final String? createdAt;
 
+  static int _parseId(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
     return NotificationModel(
-      id: json['id'] as int,
+      id: _parseId(json['id']),
       title: (json['title'] as String?) ?? '',
       content: (json['content'] as String?) ?? '',
       time: (json['time'] as String?) ?? '',

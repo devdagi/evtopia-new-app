@@ -1,38 +1,79 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_performance/firebase_performance.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_core/firebase_core.dart';
 
 import 'app.dart';
 import 'core/network/api_client.dart';
 import 'firebase_options.dart';
 import 'services/fcm_service.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+void _recordError(Object error, StackTrace stack, {bool fatal = false}) {
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: fatal);
   } catch (_) {
-    // Already initialized (e.g. hot restart on iOS)
-  }
-  try {
-    await ApiClient.init();
-  } catch (e) {
     if (kDebugMode) {
-      debugPrint('ApiClient init failed: $e');
+      debugPrint('Crashlytics record failed: $error');
     }
   }
+}
 
-  runApp(
-    const ProviderScope(
-      child: EvtopiaApp(),
-    ),
-  );
+Future<void> main() async {
+  await runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
 
-  // Do not block first frame on notification permission / FCM setup.
-  unawaited(FcmService.instance.initialize());
+    var firebaseReady = false;
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      firebaseReady = true;
+      await FirebaseCrashlytics.instance
+          .setCrashlyticsCollectionEnabled(!kDebugMode);
+      // Touch Performance so the plugin initializes in release builds.
+      if (!kDebugMode) {
+        FirebasePerformance.instance;
+      }
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint('Firebase init failed: $e\n$st');
+      }
+    }
+
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      if (firebaseReady) {
+        FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      }
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      if (firebaseReady) {
+        _recordError(error, stack, fatal: true);
+      }
+      return true;
+    };
+
+    try {
+      await ApiClient.init();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('ApiClient init failed: $e');
+      }
+    }
+
+    runApp(
+      const ProviderScope(
+        child: EvtopiaApp(),
+      ),
+    );
+
+    // Do not block first frame on notification permission / FCM setup.
+    unawaited(FcmService.instance.initialize());
+  }, (error, stack) {
+    _recordError(error, stack, fatal: true);
+  });
 }

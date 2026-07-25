@@ -12,9 +12,11 @@ import 'package:flutter/foundation.dart';
 class SslPinningConfig {
   SslPinningConfig._();
 
+  /// Off by default. Enable only when SSL_PIN_SHA256 is provided at build time:
+  /// `--dart-define=SSL_PINNING_ENABLED=true --dart-define=SSL_PIN_SHA256=...`
   static const bool enabled = bool.fromEnvironment(
     'SSL_PINNING_ENABLED',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   /// Comma-separated SHA-256 fingerprints in hex (with or without colons).

@@ -49,6 +49,10 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
 
   /// Fetch list and count. Call with logged-in user id.
   Future<void> fetchNotifications(int userId, {bool forceRefresh = false}) async {
+    if (userId <= 0) {
+      clear();
+      return;
+    }
     _currentUserId = userId;
     state = state.copyWith(isLoading: true, errorMessage: null);
     final result = await _service.getNotifications(userId, forceRefresh: forceRefresh);
@@ -71,7 +75,11 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   /// Refresh only unread count (e.g. for badge).
   /// Always updates state so the badge shows even before user visits Notifications page.
   Future<void> refreshUnreadCount(int userId, {bool forceRefresh = false}) async {
+    if (userId <= 0) return;
+    _currentUserId ??= userId;
     final count = await _service.getUnreadCount(userId, forceRefresh: forceRefresh);
+    // Ignore stale responses after logout / user switch.
+    if (_currentUserId != userId) return;
     state = state.copyWith(unreadCount: count);
   }
 
@@ -149,6 +157,11 @@ final notificationProvider =
       if (user != null && user.id > 0) {
         notifier.fetchNotifications(user.id, forceRefresh: true);
       }
+    }
+  });
+  ref.listen<AuthState>(authProvider, (previous, next) {
+    if (!next.isAuthenticated) {
+      notifier.clear();
     }
   });
   return notifier;

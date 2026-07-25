@@ -21,6 +21,7 @@ import 'screens/my_car_screen.dart';
 import 'screens/about_screen.dart';
 import 'screens/our_service_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
+import 'widgets/auth_required.dart';
 import 'widgets/connectivity_banner.dart';
 import 'providers/connectivity_provider.dart';
 import 'core/theme/app_theme.dart';
@@ -45,7 +46,8 @@ class AuthWrapper extends ConsumerWidget {
       return const LoginScreen();
     }
     if (authState.canShowMainApp) {
-      if (authState.user?.profileIncomplete == true) {
+      if (authState.isAuthenticated &&
+          authState.user?.profileIncomplete == true) {
         return const CompleteProfileScreen();
       }
       return const MainShellScreen();
@@ -81,6 +83,20 @@ Route<T> _buildAuthRoute<T>(Widget page, [RouteSettings? settings]) {
         ),
       );
     },
+  );
+}
+
+MaterialPageRoute<T> _authRoute<T>(
+  RouteSettings settings,
+  Widget child, {
+  required String intendedRoute,
+}) {
+  return MaterialPageRoute<T>(
+    settings: settings,
+    builder: (_) => AuthRequired(
+      intendedRoute: intendedRoute,
+      child: child,
+    ),
   );
 }
 
@@ -148,29 +164,34 @@ class EvtopiaApp extends ConsumerWidget {
                 builder: (_) => const MainShellScreen(),
               );
             case '/edit-profile':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const EditProfileScreen(),
+              return _authRoute(
+                settings,
+                const EditProfileScreen(),
+                intendedRoute: '/edit-profile',
               );
             case '/complete-profile':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const CompleteProfileScreen(),
+              return _authRoute(
+                settings,
+                const CompleteProfileScreen(),
+                intendedRoute: '/complete-profile',
               );
             case '/change-password':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const ChangePasswordScreen(),
+              return _authRoute(
+                settings,
+                const ChangePasswordScreen(),
+                intendedRoute: '/change-password',
               );
             case '/liked-evs':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const LikedEvsScreen(),
+              return _authRoute(
+                settings,
+                const LikedEvsScreen(),
+                intendedRoute: '/liked-evs',
               );
             case '/notifications':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const NotificationsScreen(),
+              return _authRoute(
+                settings,
+                const NotificationsScreen(),
+                intendedRoute: '/notifications',
               );
             case '/notification-detail': {
               final notification =
@@ -178,11 +199,10 @@ class EvtopiaApp extends ConsumerWidget {
                       ? settings.arguments as NotificationModel
                       : null;
               if (notification == null) break;
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => NotificationDetailScreen(
-                  notification: notification,
-                ),
+              return _authRoute(
+                settings,
+                NotificationDetailScreen(notification: notification),
+                intendedRoute: '/notifications',
               );
             }
             case '/blogs':
@@ -204,14 +224,16 @@ class EvtopiaApp extends ConsumerWidget {
               );
             }
             case '/post-car':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const PostCarScreen(),
+              return _authRoute(
+                settings,
+                const PostCarScreen(),
+                intendedRoute: '/post-car',
               );
             case '/my-car':
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => const MyCarScreen(),
+              return _authRoute(
+                settings,
+                const MyCarScreen(),
+                intendedRoute: '/my-car',
               );
             case '/about':
               return MaterialPageRoute(
@@ -230,10 +252,10 @@ class EvtopiaApp extends ConsumerWidget {
                 settings: settings,
                 builder: (_) => const AuthWrapper(),
               );
-            }
-            return null;
-          },
-        ),
-      );
+          }
+          return null;
+        },
+      ),
+    );
   }
 }

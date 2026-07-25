@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../models/my_car_model.dart';
@@ -9,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/safe_url.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/brand_logo_image.dart';
 import '../widgets/skeleton_loader.dart';
@@ -1302,10 +1302,7 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       onPressed: () async {
-                        final uri = Uri.tryParse(widget.url);
-                        if (uri != null && await canLaunchUrl(uri)) {
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
-                        }
+                        await launchAllowedUrl(widget.url);
                       },
                       icon: const Icon(Icons.open_in_new_rounded),
                       label: const Text('Open External Browser'),

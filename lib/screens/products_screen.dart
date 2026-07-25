@@ -158,6 +158,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
     setState(() {
       _loading = true;
+      _loadingMore = false;
       if (sorting) _sorting = true;
     });
     final res = await ref.read(homeServiceProvider).getProducts(
@@ -184,6 +185,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
   Future<void> _loadMore() async {
     if (_loadingMore || _loading || _products.length >= _total) return;
+    final currentRequestId = _requestId;
     setState(() => _loadingMore = true);
     _page++;
     final res = await ref.read(homeServiceProvider).getProducts(
@@ -196,6 +198,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           sortType: _sortType,
         );
     if (!mounted) return;
+    if (currentRequestId != _requestId) {
+      setState(() => _loadingMore = false);
+      return;
+    }
     setState(() {
       _loadingMore = false;
       if (res != null) _products = [..._products, ...res.products];
@@ -613,6 +619,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             }
                             final p = _products[i];
                             return RepaintBoundary(
+                              key: ValueKey('ev_${p.id}'),
                               child: _EvGridCard(
                                 product: p,
                                 onTap: () => Navigator.of(ctx).push(
@@ -1049,6 +1056,13 @@ class _FilterSheetState extends State<_FilterSheet> {
     widget.minController.text = min > 0 ? min.toStringAsFixed(0) : '';
     widget.maxController.text = max < 10000000 ? max.toStringAsFixed(0) : '';
     setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.minController.dispose();
+    widget.maxController.dispose();
+    super.dispose();
   }
 
   @override

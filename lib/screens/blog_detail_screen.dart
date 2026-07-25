@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:gap/gap.dart';
 
 import '../models/post_model.dart';
 import '../providers/home_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 
@@ -246,16 +246,12 @@ class BlogDetailScreen extends ConsumerWidget {
                                     var raw = href.trim();
                                     if (!raw.startsWith('http://') &&
                                         !raw.startsWith('https://') &&
-                                        !raw.startsWith('/')) {
+                                        !raw.startsWith('/') &&
+                                        !raw.startsWith('mailto:') &&
+                                        !raw.startsWith('tel:')) {
                                       raw = 'https://$raw';
                                     }
-                                    final uri = Uri.tryParse(raw);
-                                    if (uri != null && await canLaunchUrl(uri)) {
-                                      await launchUrl(
-                                        uri,
-                                        mode: LaunchMode.externalApplication,
-                                      );
-                                    }
+                                    await launchAllowedUrl(raw);
                                   },
                                   child: image,
                                 );
@@ -263,15 +259,7 @@ class BlogDetailScreen extends ConsumerWidget {
                               return image;
                             },
                             onTapUrl: (url) async {
-                              final uri = Uri.tryParse(url);
-                              if (uri != null && await canLaunchUrl(uri)) {
-                                await launchUrl(
-                                  uri,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                                return true;
-                              }
-                              return false;
+                              return launchAllowedUrl(url);
                             },
                           ).animate().fadeIn(delay: 400.ms),
 
@@ -368,8 +356,7 @@ class _AttachmentsSection extends StatelessWidget {
   }
 
   void _openUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null && await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await launchAllowedUrl(url);
   }
 }
 

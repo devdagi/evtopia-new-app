@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/notification_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
+import '../utils/safe_url.dart';
 
 /// Shows full notification text (title + full content). Marks as read on open.
 /// Optional "Go to" button when [NotificationModel.url] is set.
@@ -31,7 +31,7 @@ class _NotificationDetailScreenState
 
   Future<void> _markReadIfNeeded() async {
     final userId = ref.read(authProvider).user?.id;
-    if (userId != null && !widget.notification.isRead) {
+    if (userId != null && userId > 0 && !widget.notification.isRead) {
       await ref
           .read(notificationProvider.notifier)
           .markAsRead(userId, widget.notification.id);
@@ -39,11 +39,7 @@ class _NotificationDetailScreenState
   }
 
   Future<void> _openUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    await launchAllowedUrl(url);
   }
 
   @override

@@ -13,6 +13,7 @@ import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
@@ -298,6 +299,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   label: 'SMS',
                   icon: const Icon(Icons.sms_rounded, size: 28, color: _primaryGreen),
                   onTap: () {
+                    // User-initiated share from our UI (not untrusted HTML).
                     final uri = Uri.parse(
                       'sms:?body=${Uri.encodeComponent('${product.name}\n$shareLink')}',
                     );
@@ -308,20 +310,18 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   label: 'Email',
                   icon: const Icon(Icons.alternate_email_rounded, size: 28, color: _primaryGreen),
                   onTap: () {
-                    final uri = Uri.parse(
+                    launchAllowedUrl(
                       'mailto:?subject=${Uri.encodeComponent(product.name)}&body=${Uri.encodeComponent(shareLink)}',
                     );
-                    launchUrl(uri, mode: LaunchMode.externalApplication);
                   },
                 ),
                 _ShareOption(
                   label: 'WhatsApp',
                   icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 28, color: _primaryGreen),
                   onTap: () {
-                    final uri = Uri.parse(
+                    launchAllowedUrl(
                       'https://wa.me/?text=${Uri.encodeComponent('${product.name}\n$shareLink')}',
                     );
-                    launchUrl(uri, mode: LaunchMode.externalApplication);
                   },
                 ),
               ],
@@ -397,8 +397,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   subtitle: Text(product.sellerPhone!),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                   onTap: () {
-                    final uri = Uri.parse('tel:${product.sellerPhone}');
-                    launchUrl(uri, mode: LaunchMode.externalApplication);
+                    launchAllowedUrl('tel:${product.sellerPhone}');
                   },
                 ),
               ),
@@ -422,8 +421,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   subtitle: Text(product.sellerEmail!),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                   onTap: () {
-                    final uri = Uri.parse('mailto:${product.sellerEmail}');
-                    launchUrl(uri, mode: LaunchMode.externalApplication);
+                    launchAllowedUrl('mailto:${product.sellerEmail}');
                   },
                 ),
               ),
@@ -1427,6 +1425,7 @@ class _ProductDetailsCard extends StatelessWidget {
               height: 1.6,
               color: theme.colorScheme.onSurfaceVariant,
             ),
+            onTapUrl: (url) async => launchAllowedUrl(url),
           ),
         ],
       ),
@@ -1841,10 +1840,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                     subtitle: Text(phone),
                     trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                     onTap: () async {
-                      final uri = Uri(scheme: 'tel', path: phone);
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri);
-                      }
+                      await launchAllowedUrl('tel:$phone');
                     },
                   ),
                 ),
@@ -1869,14 +1865,9 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                     subtitle: Text(email),
                     trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                     onTap: () async {
-                      final uri = Uri(
-                        scheme: 'mailto',
-                        path: email,
-                        query: 'subject=Enquiry: ${Uri.encodeComponent(widget.product.name)}',
+                      await launchAllowedUrl(
+                        'mailto:$email?subject=${Uri.encodeComponent('Enquiry: ${widget.product.name}')}',
                       );
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
                     },
                   ),
                 ),
@@ -1896,10 +1887,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                   children: contact!.data.socialLinks.map((link) {
                     return InkWell(
                       onTap: () async {
-                        final uri = Uri.parse(link.link);
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
-                        }
+                        await launchAllowedUrl(link.link);
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(

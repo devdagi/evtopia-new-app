@@ -11,6 +11,7 @@ import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../widgets/auth_required.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
@@ -198,7 +199,17 @@ class _Content extends ConsumerWidget {
                                 label: Text('${unreadCount > 99 ? 99 : unreadCount}'),
                                 backgroundColor: const Color(0xFFE53935),
                                 child: IconButton(
-                                  onPressed: () => Navigator.of(context).pushNamed('/notifications'),
+                                  onPressed: () {
+                                    if (!requireAuth(
+                                      context,
+                                      ref,
+                                      intendedRoute: '/notifications',
+                                    )) {
+                                      return;
+                                    }
+                                    Navigator.of(context)
+                                        .pushNamed('/notifications');
+                                  },
                                   icon: Icon(
                                     Icons.notifications_none_rounded,
                                     color: colorScheme.onSurface,
@@ -270,7 +281,16 @@ class _Content extends ConsumerWidget {
                 _QuickActionButton(
                   icon: Icons.favorite_outline,
                   label: 'Favorites',
-                  onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
+                  onTap: () {
+                    if (!requireAuth(
+                      context,
+                      ref,
+                      intendedRoute: '/liked-evs',
+                    )) {
+                      return;
+                    }
+                    Navigator.of(context).pushNamed('/liked-evs');
+                  },
                 ),
                 _QuickActionButton(
                   icon: Icons.auto_stories_outlined,
@@ -280,7 +300,16 @@ class _Content extends ConsumerWidget {
                 _QuickActionButton(
                   icon: Icons.speed_outlined,
                   label: 'My EV',
-                  onTap: () => Navigator.of(context).pushNamed('/my-car'),
+                  onTap: () {
+                    if (!requireAuth(
+                      context,
+                      ref,
+                      intendedRoute: '/my-car',
+                    )) {
+                      return;
+                    }
+                    Navigator.of(context).pushNamed('/my-car');
+                  },
                 ),
               ],
             ),

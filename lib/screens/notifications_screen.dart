@@ -6,7 +6,6 @@ import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../widgets/skeleton_loader.dart';
-import 'notification_detail_screen.dart';
 
 /// Notifications list: pull to refresh, mark as read on tap, mark all read, delete.
 class NotificationsScreen extends ConsumerStatefulWidget {

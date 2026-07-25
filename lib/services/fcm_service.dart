@@ -18,6 +18,50 @@ const String _highImportanceChannelId = 'high_importance_channel';
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  final n = message.notification;
+  final d = message.data;
+  final title = (n?.title != null && n!.title!.isNotEmpty)
+      ? n.title!
+      : (d['title']?.toString().isNotEmpty == true
+          ? d['title'].toString()
+          : 'Evtopia');
+  final body = (n?.body != null && n!.body!.isNotEmpty)
+      ? n.body!
+      : (d['body']?.toString() ?? '');
+  if (body.isEmpty) return;
+
+  final plugin = FlutterLocalNotificationsPlugin();
+  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const iosInit = DarwinInitializationSettings();
+  await plugin.initialize(
+    const InitializationSettings(android: androidInit, iOS: iosInit),
+  );
+  final androidPlugin = plugin.resolvePlatformSpecificImplementation<
+      AndroidFlutterLocalNotificationsPlugin>();
+  await androidPlugin?.createNotificationChannel(
+    const AndroidNotificationChannel(
+      _highImportanceChannelId,
+      'High Importance Notifications',
+      description: 'Used for important notifications.',
+      importance: Importance.high,
+    ),
+  );
+  await plugin.show(
+    message.hashCode,
+    title,
+    body,
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        _highImportanceChannelId,
+        'High Importance Notifications',
+        channelDescription: 'Used for important notifications.',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(),
+    ),
+  );
 }
 
 class FcmService {
