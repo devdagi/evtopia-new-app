@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Premium glassmorphic emerald badge: "Verified by EVTOPIA".
+/// Premium glassmorphic blue badge: "Verified by EVTOPIA".
 class VerifiedByEvtopiaBadge extends StatelessWidget {
   const VerifiedByEvtopiaBadge({
     super.key,
@@ -21,9 +21,9 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(50),
         boxShadow: [
-          // Soft ambient emerald glow
+          // Soft ambient blue glow
           BoxShadow(
-            color: const Color(0xFF10B981).withValues(alpha: 0.4),
+            color: const Color(0xFF2563EB).withValues(alpha: 0.4),
             blurRadius: compact ? 6 : 12,
             spreadRadius: 0,
             offset: const Offset(0, 2),
@@ -45,9 +45,9 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color(0xFF10B981), // Emerald 500
-                Color(0xFF059669), // Emerald 600
-                Color(0xFF047857), // Emerald 700
+                Color(0xFF3B82F6), // Blue 500
+                Color(0xFF2563EB), // Blue 600
+                Color(0xFF1D4ED8), // Blue 700
               ],
             ),
             borderRadius: BorderRadius.circular(50),
