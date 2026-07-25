@@ -12,10 +12,10 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padH = compact ? 8.0 : 12.0;
-    final padV = compact ? 4.0 : 6.0;
-    final fontSize = compact ? 9.0 : 11.0;
-    final iconSize = compact ? 12.0 : 15.0;
+    final padH = compact ? 7.0 : 12.0;
+    final padV = compact ? 3.5 : 6.0;
+    final fontSize = compact ? 9.5 : 11.0;
+    final iconSize = compact ? 11.0 : 15.0;
 
     return Container(
       decoration: BoxDecoration(
@@ -24,7 +24,7 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
           // Soft ambient emerald glow
           BoxShadow(
             color: const Color(0xFF10B981).withValues(alpha: 0.4),
-            blurRadius: compact ? 8 : 12,
+            blurRadius: compact ? 6 : 12,
             spreadRadius: 0,
             offset: const Offset(0, 2),
           ),
@@ -72,45 +72,63 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
                   ),
                 ],
               ),
-              SizedBox(width: compact ? 4.0 : 6.0),
-              RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'VERIFIED BY ',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        fontSize: fontSize,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            blurRadius: 2,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+              SizedBox(width: compact ? 3.5 : 6.0),
+              if (compact)
+                Text(
+                  'Verified',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.3,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 2,
+                        offset: const Offset(0, 1),
                       ),
-                    ),
-                    TextSpan(
-                      text: 'EVTOPIA',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: fontSize,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            blurRadius: 2,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                    ],
+                  ),
+                )
+              else
+                RichText(
+                  text: TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'VERIFIED BY ',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 2,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      TextSpan(
+                        text: 'EVTOPIA',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 2,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),

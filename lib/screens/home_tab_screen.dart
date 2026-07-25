@@ -1223,41 +1223,45 @@ class _ProductCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (showDiscount)
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: primaryGreen,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.15),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (showDiscount) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: primaryGreen,
+                                    borderRadius: BorderRadius.circular(10),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.15),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: Text(
-                                product.discountPercentage != null
-                                    ? '-${product.discountPercentage!.toStringAsFixed(0)}%'
-                                    : 'SALE',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 10,
+                                  child: Text(
+                                    product.discountPercentage != null
+                                        ? '-${product.discountPercentage!.toStringAsFixed(0)}%'
+                                        : 'SALE',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 10,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
+                                const SizedBox(width: 6),
+                              ],
+                              if (product.verifiedByEvtopia)
+                                const VerifiedByEvtopiaBadge(compact: true),
+                            ],
                           ),
-                        if (product.verifiedByEvtopia)
-                          const Positioned(
-                            bottom: 8,
-                            left: 8,
-                            child: VerifiedByEvtopiaBadge(compact: true),
-                          ),
+                        ),
                       ],
                     ),
                   ),
