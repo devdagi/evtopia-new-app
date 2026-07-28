@@ -165,8 +165,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           page: _page,
           perPage: _perPage,
           search: _effectiveSearch,
-          minPrice: _minPrice,
-          maxPrice: _maxPrice,
+          // Omit default 0–10M range so cars above 10M still list (same as web).
+          minPrice: _minPrice > 0 ? _minPrice : null,
+          maxPrice: _maxPrice < 10000000 ? _maxPrice : null,
           sortBy: _sortBy,
           sortType: _sortType,
           forceRefresh: forceRefresh,
@@ -192,8 +193,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           page: _page,
           perPage: _perPage,
           search: _effectiveSearch,
-          minPrice: _minPrice,
-          maxPrice: _maxPrice,
+          minPrice: _minPrice > 0 ? _minPrice : null,
+          maxPrice: _maxPrice < 10000000 ? _maxPrice : null,
           sortBy: _sortBy,
           sortType: _sortType,
         );

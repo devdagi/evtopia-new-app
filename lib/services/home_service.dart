@@ -215,15 +215,16 @@ class HomeService {
     }
   }
 
-  /// GET /api/products?page=1&per_page=12&search=&min_price=0&max_price=10000000. Backend: { data: { total, products } }.
+  /// GET /api/products. Backend: { data: { total, products } }.
+  /// Only sends min_price/max_price when the caller sets a real filter (matches web Product.vue).
   /// sort_by: newest, low_to_high, heigh_to_low, top_selling, most_liked
   /// sort_type: popular_products (by visits)
   Future<ProductsResponse?> getProducts({
     int page = 1,
     int perPage = 12,
     String search = '',
-    double minPrice = 0,
-    double maxPrice = 10000000,
+    double? minPrice,
+    double? maxPrice,
     String? sortBy,
     String? sortType,
     bool forceRefresh = false,
@@ -233,9 +234,10 @@ class HomeService {
         'page': page,
         'per_page': perPage,
         'search': search,
-        'min_price': minPrice,
-        'max_price': maxPrice,
       };
+      // Match web: omit default range so cars priced above 10M still appear.
+      if (minPrice != null && minPrice > 0) params['min_price'] = minPrice;
+      if (maxPrice != null) params['max_price'] = maxPrice;
       if (sortBy != null && sortBy.isNotEmpty) params['sort_by'] = sortBy;
       if (sortType != null && sortType.isNotEmpty) params['sort_type'] = sortType;
       final response = await _api.dio.get<Map<String, dynamic>>(

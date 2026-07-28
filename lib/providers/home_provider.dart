@@ -26,29 +26,22 @@ final latestEvsProvider = FutureProvider<List<LatestEvModel>>((ref) async {
   return ref.watch(homeServiceProvider).getLatestEvs(forceRefresh: true);
 });
 
-/// GET /api/products?page=1&per_page=12&search=&min_price=0&max_price=10000000
+/// GET /api/products?page=1&per_page=12 (no default price cap — matches web)
 final productsProvider = FutureProvider<ProductsResponse?>((ref) async {
   invalidateOnReconnect(ref);
   return ref.watch(homeServiceProvider).getProducts(
         page: 1,
         perPage: 12,
         search: '',
-        minPrice: 0,
-        maxPrice: 10000000,
         forceRefresh: true,
       );
 });
 
-/// Latest 10 products for home page "Our Latest EV's" section (GET /api/products with sort_by=newest).
+/// Latest products for home "Our Latest EV's" (same endpoint as web: GET /api/latest-products).
 final latestProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getProducts(
-        page: 1,
-        perPage: 10,
-        search: '',
-        minPrice: 0,
-        maxPrice: 10000000,
-        sortBy: 'newest',
+  return ref.watch(homeServiceProvider).getLatestProducts(
+        limit: 10,
         forceRefresh: true,
       );
 });
@@ -60,8 +53,6 @@ final topLikedProductsProvider = FutureProvider<ProductsResponse?>((ref) async {
         page: 1,
         perPage: 10,
         search: '',
-        minPrice: 0,
-        maxPrice: 10000000,
         sortBy: 'most_liked',
         forceRefresh: true,
       );
