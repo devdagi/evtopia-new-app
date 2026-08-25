@@ -11,11 +11,13 @@ import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/catalog_navigation.dart';
 import '../widgets/auth_required.dart';
+import '../widgets/dealer_badge.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
-import 'product_detail_screen.dart';
+import 'dealers_screen.dart';
 import 'service_detail_screen.dart';
 
 /// Home tab content: Banner, Quick Actions, Latest Products, Top Liked EVs, Our Service, Blog.
@@ -274,6 +276,13 @@ class _Content extends ConsumerWidget {
                   onTap: () => mainTabRequestNotifier.value = 1,
                 ),
                 _QuickActionButton(
+                  icon: Icons.storefront_outlined,
+                  label: 'Showrooms',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DealersScreen()),
+                  ),
+                ),
+                _QuickActionButton(
                   icon: Icons.handyman_outlined,
                   label: 'Services',
                   onTap: () => Navigator.of(context).pushNamed('/our-service'),
@@ -296,20 +305,6 @@ class _Content extends ConsumerWidget {
                   icon: Icons.auto_stories_outlined,
                   label: 'Insights',
                   onTap: () => mainTabRequestNotifier.value = 2,
-                ),
-                _QuickActionButton(
-                  icon: Icons.speed_outlined,
-                  label: 'My EV',
-                  onTap: () {
-                    if (!requireAuth(
-                      context,
-                      ref,
-                      intendedRoute: '/my-car',
-                    )) {
-                      return;
-                    }
-                    Navigator.of(context).pushNamed('/my-car');
-                  },
                 ),
               ],
             ),
@@ -652,11 +647,7 @@ class _PopularProductsSection extends StatelessWidget {
             itemBuilder: (context, i) => RepaintBoundary(
               child: _ProductCard(
                 product: products[i],
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (ctx) => ProductDetailScreen(productId: products[i].id),
-                  ),
-                ),
+                onTap: () => openCatalogProduct(context, products[i]),
               ),
             ),
           ),
@@ -1018,11 +1009,7 @@ class _ProductsSection extends ConsumerWidget {
             itemBuilder: (context, i) => RepaintBoundary(
               child: _ProductCard(
                 product: products[i],
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (ctx) => ProductDetailScreen(productId: products[i].id),
-                  ),
-                ),
+                onTap: () => openCatalogProduct(context, products[i]),
               ),
             ),
           ),
@@ -1257,7 +1244,13 @@ class _ProductCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 6),
                               ],
-                              if (product.verifiedByEvtopia)
+                              if (product.isDealerListing)
+                                DealerBadge(
+                                  name: product.dealerName,
+                                  logo: product.dealerLogo,
+                                  compact: true,
+                                )
+                              else if (product.verifiedByEvtopia)
                                 const VerifiedByEvtopiaBadge(compact: true),
                             ],
                           ),
@@ -1282,6 +1275,19 @@ class _ProductCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (product.isDealerListing && product.dealerName != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sold by ${product.dealerName}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 10,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Text(
                         showDiscount
@@ -1482,11 +1488,7 @@ class _TopLikedSection extends ConsumerWidget {
                     child: _TopLikedCard(
                       product: product,
                       rank: i + 1,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (ctx) => ProductDetailScreen(productId: product.id),
-                        ),
-                      ),
+                      onTap: () => openCatalogProduct(context, product),
                     ),
                   );
                 },
@@ -1623,6 +1625,16 @@ class _TopLikedCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (product.isDealerListing)
+                          Positioned(
+                            bottom: 8,
+                            left: 8,
+                            child: DealerBadge(
+                              name: product.dealerName,
+                              logo: product.dealerLogo,
+                              compact: true,
+                            ),
+                          ),
                       ],
                     ),
                   ),

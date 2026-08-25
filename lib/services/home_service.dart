@@ -215,7 +215,7 @@ class HomeService {
     }
   }
 
-  /// GET /api/products. Backend: { data: { total, products } }.
+  /// GET /api/products. Backend: { data: { total, products, dealers? } }.
   /// Only sends min_price/max_price when the caller sets a real filter (matches web Product.vue).
   /// sort_by: newest, low_to_high, heigh_to_low, top_selling, most_liked
   /// sort_type: popular_products (by visits)
@@ -227,6 +227,7 @@ class HomeService {
     double? maxPrice,
     String? sortBy,
     String? sortType,
+    bool includeDealers = false,
     bool forceRefresh = false,
   }) async {
     try {
@@ -240,6 +241,7 @@ class HomeService {
       if (maxPrice != null) params['max_price'] = maxPrice;
       if (sortBy != null && sortBy.isNotEmpty) params['sort_by'] = sortBy;
       if (sortType != null && sortType.isNotEmpty) params['sort_type'] = sortType;
+      if (includeDealers) params['include_dealers'] = 1;
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.productsPath,
         queryParameters: ForceRefresh.queryParams(
@@ -253,9 +255,17 @@ class HomeService {
       if (data is! Map<String, dynamic>) return null;
       final list = data['products'];
       final total = data['total'] as int? ?? 0;
-      final products = list is List
-          ? list.whereType<Map<String, dynamic>>().map(ProductModel.fromJson).toList()
-          : <ProductModel>[];
+      final products = <ProductModel>[];
+      if (list is List) {
+        for (final e in list) {
+          final map = _toMapStringDynamic(e);
+          if (map != null) {
+            try {
+              products.add(ProductModel.fromJson(map));
+            } catch (_) {}
+          }
+        }
+      }
       return ProductsResponse(total: total, products: products);
     } on DioException catch (_) {
       return null;
@@ -332,13 +342,26 @@ class HomeService {
     }
   }
 
-  /// POST /api/favorite-add-or-remove - toggle favorite for product. Auth required.
-  /// Throws DioException on 401 or network error.
+  /// POST /api/favorite-add-or-remove - toggle favorite. Auth required.
+  /// Supports marketplace products and dealer inventory.
   Future<void> toggleFavorite(int productId) async {
     await _api.dio.post(
       ApiConstants.favoriteAddOrRemovePath,
       data: {'product_id': productId},
     );
+  }
+
+  /// Toggle favorite for a catalog card (marketplace or dealer inventory).
+  Future<void> toggleCatalogFavorite(ProductModel product) async {
+    if (product.isDealerListing) {
+      final inventoryId = product.inventoryId ?? product.id;
+      await _api.dio.post(
+        ApiConstants.favoriteAddOrRemovePath,
+        data: {'dealer_inventory_id': inventoryId},
+      );
+      return;
+    }
+    await toggleFavorite(product.id);
   }
 
   /// GET /api/favorite-products - list of user's favorite products. Auth required.

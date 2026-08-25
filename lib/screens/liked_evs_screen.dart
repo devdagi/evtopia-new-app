@@ -9,10 +9,11 @@ import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/catalog_navigation.dart';
+import '../widgets/dealer_badge.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
-import 'product_detail_screen.dart';
 
 /// Screen showing the user's liked (favorited) EVs. Uses [favoriteProductsProvider].
 class LikedEvsScreen extends ConsumerWidget {
@@ -106,11 +107,7 @@ class LikedEvsScreen extends ConsumerWidget {
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: _LikedEvTile(
                                   product: product,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ProductDetailScreen(productId: product.id),
-                                    ),
-                                  ),
+                                  onTap: () => openCatalogProduct(context, product),
                                   onRemove: () => _removeFavorite(context, ref, product),
                                 ),
                               ),
@@ -145,7 +142,7 @@ class LikedEvsScreen extends ConsumerWidget {
   Future<void> _removeFavorite(BuildContext context, WidgetRef ref, ProductModel product) async {
     if (!ref.read(authProvider).isAuthenticated) return;
     try {
-      await ref.read(homeServiceProvider).toggleFavorite(product.id);
+      await ref.read(homeServiceProvider).toggleCatalogFavorite(product);
       if (context.mounted) {
         ref.invalidate(favoriteProductsProvider);
       }
@@ -316,7 +313,14 @@ class _LikedEvTile extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (product.verifiedByEvtopia) ...[
+                        if (product.isDealerListing) ...[
+                          const SizedBox(height: 6),
+                          DealerBadge(
+                            name: product.dealerName,
+                            logo: product.dealerLogo,
+                            compact: true,
+                          ),
+                        ] else if (product.verifiedByEvtopia) ...[
                           const SizedBox(height: 6),
                           const VerifiedByEvtopiaBadge(compact: true),
                         ],

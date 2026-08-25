@@ -150,6 +150,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             text: "Liked EV's",
                             onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
                           ),
+                          _ProfileListItem(
+                            icon: Icons.storefront_outlined,
+                            text: 'Showrooms',
+                            onTap: () => Navigator.of(context).pushNamed('/dealers'),
+                          ),
                           _SellYourCarCard(
                             onTap: () => Navigator.of(context).pushNamed('/post-car'),
                           ),

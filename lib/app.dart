@@ -20,6 +20,8 @@ import 'screens/post_car_screen.dart';
 import 'screens/my_car_screen.dart';
 import 'screens/about_screen.dart';
 import 'screens/our_service_screen.dart';
+import 'screens/dealers_screen.dart';
+import 'screens/dealer_profile_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
 import 'widgets/auth_required.dart';
 import 'widgets/connectivity_banner.dart';
@@ -245,6 +247,19 @@ class EvtopiaApp extends ConsumerWidget {
                 settings: settings,
                 builder: (_) => const OurServiceScreen(),
               );
+            case '/dealers':
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => const DealersScreen(),
+              );
+            case '/dealer-profile': {
+              final slug = settings.arguments?.toString() ?? '';
+              if (slug.isEmpty) break;
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => DealerProfileScreen(slug: slug),
+              );
+            }
             case '/verify-email':
               return _buildAuthRoute(const VerifyEmailScreen(), settings);
             default:

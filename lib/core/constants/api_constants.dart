@@ -34,6 +34,11 @@ class ApiConstants {
   static const String favoriteAddOrRemovePath = '/api/favorite-add-or-remove';
   static const String favoriteProductsPath = '/api/favorite-products';
   static const String shopsPath = '/api/shops';
+  static const String dealersPath = '/api/dealers';
+  static String dealerPath(String slug) => '/api/dealers/$slug';
+  static String dealerInventoryPath(String slug) => '/api/dealers/$slug/inventory';
+  static String dealerInventoryShowPath(String slug, String inventorySlug) =>
+      '/api/dealers/$slug/inventory/$inventorySlug';
   static const String contactUsPath = '/api/contact-us';
 
   // Notifications (backend: user_id query param)

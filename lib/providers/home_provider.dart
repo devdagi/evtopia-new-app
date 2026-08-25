@@ -10,10 +10,15 @@ import '../models/post_model.dart';
 import '../models/product_detail_model.dart';
 import '../models/service_detail_model.dart';
 import '../models/product_model.dart';
+import '../services/dealer_service.dart';
 import '../services/home_service.dart';
 
 final homeServiceProvider = Provider<HomeService>((ref) {
   return HomeService(ref.watch(apiClientProvider));
+});
+
+final dealerServiceProvider = Provider<DealerService>((ref) {
+  return DealerService(ref.watch(apiClientProvider));
 });
 
 final homeDataProvider = FutureProvider<HomeDataModel?>((ref) async {

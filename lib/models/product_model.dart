@@ -1,4 +1,4 @@
-/// Product (EV) from API. Backend: ProductResource.
+/// Product (EV) from API. Backend: ProductResource or DealerInventory::toCatalogCard().
 class ProductModel {
   const ProductModel({
     required this.id,
@@ -21,8 +21,17 @@ class ProductModel {
     this.favoritesCount,
     this.createdAt,
     this.verifiedByEvtopia = false,
+    this.source,
+    this.catalogId,
+    this.inventoryId,
+    this.vehicleSlug,
+    this.dealerSlug,
+    this.dealerName,
+    this.dealerLogo,
+    this.dealerLocation,
   });
 
+  /// Marketplace product id, or dealer inventory id when [isDealerListing].
   final int id;
   final String name;
   final String? thumbnail;
@@ -53,6 +62,23 @@ class ProductModel {
   /// Admin-marked "Verified By EVTOPIA" badge.
   final bool verifiedByEvtopia;
 
+  /// `dealer_inventory` when from a dealer showroom feed.
+  final String? source;
+  /// Raw API id (e.g. `dealer-12` or numeric string).
+  final String? catalogId;
+  final int? inventoryId;
+  final String? vehicleSlug;
+  final String? dealerSlug;
+  final String? dealerName;
+  final String? dealerLogo;
+  final String? dealerLocation;
+
+  bool get isDealerListing =>
+      source == 'dealer_inventory' ||
+      (catalogId != null && catalogId!.startsWith('dealer-')) ||
+      (vehicleSlug != null && vehicleSlug!.isNotEmpty) ||
+      (dealerSlug != null && dealerSlug!.isNotEmpty);
+
   ProductModel copyWith({
     int? id,
     String? name,
@@ -74,6 +100,14 @@ class ProductModel {
     int? favoritesCount,
     String? createdAt,
     bool? verifiedByEvtopia,
+    String? source,
+    String? catalogId,
+    int? inventoryId,
+    String? vehicleSlug,
+    String? dealerSlug,
+    String? dealerName,
+    String? dealerLogo,
+    String? dealerLocation,
   }) {
     return ProductModel(
       id: id ?? this.id,
@@ -96,6 +130,14 @@ class ProductModel {
       favoritesCount: favoritesCount ?? this.favoritesCount,
       createdAt: createdAt ?? this.createdAt,
       verifiedByEvtopia: verifiedByEvtopia ?? this.verifiedByEvtopia,
+      source: source ?? this.source,
+      catalogId: catalogId ?? this.catalogId,
+      inventoryId: inventoryId ?? this.inventoryId,
+      vehicleSlug: vehicleSlug ?? this.vehicleSlug,
+      dealerSlug: dealerSlug ?? this.dealerSlug,
+      dealerName: dealerName ?? this.dealerName,
+      dealerLogo: dealerLogo ?? this.dealerLogo,
+      dealerLocation: dealerLocation ?? this.dealerLocation,
     );
   }
 
@@ -105,8 +147,30 @@ class ProductModel {
   static double _double(dynamic v) => v is num ? v.toDouble() : (double.tryParse(v?.toString() ?? '') ?? 0);
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    final idRaw = json['id']?.toString() ?? '';
+    final dealer = json['dealer'];
+    final dealerMap = dealer is Map
+        ? Map<String, dynamic>.from(
+            dealer.map((k, v) => MapEntry(k?.toString() ?? '', v)),
+          )
+        : null;
+
+    final isDealer = json['source']?.toString() == 'dealer_inventory' ||
+        idRaw.startsWith('dealer-') ||
+        (json['vehicle_slug'] != null && json['vehicle_slug'].toString().isNotEmpty) ||
+        dealerMap != null;
+
+    int inventoryId = 0;
+    if (json['inventory_id'] != null) {
+      inventoryId = _int(json['inventory_id']);
+    } else if (isDealer && idRaw.startsWith('dealer-')) {
+      inventoryId = int.tryParse(idRaw.replaceFirst('dealer-', '')) ?? 0;
+    }
+
+    final id = isDealer ? inventoryId : _int(json['id']);
+
     return ProductModel(
-      id: _int(json['id']),
+      id: id,
       name: _str(json['name']) ?? '',
       thumbnail: _str(json['thumbnail']),
       price: _double(json['price']),
@@ -130,6 +194,14 @@ class ProductModel {
       favoritesCount: json['favorites_count'] != null ? _int(json['favorites_count']) : null,
       createdAt: _str(json['created_at']),
       verifiedByEvtopia: json['verified_by_evtopia'] == true,
+      source: isDealer ? 'dealer_inventory' : _str(json['source']),
+      catalogId: idRaw.isNotEmpty ? idRaw : null,
+      inventoryId: isDealer ? inventoryId : null,
+      vehicleSlug: _str(json['vehicle_slug']),
+      dealerSlug: _str(dealerMap?['slug']),
+      dealerName: _str(dealerMap?['showroom_name'] ?? dealerMap?['display_name']),
+      dealerLogo: _str(dealerMap?['logo']),
+      dealerLocation: _str(dealerMap?['location']),
     );
   }
 }

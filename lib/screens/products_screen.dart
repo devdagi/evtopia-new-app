@@ -10,10 +10,11 @@ import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
+import '../utils/catalog_navigation.dart';
+import '../widgets/dealer_badge.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
-import 'product_detail_screen.dart';
 
 const _green = Color(0xFF2E7D32);
 const _greenDark = Color(0xFF1B5E20);
@@ -170,6 +171,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           maxPrice: _maxPrice < 10000000 ? _maxPrice : null,
           sortBy: _sortBy,
           sortType: _sortType,
+          includeDealers: true,
           forceRefresh: forceRefresh,
         );
     if (!mounted) return;
@@ -197,6 +199,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           maxPrice: _maxPrice < 10000000 ? _maxPrice : null,
           sortBy: _sortBy,
           sortType: _sortType,
+          includeDealers: true,
         );
     if (!mounted) return;
     if (currentRequestId != _requestId) {
@@ -217,10 +220,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       return;
     }
     try {
-      await ref.read(homeServiceProvider).toggleFavorite(product.id);
+      await ref.read(homeServiceProvider).toggleCatalogFavorite(product);
       if (!mounted) return;
       setState(() {
-        final i = _products.indexWhere((p) => p.id == product.id);
+        final i = _products.indexWhere((p) =>
+            (product.catalogId != null && p.catalogId == product.catalogId) ||
+            (p.id == product.id && p.isDealerListing == product.isDealerListing));
         if (i >= 0) {
           final isFav = !_products[i].isFavorite;
           final favCount = (_products[i].favoritesCount ?? 0) + (isFav ? 1 : -1);
@@ -231,7 +236,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         }
       });
       ref.invalidate(favoriteProductsProvider);
-      ref.invalidate(productDetailProvider(product.id));
+      if (!product.isDealerListing) {
+        ref.invalidate(productDetailProvider(product.id));
+      }
     } catch (_) {}
   }
 
@@ -620,14 +627,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             }
                             final p = _products[i];
                             return RepaintBoundary(
-                              key: ValueKey('ev_${p.id}'),
+                              key: ValueKey('ev_${p.catalogId ?? p.id}'),
                               child: _EvGridCard(
                                 product: p,
-                                onTap: () => Navigator.of(ctx).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ProductDetailScreen(productId: p.id),
-                                  ),
-                                ),
+                                onTap: () => openCatalogProduct(ctx, p),
                                 onFavorite: () => _toggleFavorite(p),
                               ),
                             );
@@ -759,7 +762,14 @@ class _EvGridCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        if (product.verifiedByEvtopia) ...[
+                        if (product.isDealerListing) ...[
+                          DealerBadge(
+                            name: product.dealerName,
+                            logo: product.dealerLogo,
+                            compact: true,
+                          ),
+                          const SizedBox(width: 6),
+                        ] else if (product.verifiedByEvtopia) ...[
                           const VerifiedByEvtopiaBadge(compact: true),
                           const SizedBox(width: 6),
                         ],
@@ -866,6 +876,19 @@ class _EvGridCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (product.isDealerListing && product.dealerName != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      'Sold by ${product.dealerName}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 10,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                   const SizedBox(height: 6),
 
                   // Specs Row (Driving Range / Year / Battery)
