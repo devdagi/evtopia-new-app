@@ -127,7 +127,7 @@ class VehicleInfo {
   final String? logoUrl;
 
   String get displayName {
-    final parts = [make, model].where((e) => e != null && e!.trim().isNotEmpty);
+    final parts = [make, model].where((e) => e != null && e.trim().isNotEmpty);
     if (parts.isEmpty) return 'My EV';
     return parts.join(' ');
   }

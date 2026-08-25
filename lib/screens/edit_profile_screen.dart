@@ -359,7 +359,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     _buildField(
                       label: 'Gender',
                       child: DropdownButtonFormField<String>(
-                        value: _genderDropdownValue(_gender),
+                        initialValue: _genderDropdownValue(_gender),
                         decoration: _inputDecoration(theme, 'Select Gender', Icons.wc_rounded),
                         items: [
                           ..._genders.map((g) => DropdownMenuItem(value: g, child: Text(g))),
@@ -440,7 +440,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     _buildField(
                       label: 'Country',
                       child: DropdownButtonFormField<String>(
-                        value: _country != null && _country!.isNotEmpty ? _country : null,
+                        initialValue: _country != null && _country!.isNotEmpty ? _country : null,
                         decoration: _inputDecoration(theme, 'Select Country', Icons.public_rounded),
                         items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                         onChanged: (v) => setState(() => _country = v),

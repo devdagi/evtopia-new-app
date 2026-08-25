@@ -301,7 +301,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         Text('Country', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
-          value: _selectedCountry,
+          initialValue: _selectedCountry,
           decoration: _fieldDecoration(
             hintText: 'Select your country',
             prefixIcon: const Icon(Icons.public_rounded),
