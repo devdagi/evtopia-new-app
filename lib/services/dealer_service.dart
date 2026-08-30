@@ -26,6 +26,9 @@ class DealerService {
   Future<DealersResponse> getDealers({
     int page = 1,
     String search = '',
+    String? sort,
+    bool verified = false,
+    bool partner = false,
     bool forceRefresh = false,
   }) async {
     try {
@@ -36,6 +39,9 @@ class DealerService {
           base: {
             'page': page,
             if (search.isNotEmpty) 'search': search,
+            if (sort != null && sort.isNotEmpty && sort != 'latest') 'sort': sort,
+            if (verified) 'verified': 1,
+            if (partner) 'partner': 1,
           },
         ),
         options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
