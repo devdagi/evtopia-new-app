@@ -354,14 +354,18 @@ class HomeService {
   /// Toggle favorite for a catalog card (marketplace or dealer inventory).
   Future<void> toggleCatalogFavorite(ProductModel product) async {
     if (product.isDealerListing) {
-      final inventoryId = product.inventoryId ?? product.id;
-      await _api.dio.post(
-        ApiConstants.favoriteAddOrRemovePath,
-        data: {'dealer_inventory_id': inventoryId},
-      );
+      await toggleDealerInventoryFavorite(product.inventoryId ?? product.id);
       return;
     }
     await toggleFavorite(product.id);
+  }
+
+  /// POST /api/favorite-add-or-remove with dealer_inventory_id.
+  Future<void> toggleDealerInventoryFavorite(int inventoryId) async {
+    await _api.dio.post(
+      ApiConstants.favoriteAddOrRemovePath,
+      data: {'dealer_inventory_id': inventoryId},
+    );
   }
 
   /// GET /api/favorite-products - list of user's favorite products. Auth required.

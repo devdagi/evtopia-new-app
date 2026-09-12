@@ -5,38 +5,103 @@ class DealerModel {
     required this.slug,
     required this.showroomName,
     this.displayName,
+    this.companyName,
     this.logo,
     this.cover,
     this.location,
+    this.latitude,
+    this.longitude,
     this.carsAvailable = 0,
     this.isVerified = false,
     this.isOfficialPartner = false,
     this.contactPhone,
     this.contactEmail,
     this.companyProfile,
-    this.inventory = const [],
-  });
+    List<DealerBadge>? badges,
+    List<DealerGalleryItem>? gallery,
+    List<DealerBranch>? branches,
+    List<DealerInventoryItem>? inventory,
+  })  : _badges = badges,
+        _gallery = gallery,
+        _branches = branches,
+        _inventory = inventory;
 
   final int id;
   final String slug;
   final String showroomName;
   final String? displayName;
+  final String? companyName;
   final String? logo;
   final String? cover;
   final String? location;
+  final double? latitude;
+  final double? longitude;
   final int carsAvailable;
   final bool isVerified;
   final bool isOfficialPartner;
   final String? contactPhone;
   final String? contactEmail;
   final String? companyProfile;
-  final List<DealerInventoryItem> inventory;
+  final List<DealerBadge>? _badges;
+  final List<DealerGalleryItem>? _gallery;
+  final List<DealerBranch>? _branches;
+  final List<DealerInventoryItem>? _inventory;
 
-  String get name =>
-      (displayName != null && displayName!.isNotEmpty) ? displayName! : showroomName;
+  /// Null-safe: survives hot-reload of older instances missing new fields.
+  List<DealerBadge> get badges => _badges ?? const [];
+  List<DealerGalleryItem> get gallery => _gallery ?? const [];
+  List<DealerBranch> get branches => _branches ?? const [];
+  List<DealerInventoryItem> get inventory => _inventory ?? const [];
+
+  String get name {
+    if (displayName != null && displayName!.isNotEmpty) return displayName!;
+    if (companyName != null && companyName!.isNotEmpty) return companyName!;
+    return showroomName;
+  }
+
+  DealerBranch? get primaryBranch {
+    final list = branches;
+    for (final b in list) {
+      if (b.isPrimary) return b;
+    }
+    return list.isNotEmpty ? list.first : null;
+  }
+
+  DealerModel copyWith({
+    List<DealerInventoryItem>? inventory,
+  }) {
+    return DealerModel(
+      id: id,
+      slug: slug,
+      showroomName: showroomName,
+      displayName: displayName,
+      companyName: companyName,
+      logo: logo,
+      cover: cover,
+      location: location,
+      latitude: latitude,
+      longitude: longitude,
+      carsAvailable: carsAvailable,
+      isVerified: isVerified,
+      isOfficialPartner: isOfficialPartner,
+      contactPhone: contactPhone,
+      contactEmail: contactEmail,
+      companyProfile: companyProfile,
+      badges: badges,
+      gallery: gallery,
+      branches: branches,
+      inventory: inventory ?? this.inventory,
+    );
+  }
 
   static int _int(dynamic v) =>
       v is int ? v : (v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0);
+  static double? _doubleOrNull(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
+
   static String? _str(dynamic v) {
     final s = v?.toString();
     if (s == null || s.isEmpty || s == 'null') return null;
@@ -67,21 +132,279 @@ class DealerModel {
       }
     }
 
+    final gallery = <DealerGalleryItem>[];
+    final galleryRaw = json['gallery'];
+    if (galleryRaw is List) {
+      for (final e in galleryRaw) {
+        if (e is Map) {
+          final item = DealerGalleryItem.fromJson(
+            Map<String, dynamic>.from(
+              e.map((k, v) => MapEntry(k?.toString() ?? '', v)),
+            ),
+          );
+          if (item.url.isNotEmpty) gallery.add(item);
+        }
+      }
+    }
+
+    final branches = <DealerBranch>[];
+    final branchesRaw = json['branches'];
+    if (branchesRaw is List) {
+      for (final e in branchesRaw) {
+        if (e is Map) {
+          branches.add(
+            DealerBranch.fromJson(
+              Map<String, dynamic>.from(
+                e.map((k, v) => MapEntry(k?.toString() ?? '', v)),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    final badges = <DealerBadge>[];
+    final badgesRaw = json['badges'];
+    if (badgesRaw is List) {
+      for (final e in badgesRaw) {
+        if (e is Map) {
+          badges.add(
+            DealerBadge.fromJson(
+              Map<String, dynamic>.from(
+                e.map((k, v) => MapEntry(k?.toString() ?? '', v)),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     return DealerModel(
       id: _int(json['id']),
       slug: _str(json['slug']) ?? '',
       showroomName: _str(json['showroom_name']) ?? '',
       displayName: _str(json['display_name']),
+      companyName: _str(profileMap?['company_name']),
       logo: _str(json['logo']),
       cover: _str(json['cover']),
       location: _str(profileMap?['business_location'] ?? json['location']),
+      latitude: _doubleOrNull(profileMap?['latitude']),
+      longitude: _doubleOrNull(profileMap?['longitude']),
       carsAvailable: _int(json['cars_available']),
       isVerified: json['is_verified'] == true,
       isOfficialPartner: json['is_official_partner'] == true,
       contactPhone: _str(profileMap?['contact_phone']),
       contactEmail: _str(profileMap?['contact_email']),
       companyProfile: _str(profileMap?['company_profile']),
+      badges: badges,
+      gallery: gallery,
+      branches: branches,
       inventory: inventory,
+    );
+  }
+}
+
+class DealerBadge {
+  const DealerBadge({
+    required this.name,
+    required this.slug,
+    this.icon,
+  });
+
+  final String name;
+  final String slug;
+  final String? icon;
+
+  factory DealerBadge.fromJson(Map<String, dynamic> json) {
+    return DealerBadge(
+      name: json['name']?.toString() ?? '',
+      slug: json['slug']?.toString() ?? '',
+      icon: json['icon']?.toString(),
+    );
+  }
+}
+
+class DealerGalleryItem {
+  const DealerGalleryItem({
+    required this.type,
+    required this.url,
+  });
+
+  /// `photo` or `video`
+  final String type;
+  final String url;
+
+  bool get isVideo => type.toLowerCase() == 'video';
+  bool get isPhoto => !isVideo;
+
+  factory DealerGalleryItem.fromJson(Map<String, dynamic> json) {
+    return DealerGalleryItem(
+      type: json['type']?.toString() ?? 'photo',
+      url: json['url']?.toString() ?? '',
+    );
+  }
+}
+
+class DealerBranch {
+  const DealerBranch({
+    required this.id,
+    required this.name,
+    this.address,
+    this.phone,
+    this.latitude,
+    this.longitude,
+    this.isPrimary = false,
+    this.businessHours = const {},
+  });
+
+  final int id;
+  final String name;
+  final String? address;
+  final String? phone;
+  final double? latitude;
+  final double? longitude;
+  final bool isPrimary;
+  final Map<String, DealerDayHours> businessHours;
+
+  static const dayOrder = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  static const dayLabels = {
+    'mon': 'Monday',
+    'tue': 'Tuesday',
+    'wed': 'Wednesday',
+    'thu': 'Thursday',
+    'fri': 'Friday',
+    'sat': 'Saturday',
+    'sun': 'Sunday',
+  };
+
+  String get todayKey {
+    switch (DateTime.now().weekday) {
+      case DateTime.monday:
+        return 'mon';
+      case DateTime.tuesday:
+        return 'tue';
+      case DateTime.wednesday:
+        return 'wed';
+      case DateTime.thursday:
+        return 'thu';
+      case DateTime.friday:
+        return 'fri';
+      case DateTime.saturday:
+        return 'sat';
+      default:
+        return 'sun';
+    }
+  }
+
+  DealerDayHours? get todayHours => businessHours[todayKey];
+
+  /// null = no hours configured
+  bool? get isOpenNow {
+    final row = todayHours;
+    if (row == null) return null;
+    if (row.closed || row.open == null || row.close == null) return false;
+    final openParts = row.open!.split(':');
+    final closeParts = row.close!.split(':');
+    if (openParts.length < 2 || closeParts.length < 2) return false;
+    final oh = int.tryParse(openParts[0]);
+    final om = int.tryParse(openParts[1]);
+    final ch = int.tryParse(closeParts[0]);
+    final cm = int.tryParse(closeParts[1]);
+    if (oh == null || om == null || ch == null || cm == null) return false;
+    final now = DateTime.now();
+    final mins = now.hour * 60 + now.minute;
+    return mins >= oh * 60 + om && mins < ch * 60 + cm;
+  }
+
+  String? get openStatusLabel {
+    final open = isOpenNow;
+    if (open == null) return null;
+    if (open) {
+      final close = todayHours?.close;
+      return close != null ? 'Open · closes $close' : 'Open now';
+    }
+    final row = todayHours;
+    if (row?.closed == true) return 'Closed today';
+    final openAt = row?.open;
+    return openAt != null ? 'Closed · opens $openAt' : 'Closed';
+  }
+
+  List<({String day, String label, bool closed, String? open, String? close, bool isToday})>
+      get weeklyHours {
+    final rows = <({String day, String label, String? open, String? close, bool closed, bool isToday})>[];
+    for (final day in dayOrder) {
+      final h = businessHours[day];
+      if (h == null) continue;
+      rows.add((
+        day: day,
+        label: dayLabels[day] ?? day,
+        closed: h.closed,
+        open: h.open,
+        close: h.close,
+        isToday: day == todayKey,
+      ));
+    }
+    return rows;
+  }
+
+  static int _int(dynamic v) =>
+      v is int ? v : (v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0);
+  static double? _doubleOrNull(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
+
+  static String? _str(dynamic v) {
+    final s = v?.toString();
+    if (s == null || s.isEmpty || s == 'null') return null;
+    return s;
+  }
+
+  factory DealerBranch.fromJson(Map<String, dynamic> json) {
+    final hoursRaw = json['business_hours'];
+    final hours = <String, DealerDayHours>{};
+    if (hoursRaw is Map) {
+      hoursRaw.forEach((key, value) {
+        if (value is Map) {
+          hours[key.toString()] = DealerDayHours.fromJson(
+            Map<String, dynamic>.from(
+              value.map((k, v) => MapEntry(k?.toString() ?? '', v)),
+            ),
+          );
+        }
+      });
+    }
+
+    return DealerBranch(
+      id: _int(json['id']),
+      name: _str(json['name']) ?? 'Branch',
+      address: _str(json['address']),
+      phone: _str(json['phone']),
+      latitude: _doubleOrNull(json['latitude']),
+      longitude: _doubleOrNull(json['longitude']),
+      isPrimary: json['is_primary'] == true,
+      businessHours: hours,
+    );
+  }
+}
+
+class DealerDayHours {
+  const DealerDayHours({
+    this.open,
+    this.close,
+    this.closed = false,
+  });
+
+  final String? open;
+  final String? close;
+  final bool closed;
+
+  factory DealerDayHours.fromJson(Map<String, dynamic> json) {
+    return DealerDayHours(
+      open: json['open']?.toString(),
+      close: json['close']?.toString(),
+      closed: json['closed'] == true,
     );
   }
 }
@@ -103,6 +426,8 @@ class DealerInventoryItem {
     this.peakPower,
     this.accelerationTime,
     this.viewsCount,
+    this.favoritesCount,
+    this.isFavorite = false,
     this.thumbnailUrl,
     this.images = const [],
     this.specifications = const {},
@@ -123,9 +448,39 @@ class DealerInventoryItem {
   final double? peakPower;
   final double? accelerationTime;
   final int? viewsCount;
+  final int? favoritesCount;
+  final bool isFavorite;
   final String? thumbnailUrl;
   final List<String> images;
   final Map<String, dynamic> specifications;
+
+  DealerInventoryItem copyWith({
+    int? favoritesCount,
+    bool? isFavorite,
+  }) {
+    return DealerInventoryItem(
+      id: id,
+      slug: slug,
+      title: title,
+      description: description,
+      price: price,
+      category: category,
+      categoryLabel: categoryLabel,
+      model: model,
+      year: year,
+      kilometer: kilometer,
+      drivingRange: drivingRange,
+      batteryCapacity: batteryCapacity,
+      peakPower: peakPower,
+      accelerationTime: accelerationTime,
+      viewsCount: viewsCount,
+      favoritesCount: favoritesCount ?? this.favoritesCount,
+      isFavorite: isFavorite ?? this.isFavorite,
+      thumbnailUrl: thumbnailUrl,
+      images: images,
+      specifications: specifications,
+    );
+  }
 
   static int _int(dynamic v) =>
       v is int ? v : (v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0);
@@ -176,6 +531,8 @@ class DealerInventoryItem {
       peakPower: _doubleOrNull(json['peak_power'] ?? specsMap['peak_power']),
       accelerationTime: _doubleOrNull(json['acceleration_time'] ?? specsMap['acceleration_time']),
       viewsCount: json['views_count'] != null ? _int(json['views_count']) : null,
+      favoritesCount: json['favorites_count'] != null ? _int(json['favorites_count']) : null,
+      isFavorite: json['is_favorite'] == true,
       thumbnailUrl: _str(json['thumbnail_url'] ?? json['thumbnail']),
       images: images,
       specifications: specsMap,
