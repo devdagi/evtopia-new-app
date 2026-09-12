@@ -406,7 +406,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
       ),
       body: async.when(
         loading: () => _buildSkeleton(context, isDark),
-        error: (err, _) => _buildError(context, theme, colorScheme),
+        error: (err, _) => _buildError(context, theme, colorScheme, err),
         data: (myCar) {
           _syncLogos(myCar.brandLogos);
           final vehicles = myCar.vehicles;
@@ -637,6 +637,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                                 activeLatestReport.pdfUrl,
                                 activeLatestReport.title,
                               ),
+                              onShare: () => _openTransferSheet(vehicles, activeVehicle),
                               isDark: isDark,
                             )
                           : _EmptyState(
@@ -678,6 +679,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                             index: i,
                             dateLabel: _formatDate(r.diagnoseDate),
                             onOpen: () => _openPdf(r.pdfUrl, r.title),
+                            onShare: () => _openTransferSheet(vehicles, activeVehicle),
                             isDark: isDark,
                           )
                               .animate(delay: Duration(milliseconds: 50 * i))
@@ -712,7 +714,63 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
   }
 
   Widget _buildError(
-      BuildContext context, ThemeData theme, ColorScheme colorScheme) {
+      BuildContext context, ThemeData theme, ColorScheme colorScheme, Object err) {
+    final isLockedOut = err.toString().contains('ACCOUNT_LOCKED');
+
+    if (isLockedOut) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade900.withValues(alpha: 0.25),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.red.shade400, width: 2),
+                ),
+                child: const Icon(Icons.gpp_bad_rounded, size: 54, color: Colors.redAccent),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'ACCOUNT ACCESS SUSPENDED',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                  color: Colors.redAccent,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Your account has been temporarily locked out due to security violations (excessive failed lookup requests).\n\nAccess to your EV Garage is blocked for 1 hour for your safety.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                onPressed: () async {
+                  await ForceRefresh.clearImageCaches();
+                  ref.invalidate(myCarProvider);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.red.shade800,
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Check Lock Status', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -1602,12 +1660,14 @@ class _LatestReportCard extends StatelessWidget {
     required this.report,
     required this.dateLabel,
     required this.onOpen,
+    this.onShare,
     required this.isDark,
   });
 
   final DiagnoseReportModel report;
   final String dateLabel;
   final VoidCallback onOpen;
+  final VoidCallback? onShare;
   final bool isDark;
 
   @override
@@ -1746,18 +1806,29 @@ class _LatestReportCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                // Action Arrow Button
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: (isDark ? _kGreen300 : _kGreen700)
-                        .withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.open_in_new_rounded,
-                      size: 18,
-                      color: isDark ? _kGreen300 : _kGreen700),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onShare != null)
+                      IconButton(
+                        icon: const Icon(Icons.share_rounded, size: 20),
+                        color: isDark ? _kGreen300 : _kGreen700,
+                        tooltip: 'Share / Transfer Report & EV',
+                        onPressed: onShare,
+                      ),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: (isDark ? _kGreen300 : _kGreen700)
+                            .withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.open_in_new_rounded,
+                          size: 18,
+                          color: isDark ? _kGreen300 : _kGreen700),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1779,6 +1850,7 @@ class _HistoryReportTile extends StatelessWidget {
     required this.index,
     required this.dateLabel,
     required this.onOpen,
+    this.onShare,
     required this.isDark,
   });
 
@@ -1786,6 +1858,7 @@ class _HistoryReportTile extends StatelessWidget {
   final int index;
   final String dateLabel;
   final VoidCallback onOpen;
+  final VoidCallback? onShare;
   final bool isDark;
 
   @override
@@ -1865,6 +1938,13 @@ class _HistoryReportTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onShare != null)
+                  IconButton(
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    color: isDark ? _kGreen300 : _kGreen700,
+                    tooltip: 'Share / Transfer Report & EV',
+                    onPressed: onShare,
+                  ),
                 Icon(Icons.chevron_right_rounded,
                     size: 20,
                     color: theme.colorScheme.onSurfaceVariant),
