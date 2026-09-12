@@ -50,6 +50,7 @@ class MyCarService {
   }
 
   Future<VehicleInfo> saveVehicle({
+    int? vehicleId,
     required String make,
     required String model,
     String? year,
@@ -61,6 +62,7 @@ class MyCarService {
       final response = await _api.dio.post<Map<String, dynamic>>(
         ApiConstants.myVehiclePath,
         data: {
+          if (vehicleId != null) 'vehicle_id': vehicleId,
           'make': make,
           'model': model,
           if (year != null && year.isNotEmpty) 'year': int.tryParse(year) ?? year,
@@ -81,6 +83,17 @@ class MyCarService {
       throw Exception('Failed to save EV');
     } on DioException catch (e) {
       throw Exception(parseApiError(e, fallback: 'Failed to save EV').message);
+    }
+  }
+
+  Future<bool> deleteVehicle(int id) async {
+    try {
+      final response = await _api.dio.delete<Map<String, dynamic>>(
+        '${ApiConstants.myVehiclePath}/$id',
+      );
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      throw Exception(parseApiError(e, fallback: 'Failed to delete EV').message);
     }
   }
 }

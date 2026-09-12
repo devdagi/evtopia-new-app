@@ -54,21 +54,23 @@ class DiagnoseReportModel {
   }
 }
 
-/// My Car payload: vehicle + latest report + history + brand logos.
+/// My Car payload: vehicle(s) + latest report + history + brand logos.
 class MyCarModel {
   const MyCarModel({
     this.vehicle,
+    this.vehicles = const [],
     this.latestReport,
     this.diagnoseHistory = const [],
     this.brandLogos = const [],
   });
 
   final VehicleInfo? vehicle;
+  final List<VehicleInfo> vehicles;
   final DiagnoseReportModel? latestReport;
   final List<DiagnoseReportModel> diagnoseHistory;
   final List<BrandLogoModel> brandLogos;
 
-  bool get hasVehicle => vehicle != null;
+  bool get hasVehicle => vehicle != null || vehicles.isNotEmpty;
 
   factory MyCarModel.fromJson(Map<String, dynamic> json) {
     final historyRaw = json['diagnose_history'];
@@ -91,10 +93,25 @@ class MyCarModel {
       }
     }
 
+    final primaryVehicle = json['vehicle'] != null
+        ? VehicleInfo.fromJson(json['vehicle'] as Map<String, dynamic>)
+        : null;
+
+    final vehiclesRaw = json['vehicles'];
+    final parsedVehicles = <VehicleInfo>[];
+    if (vehiclesRaw is List) {
+      for (final item in vehiclesRaw) {
+        if (item is Map<String, dynamic>) {
+          parsedVehicles.add(VehicleInfo.fromJson(item));
+        }
+      }
+    } else if (primaryVehicle != null) {
+      parsedVehicles.add(primaryVehicle);
+    }
+
     return MyCarModel(
-      vehicle: json['vehicle'] != null
-          ? VehicleInfo.fromJson(json['vehicle'] as Map<String, dynamic>)
-          : null,
+      vehicle: primaryVehicle ?? (parsedVehicles.isNotEmpty ? parsedVehicles.first : null),
+      vehicles: parsedVehicles,
       latestReport: json['latest_report'] != null
           ? DiagnoseReportModel.fromJson(
               json['latest_report'] as Map<String, dynamic>,

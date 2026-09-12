@@ -40,6 +40,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     with SingleTickerProviderStateMixin {
   bool _editing = false;
   bool _saving = false;
+  int _selectedVehicleIndex = 0;
   final _formKey = GlobalKey<FormState>();
   final _reportsKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
@@ -156,11 +157,16 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     return null;
   }
 
-  Future<void> _saveVehicle() async {
+  Future<void> _saveVehicle(List<VehicleInfo> vehicles) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      final currentVehicleId = (_selectedVehicleIndex >= 0 && _selectedVehicleIndex < vehicles.length)
+          ? vehicles[_selectedVehicleIndex].id
+          : null;
+
       final vehicle = await ref.read(myCarServiceProvider).saveVehicle(
+            vehicleId: currentVehicleId,
             make: _makeController.text.trim(),
             model: _modelController.text.trim(),
             year: _yearController.text.trim(),
@@ -199,6 +205,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
           _editing = false;
           _saving = false;
           _logoPickedManually = false;
+          _selectedVehicleIndex = 0;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -206,7 +213,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
               children: [
                 Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
                 SizedBox(width: 12),
-                Text('My EV saved successfully',
+                Text('EV saved to garage successfully',
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
@@ -229,6 +236,56 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16)),
             margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteVehicle(int vehicleId) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove EV from Garage'),
+        content: const Text('Are you sure you want to remove this vehicle from your EVTOPIA garage?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await ref.read(myCarServiceProvider).deleteVehicle(vehicleId);
+      ref.invalidate(myCarProvider);
+      if (mounted) {
+        setState(() {
+          _selectedVehicleIndex = 0;
+          _editing = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vehicle removed from garage'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.red.shade700,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -310,7 +367,20 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
         error: (err, _) => _buildError(context, theme, colorScheme),
         data: (myCar) {
           _syncLogos(myCar.brandLogos);
-          final showForm = !myCar.hasVehicle || _editing;
+          final vehicles = myCar.vehicles;
+          VehicleInfo? activeVehicle;
+          if (_selectedVehicleIndex == -1) {
+            activeVehicle = null;
+          } else if (_selectedVehicleIndex >= 0 &&
+              _selectedVehicleIndex < vehicles.length) {
+            activeVehicle = vehicles[_selectedVehicleIndex];
+          } else if (vehicles.isNotEmpty) {
+            activeVehicle = vehicles.first;
+          } else {
+            activeVehicle = myCar.vehicle;
+          }
+
+          final showForm = activeVehicle == null || _editing;
 
           return RefreshIndicator(
             color: _kGreen300,
@@ -326,6 +396,38 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                   parent: BouncingScrollPhysics()),
               slivers: [
                 const SliverToBoxAdapter(child: SizedBox(height: 105)),
+
+                if (myCar.hasVehicle || vehicles.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _GarageVehicleSelectorBar(
+                        vehicles: vehicles,
+                        selectedIndex: _selectedVehicleIndex,
+                        onSelectVehicle: (idx) {
+                          setState(() {
+                            _selectedVehicleIndex = idx;
+                            _editing = false;
+                            _logoPickedManually = false;
+                            if (idx >= 0 && idx < vehicles.length) {
+                              _fillForm(vehicles[idx]);
+                            }
+                          });
+                        },
+                        onAddVehicle: () {
+                          setState(() {
+                            _selectedVehicleIndex = -1;
+                            _editing = true;
+                            _logoPickedManually = false;
+                            _fillForm(null);
+                          });
+                        },
+                        isDark: isDark,
+                      ),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                ],
 
                 if (showForm) ...[
                   SliverToBoxAdapter(
@@ -347,9 +449,11 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                             icon: myCar.hasVehicle
                                 ? Icons.edit_note_rounded
                                 : Icons.directions_car_rounded,
-                            title: myCar.hasVehicle
-                                ? 'Update EV Specification'
-                                : 'Register Your EV',
+                            title: _selectedVehicleIndex == -1
+                                ? 'Register Additional EV'
+                                : (myCar.hasVehicle
+                                    ? 'Update EV Specification'
+                                    : 'Register Your EV'),
                             subtitle: myCar.hasVehicle
                                 ? 'Keep your EV details synced for accurate diagnostics'
                                 : 'Add your electric vehicle to unlock diagnostic reports',
@@ -369,11 +473,12 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                             }),
                             onModelChanged: () => setState(() {}),
                             saving: _saving,
-                            onSave: _saveVehicle,
+                            onSave: () => _saveVehicle(vehicles),
                             onCancel: myCar.hasVehicle
                                 ? () => setState(() {
                                       _editing = false;
                                       _logoPickedManually = false;
+                                      _selectedVehicleIndex = 0;
                                     })
                                 : null,
                             isDark: isDark,
@@ -388,14 +493,18 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: _EVGarageHeaderCard(
-                        vehicle: myCar.vehicle!,
+                        vehicle: activeVehicle,
                         pulseController: _pulseController,
                         daysUntilService:
-                            _daysUntilService(myCar.vehicle!.serviceDate),
+                            _daysUntilService(activeVehicle.serviceDate),
                         onEdit: () => setState(() {
-                          _fillForm(myCar.vehicle);
+                          _fillForm(activeVehicle);
                           _editing = true;
                         }),
+                        onDelete: (vehicles.length > 1 &&
+                                activeVehicle.id != null)
+                            ? () => _deleteVehicle(activeVehicle!.id!)
+                            : null,
                         isDark: isDark,
                       ),
                     ),
@@ -691,6 +800,7 @@ class _EVGarageHeaderCard extends StatelessWidget {
     required this.vehicle,
     required this.pulseController,
     required this.onEdit,
+    this.onDelete,
     required this.isDark,
     this.daysUntilService,
   });
@@ -698,6 +808,7 @@ class _EVGarageHeaderCard extends StatelessWidget {
   final VehicleInfo vehicle;
   final AnimationController pulseController;
   final VoidCallback onEdit;
+  final VoidCallback? onDelete;
   final bool isDark;
   final int? daysUntilService;
 
@@ -803,33 +914,54 @@ class _EVGarageHeaderCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Material(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          onTap: onEdit,
-                          borderRadius: BorderRadius.circular(12),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 7),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.edit_outlined,
-                                    color: Colors.white, size: 14),
-                                SizedBox(width: 5),
-                                Text(
-                                  'Edit Spec',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onDelete != null) ...[
+                            Material(
+                              color: Colors.red.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                onTap: onDelete,
+                                borderRadius: BorderRadius.circular(12),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(7),
+                                  child: Icon(Icons.delete_outline_rounded,
+                                      color: Colors.white, size: 15),
                                 ),
-                              ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Material(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            child: InkWell(
+                              onTap: onEdit,
+                              borderRadius: BorderRadius.circular(12),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 7),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.edit_outlined,
+                                        color: Colors.white, size: 14),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'Edit Spec',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
@@ -2445,6 +2577,152 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Garage EV Switcher Bar ───────────────────────────
+
+class _GarageVehicleSelectorBar extends StatelessWidget {
+  const _GarageVehicleSelectorBar({
+    required this.vehicles,
+    required this.selectedIndex,
+    required this.onSelectVehicle,
+    required this.onAddVehicle,
+    required this.isDark,
+  });
+
+  final List<VehicleInfo> vehicles;
+  final int selectedIndex;
+  final ValueChanged<int> onSelectVehicle;
+  final VoidCallback onAddVehicle;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        children: [
+          for (int i = 0; i < vehicles.length; i++) ...[
+            _buildTab(
+              context: context,
+              label: 'EV #${i + 1}: ${vehicles[i].displayName}',
+              isSelected: selectedIndex == i,
+              onTap: () => onSelectVehicle(i),
+            ),
+            const SizedBox(width: 8),
+          ],
+          _buildAddTab(
+            context: context,
+            isSelected: selectedIndex == -1,
+            onTap: onAddVehicle,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTab({
+    required BuildContext context,
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isDark ? _kGreen300 : _kGreen700)
+              : (isDark ? _kDarkSurface : Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? Colors.transparent
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.1)
+                    : Colors.black.withValues(alpha: 0.08)),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.electric_car_rounded,
+              size: 15,
+              color: isSelected
+                  ? (isDark ? Colors.black : Colors.white)
+                  : (isDark ? _kGreen300 : _kGreen700),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected
+                    ? (isDark ? Colors.black : Colors.white)
+                    : (isDark ? Colors.white70 : Colors.black87),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAddTab({
+    required BuildContext context,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isDark ? _kGreen300 : _kGreen700)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.green.shade50),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark
+                ? _kGreen300.withValues(alpha: 0.4)
+                : _kGreen700.withValues(alpha: 0.4),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.add_rounded,
+              size: 16,
+              color: isSelected
+                  ? (isDark ? Colors.black : Colors.white)
+                  : (isDark ? _kGreen300 : _kGreen700),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'Add 2nd EV',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: isSelected
+                    ? (isDark ? Colors.black : Colors.white)
+                    : (isDark ? _kGreen300 : _kGreen700),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

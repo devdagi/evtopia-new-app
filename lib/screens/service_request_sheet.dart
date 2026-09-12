@@ -421,6 +421,8 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final auth = ref.watch(authProvider);
+    final myCarData = ref.watch(myCarProvider).asData?.value;
+    final evs = myCarData?.vehicles ?? [];
 
     if (_showSuccess || _successController.isAnimating || _successController.isCompleted) {
     return _buildSheetContainer(
@@ -511,6 +513,39 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                     textInputAction: TextInputAction.next,
                   ),
+                  if (evs.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final ev in evs) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                avatar: const Icon(Icons.electric_car_rounded, size: 14),
+                                label: Text(
+                                  ev.displayName,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                                selected: _carModelController.text.trim().toLowerCase() ==
+                                    ev.displayName.trim().toLowerCase(),
+                                selectedColor: _kFocusGreen.withValues(alpha: 0.2),
+                                onSelected: (sel) {
+                                  if (sel) {
+                                    setState(() {
+                                      _carModelController.text = ev.displayName;
+                                      _isAutoFilledCar = true;
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   if (_isAutoFilledCar && _carModelController.text.isNotEmpty) ...[
                     const SizedBox(height: 5),
                     Row(
