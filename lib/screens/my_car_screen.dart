@@ -3249,8 +3249,12 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                 onPressed: _transferring ? null : _executeTransfer,
                 style: FilledButton.styleFrom(
                   backgroundColor: _kGreen700,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: _kGreen700.withValues(alpha: 0.6),
+                  disabledForegroundColor: Colors.white70,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 2,
                 ),
                 icon: _transferring
                     ? const SizedBox(
@@ -3258,10 +3262,14 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Icon(Icons.send_rounded),
+                    : const Icon(Icons.send_rounded, color: Colors.white),
                 label: Text(
                   _transferring ? 'Sending Transfer Request...' : 'Send Transfer Request',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
