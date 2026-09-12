@@ -132,14 +132,16 @@ class MyCarService {
 
   Future<bool> createTransferRequest({
     required int vehicleId,
-    required int recipientUserId,
+    required String phone,
+    int? recipientUserId,
   }) async {
     try {
       final response = await _api.dio.post<Map<String, dynamic>>(
         '${ApiConstants.myVehiclePath}/transfer-request',
         data: {
           'vehicle_id': vehicleId,
-          'recipient_user_id': recipientUserId,
+          'phone': phone,
+          if (recipientUserId != null) 'recipient_user_id': recipientUserId,
         },
       );
       return response.statusCode == 200;

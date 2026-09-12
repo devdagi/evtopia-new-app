@@ -2934,11 +2934,9 @@ class _TransferEVSheet extends ConsumerStatefulWidget {
 
 class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
   late VehicleInfo _selectedVehicle;
+  final _phoneCodeController = TextEditingController(text: '+251');
   final _phoneController = TextEditingController();
-  bool _lookingUp = false;
   bool _transferring = false;
-  String? _recipientFirstName;
-  int? _recipientUserId;
   String? _errorMsg;
 
   @override
@@ -2949,50 +2947,44 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
 
   @override
   void dispose() {
+    _phoneCodeController.dispose();
     _phoneController.dispose();
     super.dispose();
   }
 
-  Future<void> _lookupUser() async {
-    final phone = _phoneController.text.trim();
-    if (phone.isEmpty) {
+  Future<void> _executeTransfer() async {
+    var rawPhone = _phoneController.text.trim();
+    if (rawPhone.isEmpty) {
       setState(() => _errorMsg = 'Please enter recipient phone number');
       return;
     }
-    setState(() {
-      _lookingUp = true;
-      _errorMsg = null;
-      _recipientFirstName = null;
-      _recipientUserId = null;
-    });
 
-    try {
-      final res = await ref.read(myCarServiceProvider).lookupRecipient(phone);
-      if (mounted) {
-        setState(() {
-          _lookingUp = false;
-          _recipientFirstName = res['first_name'] as String? ?? 'User';
-          _recipientUserId = res['recipient_user_id'] as int?;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _lookingUp = false;
-          _errorMsg = e.toString().replaceFirst('Exception: ', '');
-        });
-      }
+    var phoneCode = _phoneCodeController.text.trim();
+    if (phoneCode.isNotEmpty && !phoneCode.startsWith('+')) {
+      phoneCode = '+$phoneCode';
     }
-  }
 
-  Future<void> _executeTransfer() async {
-    if (_recipientUserId == null || _selectedVehicle.id == null) return;
-    setState(() => _transferring = true);
+    String fullPhone;
+    if (rawPhone.startsWith('+')) {
+      fullPhone = rawPhone;
+    } else {
+      if (rawPhone.startsWith('0') && phoneCode.isNotEmpty) {
+        rawPhone = rawPhone.substring(1);
+      }
+      fullPhone = '$phoneCode$rawPhone';
+    }
+
+    if (_selectedVehicle.id == null) return;
+
+    setState(() {
+      _transferring = true;
+      _errorMsg = null;
+    });
 
     try {
       final success = await ref.read(myCarServiceProvider).createTransferRequest(
             vehicleId: _selectedVehicle.id!,
-            recipientUserId: _recipientUserId!,
+            phone: fullPhone,
           );
 
       if (success && mounted) {
@@ -3000,14 +2992,14 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
         ref.invalidate(myCarProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Row(
+            content: const Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                const SizedBox(width: 12),
+                Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'EV Transfer Request sent to $_recipientFirstName! Awaiting approval.',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    'EV Transfer Request sent successfully! Awaiting recipient acceptance.',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -3142,8 +3134,6 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                     if (val != null) {
                       setState(() {
                         _selectedVehicle = val;
-                        _recipientFirstName = null;
-                        _recipientUserId = null;
                         _errorMsg = null;
                       });
                     }
@@ -3153,7 +3143,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
             ),
             const SizedBox(height: 16),
 
-            // Recipient Phone Input
+            // Recipient Phone Input with Country Code
             Text(
               'Recipient Phone Number',
               style: theme.textTheme.labelLarge?.copyWith(
@@ -3162,41 +3152,68 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black),
-              decoration: InputDecoration(
-                hintText: 'Enter recipient phone e.g. 0912345678',
-                hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38),
-                prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                suffixIcon: IconButton(
-                  icon: _lookingUp
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: _kGreen300),
-                        )
-                      : const Icon(Icons.search_rounded, color: _kGreen300),
-                  onPressed: _lookingUp ? null : _lookupUser,
+            Row(
+              children: [
+                SizedBox(
+                  width: 95,
+                  child: TextField(
+                    controller: _phoneCodeController,
+                    keyboardType: TextInputType.phone,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: isDark ? _kDarkBackground : Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: _kGreen300, width: 1.5),
+                      ),
+                    ),
+                  ),
                 ),
-                filled: true,
-                fillColor: isDark ? _kDarkBackground : Colors.grey.shade100,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    style: TextStyle(color: isDark ? Colors.white : Colors.black),
+                    decoration: InputDecoration(
+                      hintText: '912345678',
+                      hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38),
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                      filled: true,
+                      fillColor: isDark ? _kDarkBackground : Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: _kGreen300, width: 1.5),
+                      ),
+                    ),
+                    onSubmitted: (_) => _executeTransfer(),
+                  ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: _kGreen300, width: 1.5),
-                ),
-              ),
-              onSubmitted: (_) => _lookupUser(),
+              ],
             ),
 
             if (_errorMsg != null) ...[
@@ -3215,49 +3232,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                     Expanded(
                       child: Text(
                         _errorMsg!,
-                        style: const TextStyle(color: Colors.red, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            // Recipient Confirmation Card
-            if (_recipientFirstName != null) ...[
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _kGreen700.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: _kGreen300.withValues(alpha: 0.4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.verified_user_rounded, color: _kGreen300, size: 22),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Recipient Verified: $_recipientFirstName',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : Colors.black87,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Ready to transfer ${_selectedVehicle.displayName} and all its linked diagnostic reports to $_recipientFirstName\'s EVTOPIA garage.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isDark ? Colors.white70 : Colors.black87,
+                        style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -3267,49 +3242,29 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
 
             const SizedBox(height: 24),
 
-            // Action Buttons
-            if (_recipientFirstName == null)
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _lookingUp ? null : _lookupUser,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _kGreen700,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                  icon: const Icon(Icons.search_rounded),
-                  label: Text(
-                    _lookingUp ? 'Searching EVTOPIA User...' : 'Lookup Recipient User',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
+            // Action Button
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _transferring ? null : _executeTransfer,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _kGreen700,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
-              )
-            else
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _transferring ? null : _executeTransfer,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _kGreen500,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                  icon: _transferring
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.send_rounded),
-                  label: Text(
-                    _transferring
-                        ? 'Sending Transfer Request...'
-                        : 'Send Transfer Request to $_recipientFirstName',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
+                icon: _transferring
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.send_rounded),
+                label: Text(
+                  _transferring ? 'Sending Transfer Request...' : 'Send Transfer Request',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
+            ),
           ],
         ),
       ),
