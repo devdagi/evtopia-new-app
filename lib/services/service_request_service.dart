@@ -52,7 +52,56 @@ class ServiceRequestResponse {
   }
 }
 
-/// Calls evtopia-ecom POST /api/service-requests (requires auth).
+/// Model for a submitted service request from GET /api/service-requests.
+class ServiceRequestItem {
+  const ServiceRequestItem({
+    required this.id,
+    this.carModel,
+    this.name,
+    this.phone,
+    this.requestedDate,
+    this.requestedTime,
+    this.description,
+    this.status,
+    this.serviceTitle,
+    this.createdAt,
+  });
+
+  final int id;
+  final String? carModel;
+  final String? name;
+  final String? phone;
+  final String? requestedDate;
+  final String? requestedTime;
+  final String? description;
+  final String? status;
+  final String? serviceTitle;
+  final String? createdAt;
+
+  factory ServiceRequestItem.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    String? title;
+    final svc = json['service'];
+    if (svc is Map<String, dynamic>) {
+      title = (svc['title'] ?? svc['name']) as String?;
+    }
+
+    return ServiceRequestItem(
+      id: (id is int) ? id : int.tryParse(id?.toString() ?? '0') ?? 0,
+      carModel: json['car_model'] as String?,
+      name: json['name'] as String?,
+      phone: json['phone'] as String?,
+      requestedDate: json['requested_date'] as String?,
+      requestedTime: json['requested_time'] as String?,
+      description: json['description'] as String?,
+      status: json['status'] as String?,
+      serviceTitle: title,
+      createdAt: json['created_at'] as String?,
+    );
+  }
+}
+
+/// Calls evtopia-ecom GET & POST /api/service-requests (requires auth).
 class ServiceRequestService {
   ServiceRequestService(this._api);
 
@@ -69,6 +118,32 @@ class ServiceRequestService {
       final data = response.data;
       if (data == null) return null;
       return ServiceRequestResponse.fromJson(data);
+    } on DioException {
+      rethrow;
+    }
+  }
+
+  /// Fetch user's service requests from GET /api/service-requests.
+  Future<List<ServiceRequestItem>> fetchMyRequests() async {
+    try {
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        ApiConstants.serviceRequestsPath,
+      );
+      if (response.statusCode == 200 && response.data != null) {
+        final body = response.data!;
+        final data = body['data'];
+        List items = const [];
+        if (data is Map<String, dynamic> && data['data'] is List) {
+          items = data['data'] as List;
+        } else if (data is List) {
+          items = data;
+        }
+        return items
+            .whereType<Map<String, dynamic>>()
+            .map(ServiceRequestItem.fromJson)
+            .toList();
+      }
+      return const [];
     } on DioException {
       rethrow;
     }

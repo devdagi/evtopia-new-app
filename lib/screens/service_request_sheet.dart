@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/my_car_provider.dart';
 import '../providers/service_request_provider.dart';
 import '../services/service_request_service.dart';
 
@@ -112,22 +113,26 @@ class ServiceRequestSheet extends ConsumerStatefulWidget {
     super.key,
     this.serviceId,
     this.serviceName,
+    this.carModel,
   });
 
   final int? serviceId;
   final String? serviceName;
+  final String? carModel;
 
   /// Shows the request sheet with blur overlay, 32px rounded top, drag-to-close, spring animation.
   static Future<void> show(
     BuildContext context, {
     int? serviceId,
     String? serviceName,
+    String? carModel,
   }) {
     return Navigator.of(context).push<void>(
       _ServiceRequestRoute(
         builder: (ctx) => ServiceRequestSheet(
           serviceId: serviceId,
           serviceName: serviceName,
+          carModel: carModel,
         ),
       ),
     );
@@ -233,6 +238,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
   bool _loading = false;
   String? _error;
   bool _showSuccess = false;
+  bool _isAutoFilledCar = false;
   double _slideThumbOffset = 0;
   bool _slideLocked = false;
 
@@ -248,6 +254,33 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
     if (auth.user != null) {
       _nameController.text = auth.user!.name;
       _phoneController.text = auth.user!.phone ?? '';
+    }
+
+    String? autoCar;
+    if (widget.carModel != null && widget.carModel!.trim().isNotEmpty) {
+      autoCar = widget.carModel!.trim();
+    } else if (auth.user?.vehicle != null) {
+      final v = auth.user!.vehicle!;
+      final parts = [v.make, v.model].where((s) => s != null && s.trim().isNotEmpty);
+      if (parts.isNotEmpty) {
+        autoCar = parts.join(' ');
+      }
+    }
+
+    if (autoCar == null || autoCar.isEmpty) {
+      final myCarData = ref.read(myCarProvider).asData?.value;
+      if (myCarData?.vehicle != null) {
+        final v = myCarData!.vehicle!;
+        final parts = [v.make, v.model].where((s) => s != null && s.trim().isNotEmpty);
+        if (parts.isNotEmpty) {
+          autoCar = parts.join(' ');
+        }
+      }
+    }
+
+    if (autoCar != null && autoCar.isNotEmpty) {
+      _carModelController.text = autoCar;
+      _isAutoFilledCar = true;
     }
     final now = DateTime.now();
     _requestedDateController.text =
@@ -478,6 +511,24 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                     textInputAction: TextInputAction.next,
                   ),
+                  if (_isAutoFilledCar && _carModelController.text.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded,
+                            size: 13, color: _kFocusGreen),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Auto-selected from your registered EV',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: _kFocusGreen,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: _kSpacing),
                   Row(
                     children: [
