@@ -80,6 +80,15 @@ class MyCarModel {
 
   bool get hasVehicle => vehicle != null || vehicles.isNotEmpty;
 
+  List<DiagnoseReportModel> get allReports {
+    final list = <DiagnoseReportModel>[];
+    if (latestReport != null) {
+      list.add(latestReport!);
+    }
+    list.addAll(diagnoseHistory);
+    return list;
+  }
+
   factory MyCarModel.fromJson(Map<String, dynamic> json) {
     final historyRaw = json['diagnose_history'];
     final history = <DiagnoseReportModel>[];

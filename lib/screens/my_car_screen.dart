@@ -475,7 +475,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
 
           // Filter reports specifically for the active vehicle
           final activeVehicleId = activeVehicle?.id;
-          final vehicleReports = myCar.diagnoseHistory.where((r) {
+          final vehicleReports = myCar.allReports.where((r) {
             if (r.customerVehicleId != null) {
               return r.customerVehicleId == activeVehicleId;
             }
@@ -700,7 +700,6 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                                 activeLatestReport.pdfUrl,
                                 activeLatestReport.title,
                               ),
-                              onShare: () => _openTransferSheet(vehicles, activeVehicle),
                               isDark: isDark,
                             )
                           : _EmptyState(
@@ -742,7 +741,6 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                             index: i,
                             dateLabel: _formatDate(r.diagnoseDate),
                             onOpen: () => _openPdf(r.pdfUrl, r.title),
-                            onShare: () => _openTransferSheet(vehicles, activeVehicle),
                             isDark: isDark,
                           )
                               .animate(delay: Duration(milliseconds: 50 * i))
@@ -1723,14 +1721,12 @@ class _LatestReportCard extends StatelessWidget {
     required this.report,
     required this.dateLabel,
     required this.onOpen,
-    this.onShare,
     required this.isDark,
   });
 
   final DiagnoseReportModel report;
   final String dateLabel;
   final VoidCallback onOpen;
-  final VoidCallback? onShare;
   final bool isDark;
 
   @override
@@ -1869,29 +1865,18 @@ class _LatestReportCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (onShare != null)
-                      IconButton(
-                        icon: const Icon(Icons.share_rounded, size: 20),
-                        color: isDark ? _kGreen300 : _kGreen700,
-                        tooltip: 'Share / Transfer Report & EV',
-                        onPressed: onShare,
-                      ),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: (isDark ? _kGreen300 : _kGreen700)
-                            .withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.open_in_new_rounded,
-                          size: 18,
-                          color: isDark ? _kGreen300 : _kGreen700),
-                    ),
-                  ],
+                const SizedBox(width: 10),
+                // Action Arrow Button
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (isDark ? _kGreen300 : _kGreen700)
+                        .withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.open_in_new_rounded,
+                      size: 18,
+                      color: isDark ? _kGreen300 : _kGreen700),
                 ),
               ],
             ),
@@ -1913,7 +1898,6 @@ class _HistoryReportTile extends StatelessWidget {
     required this.index,
     required this.dateLabel,
     required this.onOpen,
-    this.onShare,
     required this.isDark,
   });
 
@@ -1921,7 +1905,6 @@ class _HistoryReportTile extends StatelessWidget {
   final int index;
   final String dateLabel;
   final VoidCallback onOpen;
-  final VoidCallback? onShare;
   final bool isDark;
 
   @override
@@ -2001,13 +1984,6 @@ class _HistoryReportTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onShare != null)
-                  IconButton(
-                    icon: const Icon(Icons.share_rounded, size: 18),
-                    color: isDark ? _kGreen300 : _kGreen700,
-                    tooltip: 'Share / Transfer Report & EV',
-                    onPressed: onShare,
-                  ),
                 Icon(Icons.chevron_right_rounded,
                     size: 20,
                     color: theme.colorScheme.onSurfaceVariant),
