@@ -24,6 +24,7 @@ class BrandLogoModel {
 class DiagnoseReportModel {
   const DiagnoseReportModel({
     required this.id,
+    this.customerVehicleId,
     this.title,
     this.notes,
     this.diagnoseDate,
@@ -33,6 +34,7 @@ class DiagnoseReportModel {
   });
 
   final int id;
+  final int? customerVehicleId;
   final String? title;
   final String? notes;
   final String? diagnoseDate;
@@ -42,8 +44,12 @@ class DiagnoseReportModel {
 
   factory DiagnoseReportModel.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
+    final vehicleId = json['customer_vehicle_id'];
     return DiagnoseReportModel(
       id: (id is int) ? id : int.tryParse(id?.toString() ?? '0') ?? 0,
+      customerVehicleId: (vehicleId is int)
+          ? vehicleId
+          : int.tryParse(vehicleId?.toString() ?? ''),
       title: json['title'] as String?,
       notes: json['notes'] as String?,
       diagnoseDate: json['diagnose_date'] as String?,

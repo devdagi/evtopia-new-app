@@ -96,4 +96,37 @@ class MyCarService {
       throw Exception(parseApiError(e, fallback: 'Failed to delete EV').message);
     }
   }
+
+  Future<Map<String, dynamic>> lookupRecipient(String phone) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        '${ApiConstants.myVehiclePath}/lookup-recipient',
+        data: {'phone': phone},
+      );
+      if (response.statusCode == 200 && response.data != null) {
+        return _payload(response.data!);
+      }
+      throw Exception('Recipient user not found');
+    } on DioException catch (e) {
+      throw Exception(parseApiError(e, fallback: 'User lookup failed').message);
+    }
+  }
+
+  Future<bool> transferVehicle({
+    required int vehicleId,
+    required int recipientUserId,
+  }) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        '${ApiConstants.myVehiclePath}/transfer',
+        data: {
+          'vehicle_id': vehicleId,
+          'recipient_user_id': recipientUserId,
+        },
+      );
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      throw Exception(parseApiError(e, fallback: 'Failed to transfer EV').message);
+    }
+  }
 }
