@@ -129,4 +129,40 @@ class MyCarService {
       throw Exception(parseApiError(e, fallback: 'Failed to transfer EV').message);
     }
   }
+
+  Future<bool> createTransferRequest({
+    required int vehicleId,
+    required int recipientUserId,
+  }) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        '${ApiConstants.myVehiclePath}/transfer-request',
+        data: {
+          'vehicle_id': vehicleId,
+          'recipient_user_id': recipientUserId,
+        },
+      );
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      throw Exception(parseApiError(e, fallback: 'Failed to send transfer request').message);
+    }
+  }
+
+  Future<bool> respondTransferRequest({
+    required int transferId,
+    required String action,
+  }) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        '${ApiConstants.myVehiclePath}/transfer-respond',
+        data: {
+          'transfer_id': transferId,
+          'action': action,
+        },
+      );
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      throw Exception(parseApiError(e, fallback: 'Failed to process transfer response').message);
+    }
+  }
 }

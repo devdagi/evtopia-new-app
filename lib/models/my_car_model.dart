@@ -68,6 +68,7 @@ class MyCarModel {
     this.latestReport,
     this.diagnoseHistory = const [],
     this.brandLogos = const [],
+    this.pendingTransfer,
   });
 
   final VehicleInfo? vehicle;
@@ -75,6 +76,7 @@ class MyCarModel {
   final DiagnoseReportModel? latestReport;
   final List<DiagnoseReportModel> diagnoseHistory;
   final List<BrandLogoModel> brandLogos;
+  final PendingTransferModel? pendingTransfer;
 
   bool get hasVehicle => vehicle != null || vehicles.isNotEmpty;
 
@@ -115,6 +117,11 @@ class MyCarModel {
       parsedVehicles.add(primaryVehicle);
     }
 
+    final pendingRaw = json['pending_transfer'];
+    final pending = pendingRaw is Map<String, dynamic>
+        ? PendingTransferModel.fromJson(pendingRaw)
+        : null;
+
     return MyCarModel(
       vehicle: primaryVehicle ?? (parsedVehicles.isNotEmpty ? parsedVehicles.first : null),
       vehicles: parsedVehicles,
@@ -125,6 +132,41 @@ class MyCarModel {
           : null,
       diagnoseHistory: history,
       brandLogos: logos,
+      pendingTransfer: pending,
+    );
+  }
+}
+
+/// Pending EV transfer request from another user.
+class PendingTransferModel {
+  const PendingTransferModel({
+    required this.id,
+    required this.senderName,
+    required this.vehicleName,
+    required this.vehicleMake,
+    required this.vehicleModel,
+    required this.vehicleYear,
+    this.createdAt,
+  });
+
+  final int id;
+  final String senderName;
+  final String vehicleName;
+  final String vehicleMake;
+  final String vehicleModel;
+  final String vehicleYear;
+  final String? createdAt;
+
+  factory PendingTransferModel.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    return PendingTransferModel(
+      id: (id is int) ? id : int.tryParse(id?.toString() ?? '0') ?? 0,
+      senderName: (json['sender_name'] as String?) ?? 'Sender',
+      vehicleName: (json['vehicle_name'] as String?) ?? 'Electric Vehicle',
+      vehicleMake: (json['vehicle_make'] as String?) ?? '',
+      vehicleModel: (json['vehicle_model'] as String?) ?? '',
+      vehicleYear: (json['vehicle_year'] as String?) ?? '',
+      createdAt: json['created_at'] as String?,
     );
   }
 }

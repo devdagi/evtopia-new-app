@@ -365,6 +365,55 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     );
   }
 
+  Future<void> _handleTransferResponse(int transferId, String action) async {
+    try {
+      final success = await ref.read(myCarServiceProvider).respondTransferRequest(
+            transferId: transferId,
+            action: action,
+          );
+      ref.invalidate(myCarProvider);
+      if (mounted && success) {
+        final message = action == 'accept'
+            ? 'EV Transfer Accepted! Vehicle & scan history added to your garage.'
+            : 'EV Transfer Request declined.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(
+                  action == 'accept' ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: action == 'accept' ? _kGreen700 : Colors.red.shade700,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.red.shade700,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(myCarProvider);
@@ -452,6 +501,20 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
                   parent: BouncingScrollPhysics()),
               slivers: [
                 const SliverToBoxAdapter(child: SizedBox(height: 105)),
+
+                if (myCar.pendingTransfer != null) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      child: _PendingTransferHeroCard(
+                        pendingTransfer: myCar.pendingTransfer!,
+                        isDark: isDark,
+                        onAccept: () => _handleTransferResponse(myCar.pendingTransfer!.id, 'accept'),
+                        onDecline: () => _handleTransferResponse(myCar.pendingTransfer!.id, 'decline'),
+                      ),
+                    ),
+                  ),
+                ],
 
                 if (myCar.hasVehicle || vehicles.isNotEmpty) ...[
                   SliverToBoxAdapter(
@@ -2951,7 +3014,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
     setState(() => _transferring = true);
 
     try {
-      final success = await ref.read(myCarServiceProvider).transferVehicle(
+      final success = await ref.read(myCarServiceProvider).createTransferRequest(
             vehicleId: _selectedVehicle.id!,
             recipientUserId: _recipientUserId!,
           );
@@ -2967,7 +3030,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${_selectedVehicle.displayName} transferred to $_recipientFirstName!',
+                    'EV Transfer Request sent to $_recipientFirstName! Awaiting approval.',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -3265,12 +3328,170 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                       : const Icon(Icons.send_rounded),
                   label: Text(
                     _transferring
-                        ? 'Transferring EV...'
-                        : 'Confirm & Transfer ${_selectedVehicle.make}',
+                        ? 'Sending Transfer Request...'
+                        : 'Send Transfer Request to $_recipientFirstName',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Pending Transfer Hero Card ───────────────────────────
+
+class _PendingTransferHeroCard extends StatefulWidget {
+  const _PendingTransferHeroCard({
+    required this.pendingTransfer,
+    required this.isDark,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final PendingTransferModel pendingTransfer;
+  final bool isDark;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+
+  @override
+  State<_PendingTransferHeroCard> createState() => _PendingTransferHeroCardState();
+}
+
+class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
+  bool _processing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: widget.isDark
+                ? [const Color(0xFF1E281F), const Color(0xFF152218)]
+                : [const Color(0xFFE8F5E9), const Color(0xFFDCFCE7)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: widget.isDark ? _kGreen300.withValues(alpha: 0.5) : _kGreen700.withValues(alpha: 0.4),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _kGreen700.withValues(alpha: 0.15),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: _kGreenAccent.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.swap_horizontal_circle_rounded, color: _kGreenAccent, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _kGreen700.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'ACTION REQUIRED • PENDING EV TRANSFER',
+                          style: TextStyle(
+                            color: widget.isDark ? _kGreen300 : _kGreen700,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'This EV is shared from ${widget.pendingTransfer.senderName}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: widget.isDark ? Colors.white : _kGreen900,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${widget.pendingTransfer.senderName} requested to transfer ${widget.pendingTransfer.vehicleName} and all its linked diagnostic report history to your EVTOPIA garage.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: widget.isDark ? Colors.white70 : Colors.black87,
+                height: 1.4,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _processing
+                        ? null
+                        : () {
+                            setState(() => _processing = true);
+                            widget.onAccept();
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _kGreen700,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: _processing
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.check_circle_rounded, size: 18),
+                    label: const Text('Accept Transfer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _processing
+                        ? null
+                        : () {
+                            setState(() => _processing = true);
+                            widget.onDecline();
+                          },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade400,
+                      side: BorderSide(color: Colors.red.shade400.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Decline', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
