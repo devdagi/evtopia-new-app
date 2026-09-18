@@ -77,7 +77,7 @@ class _AuthenticatedProfile extends ConsumerWidget {
           ),
         ),
 
-        // Quick Hub Row (My Car, Liked EVs, Notifications)
+        // Quick Hub Row (My Ev, Liked EVs, Notifications)
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           sliver: SliverToBoxAdapter(
@@ -99,7 +99,7 @@ class _AuthenticatedProfile extends ConsumerWidget {
               children: [
                 _MenuTile(
                   icon: Icons.garage_rounded,
-                  title: 'My Car',
+                  title: 'My Ev',
                   subtitle: 'Manage your registered EV details',
                   onTap: () => Navigator.of(context).pushNamed('/my-car'),
                 ),
@@ -628,7 +628,7 @@ class _QuickHubBar extends StatelessWidget {
           Expanded(
             child: _QuickHubItem(
               icon: Icons.garage_rounded,
-              label: 'My Garage',
+              label: 'My Ev',
               iconColor: _primaryGreen,
               onTap: onMyCar,
             ),

@@ -125,7 +125,7 @@ class AppsScreen extends ConsumerWidget {
                       crossAxisCount: 2,
                       crossAxisSpacing: 14,
                       mainAxisSpacing: 16,
-                      childAspectRatio: 0.82,
+                      childAspectRatio: 0.72,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _AppCard(app: apps[index]),
@@ -184,10 +184,10 @@ class _AppCard extends StatelessWidget {
               children: [
                 // App Icon
                 Container(
-                  width: 68,
-                  height: 68,
+                  width: 96,
+                  height: 96,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.06),
@@ -197,20 +197,20 @@ class _AppCard extends StatelessWidget {
                     ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(20),
                     child: OptimizedNetworkImage(
                       url: imageUrl(app.image),
-                      width: 68,
-                      height: 68,
-                      cacheWidth: 136,
-                      cacheHeight: 136,
+                      width: 96,
+                      height: 96,
+                      cacheWidth: 192,
+                      cacheHeight: 192,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
                         color: _primaryGreen.withValues(alpha: 0.12),
                         child: const Icon(
                           Icons.apps_rounded,
                           color: _primaryGreen,
-                          size: 28,
+                          size: 36,
                         ),
                       ),
                     ),
@@ -312,7 +312,7 @@ class _AppsLoadingSkeleton extends StatelessWidget {
                 crossAxisCount: 2,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 16,
-                childAspectRatio: 0.82,
+                childAspectRatio: 0.72,
               ),
               itemCount: 4,
               itemBuilder: (_, __) => Container(
