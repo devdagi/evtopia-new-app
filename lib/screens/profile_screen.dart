@@ -14,6 +14,10 @@ import '../widgets/auth_ui_common.dart';
 import '../widgets/theme_mode_tile.dart';
 import 'legal_page_screen.dart';
 
+/// Clears [MainShellScreen]'s floating bottom navigation bar when scrolling.
+double _mainShellBottomInset(BuildContext context) =>
+    MediaQuery.paddingOf(context).bottom + 96;
+
 /// Profile tab — modern, polished account hub with Evtopia brand styling.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -315,7 +319,7 @@ class _AuthenticatedProfile extends ConsumerWidget {
             builder: (context, snapshot) {
               final version = snapshot.data?.version;
               return Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 32),
+                padding: const EdgeInsets.only(top: 8, bottom: 8),
                 child: Center(
                   child: Text(
                     version != null ? 'Evtopia v$version' : 'Evtopia',
@@ -327,6 +331,10 @@ class _AuthenticatedProfile extends ConsumerWidget {
               );
             },
           ),
+        ),
+
+        SliverToBoxAdapter(
+          child: SizedBox(height: _mainShellBottomInset(context)),
         ),
       ],
     );
@@ -1156,7 +1164,7 @@ class _GuestProfile extends StatelessWidget {
 
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(top: 32, bottom: 32),
+            padding: const EdgeInsets.only(top: 32, bottom: 8),
             child: Text(
               'Browse EVs, compare specs, and explore dealers freely',
               textAlign: TextAlign.center,
@@ -1165,6 +1173,10 @@ class _GuestProfile extends StatelessWidget {
               ),
             ),
           ),
+        ),
+
+        SliverToBoxAdapter(
+          child: SizedBox(height: _mainShellBottomInset(context)),
         ),
       ],
     );
