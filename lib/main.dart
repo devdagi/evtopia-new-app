@@ -65,14 +65,19 @@ Future<void> main() async {
       }
     }
 
+    try {
+      await FcmService.instance.initialize();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('FCM init failed: $e');
+      }
+    }
+
     runApp(
       const ProviderScope(
         child: EvtopiaApp(),
       ),
     );
-
-    // Do not block first frame on notification permission / FCM setup.
-    unawaited(FcmService.instance.initialize());
   }, (error, stack) {
     _recordError(error, stack, fatal: true);
   });

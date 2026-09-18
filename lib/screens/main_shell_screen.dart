@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
+import '../services/fcm_service.dart';
 import 'blogs_screen.dart';
 import 'home_tab_screen.dart';
 import 'products_screen.dart';
@@ -77,6 +78,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void initState() {
     super.initState();
     mainTabRequestNotifier.addListener(_onTabRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(FcmService.instance.syncPendingToken());
+    });
   }
 
   @override

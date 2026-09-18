@@ -99,7 +99,7 @@ class AuthService {
           await _api.setToken(auth.token);
           if (auth.refreshToken != null) await _api.setRefreshToken(auth.refreshToken);
           await cacheUser(auth.user);
-          await FcmService.instance.syncTokenWithBackend();
+          await FcmService.instance.syncTokenWithBackend(scheduleRetries: true);
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
         }
@@ -153,7 +153,7 @@ class AuthService {
           await _api.setToken(auth.token);
           if (auth.refreshToken != null) await _api.setRefreshToken(auth.refreshToken);
           await cacheUser(auth.user);
-          await FcmService.instance.syncTokenWithBackend();
+          await FcmService.instance.syncTokenWithBackend(scheduleRetries: true);
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
         }
@@ -205,7 +205,7 @@ class AuthService {
             await _api.setRefreshToken(auth.refreshToken);
           }
           await cacheUser(auth.user);
-          await FcmService.instance.syncTokenWithBackend();
+          await FcmService.instance.syncTokenWithBackend(scheduleRetries: true);
           final emailVerified = _parseEmailVerified(payload['email_verified']);
           return AuthResult.success(
             auth.user, 

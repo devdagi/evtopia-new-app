@@ -74,11 +74,16 @@ class FcmService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  Future<void>? _initializing;
 
-  Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
+  Future<void> initialize() {
+    if (_initialized) {
+      return Future.value();
+    }
+    return _initializing ??= _initialize();
+  }
 
+  Future<void> _initialize() async {
     try {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       await _requestPermission().timeout(
@@ -86,19 +91,28 @@ class FcmService {
         onTimeout: () {},
       );
       await _setupLocalNotifications();
-      await syncTokenWithBackend();
 
       FirebaseMessaging.onMessage.listen((message) async {
+        await _showForegroundNotification(message);
+      });
+
+      FirebaseMessaging.onMessageOpenedApp.listen((message) async {
         await _showForegroundNotification(message);
       });
 
       _messaging.onTokenRefresh.listen((_) async {
         await syncTokenWithBackend();
       });
+
+      await syncTokenWithBackend();
+      _initialized = true;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('FCM init failed: $e');
       }
+      rethrow;
+    } finally {
+      _initializing = null;
     }
   }
 
@@ -178,55 +192,106 @@ class FcmService {
     );
   }
 
-  Future<String?> currentToken() async {
+  Future<String?> currentToken({int attempts = 5}) async {
     try {
-      if (Platform.isIOS) {
-        // FCM on iOS needs an APNs token first; without it getToken() returns null.
-        for (var attempt = 0; attempt < 5; attempt++) {
-          final apnsToken = await _messaging.getAPNSToken();
-          if (apnsToken != null && apnsToken.isNotEmpty) break;
-          await Future<void>.delayed(const Duration(seconds: 1));
-        }
+      if (!_initialized) {
+        await initialize();
       }
-      return await _messaging.getToken();
+
+      for (var attempt = 0; attempt < attempts; attempt++) {
+        if (Platform.isIOS) {
+          // FCM on iOS needs an APNs token first; without it getToken() returns null.
+          for (var apnsAttempt = 0; apnsAttempt < 5; apnsAttempt++) {
+            final apnsToken = await _messaging.getAPNSToken();
+            if (apnsToken != null && apnsToken.isNotEmpty) break;
+            await Future<void>.delayed(const Duration(seconds: 1));
+          }
+        }
+
+        final token = await _messaging.getToken();
+        if (token != null && token.isNotEmpty) {
+          return token;
+        }
+
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+      }
+
+      return null;
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> syncTokenWithBackend() async {
-    final token = await currentToken();
-    if (token == null || token.isEmpty) return;
-    final client = ApiClient();
-    // If not authenticated yet, store the token locally and sync later via syncPendingToken()
-    if (client.token == null || client.token!.isEmpty) return;
-
-    await _doSync(client, token);
+  Future<void> syncTokenWithBackend({bool scheduleRetries = false}) async {
+    final synced = await _syncOnce();
+    if (scheduleRetries) {
+      _scheduleBackendSyncRetries();
+    } else if (!synced && kDebugMode) {
+      debugPrint('FCM token sync skipped (no token or not logged in yet)');
+    }
   }
 
-  /// Call this after a successful login to register any pending FCM token.
+  /// Call after login or when restoring a session so the token is registered on the server.
   Future<void> syncPendingToken() async {
-    final token = await currentToken();
-    if (token == null || token.isEmpty) return;
-    final client = ApiClient();
-    if (client.token == null || client.token!.isEmpty) return;
-    await _doSync(client, token);
+    final synced = await _syncOnce();
+    if (!synced) {
+      _scheduleBackendSyncRetries();
+    }
   }
 
-  Future<void> _doSync(ApiClient client, String token) async {
+  Future<bool> _syncOnce() async {
+    if (!_initialized) {
+      try {
+        await initialize();
+      } catch (_) {
+        return false;
+      }
+    }
+
+    final token = await currentToken();
+    if (token == null || token.isEmpty) return false;
+
+    final client = ApiClient();
+    if (client.token == null || client.token!.isEmpty) return false;
+
+    return _doSync(client, token);
+  }
+
+  void _scheduleBackendSyncRetries() {
+    for (final delay in const [2, 5, 10]) {
+      Future<void>.delayed(Duration(seconds: delay), () async {
+        await _syncOnce();
+      });
+    }
+  }
+
+  Future<bool> _doSync(ApiClient client, String token) async {
     try {
-      await client.dio.post(
+      final response = await client.dio.post(
         ApiConstants.registerDeviceKeyPath,
         data: {
           'device_key': token,
           'device_type': _deviceType(),
         },
       );
+      if (response.statusCode == 200) {
+        if (kDebugMode) {
+          debugPrint('FCM token synced with backend');
+        }
+        return true;
+      }
+      if (kDebugMode) {
+        debugPrint('FCM token sync unexpected status: ${response.statusCode}');
+      }
     } on DioException catch (e) {
       if (kDebugMode) {
-        debugPrint('FCM token sync failed: ${e.message}');
+        final data = e.response?.data;
+        debugPrint(
+          'FCM token sync failed: ${e.message} status=${e.response?.statusCode} body=$data',
+        );
       }
     }
+    return false;
   }
 
   String _deviceType() {

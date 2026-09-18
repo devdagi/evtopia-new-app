@@ -117,6 +117,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           isInitializing: false,
           errorMessage: null,
         );
+        unawaited(FcmService.instance.syncPendingToken());
         unawaited(_refreshSessionInBackground());
         return;
       }
@@ -163,6 +164,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             isInitializing: false,
             errorMessage: null,
           );
+          unawaited(FcmService.instance.syncPendingToken());
           return;
         }
       }
