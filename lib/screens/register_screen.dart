@@ -16,6 +16,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _phoneCodeController = TextEditingController(text: '+251');
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -32,19 +33,40 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneCodeController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
+  String _normalizeLocalPhone(String raw, String phoneCode) {
+    var local = raw.trim().replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    if (local.startsWith('+')) {
+      return local;
+    }
+    if (local.startsWith('0') && phoneCode.isNotEmpty) {
+      local = local.substring(1);
+    }
+    return local;
+  }
+
   Future<void> _submit() async {
     ref.read(authProvider.notifier).clearError();
     if (!_formKey.currentState!.validate()) return;
 
+    var phoneCode = _phoneCodeController.text.trim();
+    if (phoneCode.isNotEmpty && !phoneCode.startsWith('+')) {
+      phoneCode = '+$phoneCode';
+    }
+
+    final phone = _normalizeLocalPhone(_phoneController.text, phoneCode);
+
     await ref.read(authProvider.notifier).register(
           name: _nameController.text.trim(),
-          phone: _phoneController.text.trim(),
+          phone: phone,
+          phoneCode: phoneCode,
+          country: 'Ethiopia',
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
@@ -90,20 +112,42 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   enabled: !authState.isLoading,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  decoration: AuthUiCommon.inputDecoration(context,
-                    labelText: 'Phone',
-                    hintText: '+2519...',
-                    prefixIcon: const Icon(
-                      Icons.phone_outlined,
-                      color: AuthUiCommon.primaryGreen,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 92,
+                      child: TextFormField(
+                        controller: _phoneCodeController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        textAlign: TextAlign.center,
+                        decoration: AuthUiCommon.inputDecoration(context,
+                          labelText: 'Code',
+                          hintText: '+251',
+                        ),
+                        enabled: !authState.isLoading,
+                      ),
                     ),
-                  ),
-                  validator: Validation.phone,
-                  enabled: !authState.isLoading,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        decoration: AuthUiCommon.inputDecoration(context,
+                          labelText: 'Phone',
+                          hintText: '912345678',
+                          prefixIcon: const Icon(
+                            Icons.phone_outlined,
+                            color: AuthUiCommon.primaryGreen,
+                          ),
+                        ),
+                        validator: Validation.phone,
+                        enabled: !authState.isLoading,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

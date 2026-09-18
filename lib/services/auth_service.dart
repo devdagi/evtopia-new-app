@@ -72,6 +72,8 @@ class AuthService {
     required String phone,
     required String email,
     required String password,
+    String? phoneCode,
+    String? country,
   }) async {
     try {
       final deviceKey = await FcmService.instance.currentToken();
@@ -83,6 +85,8 @@ class AuthService {
           'phone': phone,
           'email': email,
           'password': password,
+          if (phoneCode != null && phoneCode.isNotEmpty) 'phone_code': phoneCode,
+          if (country != null && country.isNotEmpty) 'country': country,
           if (deviceKey != null && deviceKey.isNotEmpty) 'device_key': deviceKey,
           'device_type': deviceType,
         },

@@ -200,6 +200,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String phone,
     required String email,
     required String password,
+    String? phoneCode,
+    String? country,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     final result = await _authService.register(
@@ -207,6 +209,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       phone: phone,
       email: email,
       password: password,
+      phoneCode: phoneCode,
+      country: country,
     );
     state = state.copyWith(isLoading: false);
     if (result.isSuccess &&
