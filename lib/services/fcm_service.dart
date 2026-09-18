@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -104,8 +105,10 @@ class FcmService {
         await syncTokenWithBackend();
       });
 
-      await syncTokenWithBackend();
+      // Mark ready before syncing — syncTokenWithBackend() calls _syncOnce() which
+      // would await initialize() again and deadlock if _initialized is still false.
       _initialized = true;
+      unawaited(syncTokenWithBackend());
     } catch (e) {
       if (kDebugMode) {
         debugPrint('FCM init failed: $e');
@@ -124,7 +127,10 @@ class FcmService {
       provisional: false,
     );
     if (Platform.isAndroid) {
-      await Permission.notification.request();
+      await Permission.notification.request().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => PermissionStatus.denied,
+      );
     }
     if (Platform.isIOS) {
       await _messaging.setForegroundNotificationPresentationOptions(
@@ -242,7 +248,12 @@ class FcmService {
   Future<bool> _syncOnce() async {
     if (!_initialized) {
       try {
-        await initialize();
+        // If init is already running, wait for it — do not call initialize() again.
+        if (_initializing != null) {
+          await _initializing;
+        } else {
+          await initialize();
+        }
       } catch (_) {
         return false;
       }

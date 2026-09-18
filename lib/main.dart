@@ -65,13 +65,14 @@ Future<void> main() async {
       }
     }
 
-    try {
-      await FcmService.instance.initialize();
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('FCM init failed: $e');
-      }
-    }
+    // Do not block runApp on FCM — init continues in background after first frame.
+    unawaited(
+      FcmService.instance.initialize().catchError((Object e) {
+        if (kDebugMode) {
+          debugPrint('FCM init failed: $e');
+        }
+      }),
+    );
 
     runApp(
       const ProviderScope(
