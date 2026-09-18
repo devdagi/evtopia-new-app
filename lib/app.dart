@@ -27,6 +27,7 @@ import 'widgets/auth_required.dart';
 import 'widgets/app_update_checker.dart';
 import 'widgets/connectivity_banner.dart';
 import 'providers/connectivity_provider.dart';
+import 'core/navigation/root_navigator.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/theme_provider.dart';
 
@@ -112,6 +113,7 @@ class EvtopiaApp extends ConsumerWidget {
 
     return ConnectivityAppWrapper(
       app: MaterialApp(
+        navigatorKey: rootNavigatorKey,
         title: 'Evtopia',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,

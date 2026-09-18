@@ -1,12 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/navigation/root_navigator.dart';
 import '../core/network/api_client.dart';
 import '../models/app_update_model.dart';
 import '../services/app_update_service.dart';
-import '../utils/safe_url.dart';
+import 'app_update_prompt.dart';
 
 final _appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(ApiClient()),
@@ -25,6 +27,7 @@ class AppUpdateChecker extends ConsumerStatefulWidget {
 class _AppUpdateCheckerState extends ConsumerState<AppUpdateChecker> {
   AppUpdateModel? _updateInfo;
   bool _dialogVisible = false;
+  bool _bannerDismissed = false;
 
   @override
   void initState() {
@@ -32,133 +35,107 @@ class _AppUpdateCheckerState extends ConsumerState<AppUpdateChecker> {
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_checkForUpdate()));
   }
 
+  BuildContext? get _dialogContext => rootNavigatorKey.currentContext;
+
   Future<void> _checkForUpdate() async {
     final update = await ref.read(_appUpdateServiceProvider).checkForUpdate();
-    if (!mounted || update == null || !update.updateAvailable) return;
-
-    setState(() => _updateInfo = update);
-
-    if (update.forceUpdate) {
-      await _showUpdateDialog(update);
+    if (!mounted || update == null || !update.updateAvailable) {
+      if (kDebugMode && update != null && !update.updateAvailable) {
+        debugPrint('App update check: already on latest (${update.currentVersion}).');
+      }
       return;
     }
 
+    setState(() => _updateInfo = update);
     await _showUpdateDialog(update);
   }
 
   Future<void> _showUpdateDialog(AppUpdateModel update) async {
     if (!mounted || _dialogVisible) return;
+
+    final dialogContext = _dialogContext;
+    if (dialogContext == null) {
+      if (kDebugMode) {
+        debugPrint('App update check: navigator not ready, retrying dialog...');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      if (_dialogContext == null) {
+        if (kDebugMode) {
+          debugPrint('App update check: could not show dialog (no navigator).');
+        }
+        return;
+      }
+      return _showUpdateDialog(update);
+    }
+
     _dialogVisible = true;
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: !update.forceUpdate,
-      builder: (dialogContext) {
-        final latestLabel = update.latestVersion != null
-            ? 'Version ${update.latestVersion}${update.latestBuild != null ? ' (${update.latestBuild})' : ''}'
-            : null;
-
-        return PopScope(
-          canPop: !update.forceUpdate,
-          child: AlertDialog(
-            icon: const Icon(Icons.system_update_alt_rounded),
-            title: const Text('Update This App'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(update.updateMessage),
-                if (latestLabel != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    latestLabel,
-                    style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(dialogContext).colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ],
-              ],
+    try {
+      await showGeneralDialog<void>(
+        context: dialogContext,
+        barrierDismissible: !update.forceUpdate,
+        barrierLabel: 'Dismiss update prompt',
+        barrierColor: Colors.black.withValues(alpha: 0.55),
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (builderContext, animation, secondaryAnimation) {
+          return PopScope(
+            canPop: !update.forceUpdate,
+            child: AppUpdatePrompt(
+              update: update,
+              onLater: update.forceUpdate
+                  ? null
+                  : () => Navigator.of(builderContext).pop(),
             ),
-            actions: [
-              if (!update.forceUpdate)
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Later'),
-                ),
-              FilledButton(
-                onPressed: () async {
-                  final storeUrl = update.storeUrl;
-                  if (storeUrl != null && storeUrl.isNotEmpty) {
-                    await launchAllowedUrl(storeUrl);
-                  }
-                  if (!update.forceUpdate && dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop();
-                  }
-                },
-                child: const Text('Update This App'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    if (mounted) {
-      setState(() => _dialogVisible = false);
+          );
+        },
+        transitionBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint('App update dialog failed: $e\n$st');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _dialogVisible = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final update = _updateInfo;
+    final showBanner = update != null &&
+        update.updateAvailable &&
+        !update.forceUpdate &&
+        !_dialogVisible &&
+        !_bannerDismissed;
 
     return Stack(
       children: [
         widget.child,
-        if (update != null &&
-            update.updateAvailable &&
-            !update.forceUpdate &&
-            !_dialogVisible)
+        if (showBanner)
           Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: SafeArea(
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(16),
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => _showUpdateDialog(update),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.system_update_alt_rounded,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Update this app',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => _showUpdateDialog(update),
-                          child: const Text('Update'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppUpdateBanner(
+              update: update,
+              onTap: () => _showUpdateDialog(update),
+              onDismiss: () => setState(() => _bannerDismissed = true),
             ),
           ),
       ],
