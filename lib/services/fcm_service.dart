@@ -180,6 +180,14 @@ class FcmService {
 
   Future<String?> currentToken() async {
     try {
+      if (Platform.isIOS) {
+        // FCM on iOS needs an APNs token first; without it getToken() returns null.
+        for (var attempt = 0; attempt < 5; attempt++) {
+          final apnsToken = await _messaging.getAPNSToken();
+          if (apnsToken != null && apnsToken.isNotEmpty) break;
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      }
       return await _messaging.getToken();
     } catch (_) {
       return null;

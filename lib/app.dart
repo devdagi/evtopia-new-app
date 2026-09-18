@@ -22,6 +22,7 @@ import 'screens/about_screen.dart';
 import 'screens/our_service_screen.dart';
 import 'screens/dealers_screen.dart';
 import 'screens/dealer_profile_screen.dart';
+import 'screens/apps_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
 import 'widgets/auth_required.dart';
 import 'widgets/app_update_checker.dart';
@@ -246,6 +247,11 @@ class EvtopiaApp extends ConsumerWidget {
               return MaterialPageRoute(
                 settings: settings,
                 builder: (_) => const AboutScreen(),
+              );
+            case '/apps':
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => const AppsScreen(),
               );
             case '/our-service':
               return MaterialPageRoute(

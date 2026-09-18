@@ -114,7 +114,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      appBar: (_currentIndex == 0 || _currentIndex == 1 || _currentIndex == 2)
+      appBar: (_currentIndex == 0 ||
+              _currentIndex == 1 ||
+              _currentIndex == 2 ||
+              _currentIndex == 3)
           ? null
           : AppBar(
               title: Text(_tabs[_currentIndex].label),

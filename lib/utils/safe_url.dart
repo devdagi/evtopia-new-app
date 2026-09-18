@@ -1,4 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../screens/in_app_web_screen.dart';
 
 /// Schemes allowed for in-app / external link launching.
 const Set<String> kAllowedUrlSchemes = {
@@ -41,4 +44,29 @@ Future<bool> launchAllowedUri(
   if (!isAllowedUri(uri)) return false;
   if (!await canLaunchUrl(uri)) return false;
   return launchUrl(uri, mode: mode);
+}
+
+/// Opens web links inside the app; phone/email links still use the system handler.
+Future<bool> openLinkInApp(
+  BuildContext context,
+  String url, {
+  String? title,
+}) async {
+  final uri = parseAllowedUrl(url);
+  if (uri == null) return false;
+
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'http' || scheme == 'https') {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => InAppWebScreen(
+          url: uri.toString(),
+          title: title,
+        ),
+      ),
+    );
+    return true;
+  }
+
+  return launchAllowedUri(uri);
 }

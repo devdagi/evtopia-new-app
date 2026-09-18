@@ -41,6 +41,7 @@ class ApiConstants {
       '/api/dealers/$slug/inventory/$inventorySlug';
   static const String contactUsPath = '/api/contact-us';
   static const String appVersionCheckPath = '/api/app-version-check';
+  static const String mobileAppsPath = '/api/mobile-apps';
 
   // Notifications (backend: user_id query param)
   static const String mobileNotificationsPath = '/api/mobile-notifications';
