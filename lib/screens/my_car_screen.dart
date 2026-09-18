@@ -9,6 +9,7 @@ import '../models/my_car_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
+import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/safe_url.dart';
@@ -365,6 +366,13 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     );
   }
 
+  Future<void> _refreshNotifications() async {
+    final userId = ref.read(authProvider).user?.id;
+    if (userId != null && userId > 0) {
+      await ref.read(notificationProvider.notifier).refreshUnreadCount(userId);
+    }
+  }
+
   Future<void> _handleTransferResponse(int transferId, String action) async {
     try {
       final success = await ref.read(myCarServiceProvider).respondTransferRequest(
@@ -372,6 +380,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
             action: action,
           );
       ref.invalidate(myCarProvider);
+      await _refreshNotifications();
       if (mounted && success) {
         final message = action == 'accept'
             ? 'EV Transfer Accepted! Vehicle & scan history added to your garage.'
@@ -2990,6 +2999,10 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
       if (success && mounted) {
         Navigator.pop(context);
         ref.invalidate(myCarProvider);
+        final userId = ref.read(authProvider).user?.id;
+        if (userId != null && userId > 0) {
+          await ref.read(notificationProvider.notifier).refreshUnreadCount(userId);
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Row(
