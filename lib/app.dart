@@ -24,6 +24,7 @@ import 'screens/dealers_screen.dart';
 import 'screens/dealer_profile_screen.dart';
 import 'package:connectivity_wrapper/connectivity_wrapper.dart';
 import 'widgets/auth_required.dart';
+import 'widgets/app_update_checker.dart';
 import 'widgets/connectivity_banner.dart';
 import 'providers/connectivity_provider.dart';
 import 'core/theme/app_theme.dart';
@@ -119,34 +120,36 @@ class EvtopiaApp extends ConsumerWidget {
         initialRoute: '/',
         builder: (context, child) {
           final isConnected = ref.watch(connectivityProvider);
-          return Stack(
-            children: [
-              child!,
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
-                  transitionBuilder: (Widget child, Animation<double> animation) {
-                    return SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, -1),
-                        end: Offset.zero,
-                      ).animate(CurvedAnimation(
-                        parent: animation,
-                        curve: Curves.easeOutBack,
-                        reverseCurve: Curves.easeInBack,
-                      )),
-                      child: child,
-                    );
-                  },
-                  child: !isConnected
-                      ? const ConnectivityBanner(key: ValueKey('offline_banner'))
-                      : const SizedBox.shrink(key: ValueKey('online_placeholder')),
+          return AppUpdateChecker(
+            child: Stack(
+              children: [
+                child!,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 400),
+                    transitionBuilder: (Widget child, Animation<double> animation) {
+                      return SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, -1),
+                          end: Offset.zero,
+                        ).animate(CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOutBack,
+                          reverseCurve: Curves.easeInBack,
+                        )),
+                        child: child,
+                      );
+                    },
+                    child: !isConnected
+                        ? const ConnectivityBanner(key: ValueKey('offline_banner'))
+                        : const SizedBox.shrink(key: ValueKey('online_placeholder')),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
         onGenerateRoute: (settings) {

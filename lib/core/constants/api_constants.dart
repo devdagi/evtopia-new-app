@@ -40,6 +40,7 @@ class ApiConstants {
   static String dealerInventoryShowPath(String slug, String inventorySlug) =>
       '/api/dealers/$slug/inventory/$inventorySlug';
   static const String contactUsPath = '/api/contact-us';
+  static const String appVersionCheckPath = '/api/app-version-check';
 
   // Notifications (backend: user_id query param)
   static const String mobileNotificationsPath = '/api/mobile-notifications';
