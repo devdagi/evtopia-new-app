@@ -1,7 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../models/user_model.dart';
@@ -18,7 +19,32 @@ import 'legal_page_screen.dart';
 double _mainShellBottomInset(BuildContext context) =>
     MediaQuery.paddingOf(context).bottom + 96;
 
-/// Profile tab — modern, polished account hub with Evtopia brand styling.
+// ─────────────────────────── Design tokens ───────────────────────────
+
+const _kGreen300 = Color(0xFF4ADE80);
+const _kRed = Color(0xFFE5484D);
+const _kAmber = Color(0xFFE2A21B);
+
+/// Soft monochrome palette with Evtopia green as the only accent
+/// (same look as the My EV page). Follows the app's light / dark theme.
+class _Palette {
+  _Palette(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
+
+  final bool isDark;
+
+  Color get bg => isDark ? const Color(0xFF0E1114) : const Color(0xFFEEF0F2);
+  Color get card => isDark ? const Color(0xFF171B20) : const Color(0xFFF8F9FA);
+  Color get cardAlt => isDark ? const Color(0xFF20262C) : const Color(0xFFE4E7EA);
+  Color get sheet => isDark ? const Color(0xFF171B20) : Colors.white;
+  Color get divider => isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE6E9EC);
+  Color get text => isDark ? Colors.white : const Color(0xFF111418);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.38) : const Color(0xFF98A1AB);
+  Color get accent => isDark ? _kGreen300 : const Color(0xFF16A05A);
+  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+}
+
+/// Profile tab — account hub.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -33,6 +59,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
+    final p = _Palette(context);
 
     if (user != null && !_notificationCountRefreshed) {
       _notificationCountRefreshed = true;
@@ -42,12 +69,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
 
     if (authState.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: p.bg,
+        body: Center(child: CircularProgressIndicator(color: p.accent, strokeWidth: 2.5)),
+      );
     }
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: user == null ? _GuestProfile(onLogin: _goLogin) : _AuthenticatedProfile(user: user),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: p.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          bottom: false,
+          child: user == null ? _GuestProfile(onLogin: _goLogin) : _AuthenticatedProfile(user: user),
+        ),
+      ),
     );
   }
 
@@ -56,6 +92,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
+// ─────────────────────────── Signed-in ───────────────────────────
+
 class _AuthenticatedProfile extends ConsumerWidget {
   const _AuthenticatedProfile({required this.user});
 
@@ -63,65 +101,131 @@ class _AuthenticatedProfile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final p = _Palette(context);
     final unread = ref.watch(notificationProvider).unreadCount;
     final themePref = ref.watch(themePreferenceProvider);
-    final isDark = theme.brightness == Brightness.dark;
+    final name = user.name.isNotEmpty ? user.name : 'Evtopia Member';
+    final subtitle = user.phone?.isNotEmpty == true ? user.phone! : user.email;
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(
-          child: _ProfileHero(
-            name: user.name.isNotEmpty ? user.name : 'Evtopia Member',
-            subtitle: user.phone?.isNotEmpty == true ? user.phone! : user.email,
-            profilePhoto: user.profilePhoto,
-            verified: user.emailVerified,
-            onEdit: () => Navigator.of(context).pushNamed('/edit-profile'),
+          child: _Header(
+            title: 'Account',
+            unread: unread,
+            onNotifications: () => Navigator.of(context).pushNamed('/notifications'),
           ),
         ),
 
-        // Quick Hub Row (My Ev, Liked EVs, Notifications)
+        // Membership card
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           sliver: SliverToBoxAdapter(
-            child: _QuickHubBar(
-              unreadCount: unread,
-              onMyCar: () => Navigator.of(context).pushNamed('/my-car'),
-              onLikedEvs: () => Navigator.of(context).pushNamed('/liked-evs'),
-              onNotifications: () => Navigator.of(context).pushNamed('/notifications'),
-            ),
+            child: _MemberCard(
+              name: name,
+              subtitle: subtitle,
+              profilePhoto: user.profilePhoto,
+              verified: user.emailVerified,
+              onEdit: () => Navigator.of(context).pushNamed('/edit-profile'),
+              onVerify: () => Navigator.of(context).pushNamed('/verify-email'),
+            ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, curve: Curves.easeOutCubic),
           ),
         ),
 
-        // Shortcuts Section
+        // Quick actions (2 x 2)
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           sliver: SliverToBoxAdapter(
-            child: _MenuCard(
-              title: 'EXPLORE & SERVICES',
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionTile(
+                        icon: Icons.garage_rounded,
+                        title: 'My EV',
+                        caption: 'Car, battery & reports',
+                        highlight: true,
+                        onTap: () => Navigator.of(context).pushNamed('/my-car'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionTile(
+                        icon: Icons.favorite_rounded,
+                        title: 'Saved EVs',
+                        caption: 'Your favorites',
+                        onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionTile(
+                        icon: Icons.notifications_rounded,
+                        title: 'Alerts',
+                        caption: unread > 0 ? '$unread unread' : 'All caught up',
+                        badge: unread,
+                        onTap: () => Navigator.of(context).pushNamed('/notifications'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionTile(
+                        icon: Icons.build_rounded,
+                        title: 'Services',
+                        caption: 'Book a check-up',
+                        onTap: () => Navigator.of(context).pushNamed('/our-service'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ).animate().fadeIn(delay: 80.ms, duration: 350.ms).slideY(begin: 0.06, curve: Curves.easeOutCubic),
+          ),
+        ),
+
+        // Sell your EV
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: _SellCarPromo(onTap: () => Navigator.of(context).pushNamed('/post-car'))
+                .animate()
+                .fadeIn(delay: 120.ms, duration: 350.ms),
+          ),
+        ),
+
+        // Explore
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: _MenuSection(
+              title: 'Explore',
               children: [
                 _MenuTile(
-                  icon: Icons.garage_rounded,
-                  title: 'My Ev',
-                  subtitle: 'Manage your registered EV details',
+                  icon: Icons.garage_outlined,
+                  title: 'My EV',
+                  subtitle: 'Your car, battery health and reports',
                   onTap: () => Navigator.of(context).pushNamed('/my-car'),
                 ),
                 _MenuTile(
-                  icon: Icons.favorite_rounded,
+                  icon: Icons.favorite_border_rounded,
                   title: 'Liked EVs',
                   subtitle: 'Saved listings and favorites',
-                  iconColor: const Color(0xFFE53935),
                   onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
                 ),
                 _MenuTile(
-                  icon: Icons.storefront_rounded,
+                  icon: Icons.storefront_outlined,
                   title: 'Dealers & Showrooms',
                   subtitle: 'Browse EV dealerships and showrooms',
                   onTap: () => Navigator.of(context).pushNamed('/dealers'),
                 ),
                 _MenuTile(
-                  icon: Icons.build_circle_rounded,
+                  icon: Icons.build_circle_outlined,
                   title: 'EV Services',
                   subtitle: 'Book vehicle diagnostics and service',
                   onTap: () => Navigator.of(context).pushNamed('/our-service'),
@@ -131,52 +235,41 @@ class _AuthenticatedProfile extends ConsumerWidget {
                   title: 'Ecosystem Apps',
                   subtitle: 'Companion tools and charging apps',
                   onTap: () => Navigator.of(context).pushNamed('/apps'),
-                  showDivider: false,
                 ),
               ],
             ),
           ),
         ),
 
-        // Sell Your EV Promotional Banner
+        // Account
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
           sliver: SliverToBoxAdapter(
-            child: _SellCarPromo(
-              onTap: () => Navigator.of(context).pushNamed('/post-car'),
-            ),
-          ),
-        ),
-
-        // Account Management Section
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-          sliver: SliverToBoxAdapter(
-            child: _MenuCard(
-              title: 'ACCOUNT',
+            child: _MenuSection(
+              title: 'Account',
               children: [
                 _MenuTile(
-                  icon: Icons.person_rounded,
+                  icon: Icons.person_outline_rounded,
                   title: 'Edit Profile',
-                  subtitle: 'Update personal details, country and phone',
+                  subtitle: 'Personal details, country and phone',
                   onTap: () => Navigator.of(context).pushNamed('/edit-profile'),
                 ),
                 if (!user.emailVerified)
                   _MenuTile(
-                    icon: Icons.mark_email_unread_rounded,
+                    icon: Icons.mark_email_unread_outlined,
                     title: 'Verify Email',
                     subtitle: 'Secure your account',
-                    iconColor: Colors.orange.shade800,
+                    tint: _kAmber,
                     badge: 'Action needed',
-                    badgeColor: Colors.orange.shade800,
+                    badgeColor: _kAmber,
                     onTap: () => Navigator.of(context).pushNamed('/verify-email'),
                   ),
                 _MenuTile(
-                  icon: Icons.notifications_rounded,
+                  icon: Icons.notifications_none_rounded,
                   title: 'Notifications',
                   subtitle: unread > 0 ? '$unread unread updates' : 'Alerts and updates',
                   badge: unread > 0 ? (unread > 99 ? '99+' : '$unread') : null,
-                  badgeColor: theme.colorScheme.error,
+                  badgeColor: _kRed,
                   onTap: () => Navigator.of(context).pushNamed('/notifications'),
                 ),
                 _MenuTile(
@@ -184,19 +277,18 @@ class _AuthenticatedProfile extends ConsumerWidget {
                   title: 'Appearance',
                   subtitle: themePref.label,
                   onTap: () => showThemePickerSheet(context, ref),
-                  showDivider: false,
                 ),
               ],
             ),
           ),
         ),
 
-        // Support & Info Section
+        // Support
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
           sliver: SliverToBoxAdapter(
-            child: _MenuCard(
-              title: 'SUPPORT',
+            child: _MenuSection(
+              title: 'Support',
               children: [
                 _MenuTile(
                   icon: Icons.help_outline_rounded,
@@ -225,7 +317,6 @@ class _AuthenticatedProfile extends ConsumerWidget {
                 _MenuTile(
                   icon: Icons.privacy_tip_outlined,
                   title: 'Privacy Policy',
-                  showDivider: false,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const LegalPageScreen(
@@ -240,104 +331,62 @@ class _AuthenticatedProfile extends ConsumerWidget {
           ),
         ),
 
-        // Logout Button
+        // Log out
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
           sliver: SliverToBoxAdapter(
-            child: InkWell(
-              onTap: () async {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    title: const Text('Log out of Evtopia?'),
-                    content: const Text('Are you sure you want to log out of your account?'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: theme.colorScheme.error,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text('Log Out'),
-                      ),
-                    ],
-                  ),
-                );
-
-                if (confirm == true) {
-                  await ref.read(authProvider.notifier).logout();
-                  if (context.mounted) {
-                    Navigator.of(context).pushReplacementNamed('/login');
-                  }
-                }
-              },
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? theme.colorScheme.error.withValues(alpha: 0.1)
-                      : theme.colorScheme.error.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: theme.colorScheme.error.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.logout_rounded,
-                      size: 19,
-                      color: theme.colorScheme.error,
-                    ),
-                    const Gap(8),
-                    Text(
-                      'Log Out',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: _LogoutButton(onTap: () => _confirmLogout(context, ref)),
           ),
         ),
 
-        // Version Info
-        SliverToBoxAdapter(
-          child: FutureBuilder<PackageInfo>(
-            future: PackageInfo.fromPlatform(),
-            builder: (context, snapshot) {
-              final version = snapshot.data?.version;
-              return Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 8),
-                child: Center(
-                  child: Text(
-                    version != null ? 'Evtopia v$version' : 'Evtopia',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
+        // Version
+        SliverToBoxAdapter(child: _VersionLabel(color: p.faint)),
 
         SliverToBoxAdapter(
           child: SizedBox(height: _mainShellBottomInset(context)),
         ),
       ],
     );
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final p = _Palette(context);
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.sheet,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text('Log out of Evtopia?', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+        content: Text(
+          'Are you sure you want to log out of your account?',
+          style: TextStyle(color: p.muted, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            style: TextButton.styleFrom(foregroundColor: p.text),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _kRed,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await ref.read(authProvider.notifier).logout();
+      if (context.mounted) {
+        Navigator.of(context).pushReplacementNamed('/login');
+      }
+    }
   }
 
   Future<void> _launchHelpEmail(BuildContext context) async {
@@ -358,393 +407,559 @@ class _AuthenticatedProfile extends ConsumerWidget {
   }
 }
 
-/// Rich, clean Evtopia Green Hero Banner (elegant, without neon flash)
-class _ProfileHero extends StatelessWidget {
-  const _ProfileHero({
+// ─────────────────────────── Header ───────────────────────────
+
+class _Header extends StatelessWidget {
+  const _Header({required this.title, this.unread = 0, this.onNotifications, this.onEdit});
+
+  final String title;
+  final int unread;
+  final VoidCallback? onNotifications;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 14, 20, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(color: p.text, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.6),
+            ),
+          ),
+          if (onNotifications != null)
+            _SquareButton(
+              icon: Icons.notifications_none_rounded,
+              tooltip: 'Notifications',
+              badge: unread,
+              onTap: onNotifications!,
+            ),
+          if (onEdit != null) ...[
+            const SizedBox(width: 10),
+            _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit profile', onTap: onEdit!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SquareButton extends StatelessWidget {
+  const _SquareButton({required this.icon, required this.tooltip, required this.onTap, this.badge = 0});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Tooltip(
+      message: tooltip,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: p.card,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 22, color: p.text)),
+            ),
+          ),
+          if (badge > 0)
+            Positioned(top: -3, right: -3, child: IgnorePointer(child: _CountBadge(count: badge))),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: _kRed,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: p.bg, width: 2),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.2),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Membership card ───────────────────────────
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name, this.profilePhoto, this.isGuest = false, this.size = 60});
+
+  final String name;
+  final String? profilePhoto;
+  final bool isGuest;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto = !isGuest && profilePhoto != null && profilePhoto!.isNotEmpty;
+
+    Widget child;
+    if (hasPhoto) {
+      child = CachedNetworkImage(
+        imageUrl: imageUrl(profilePhoto!),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        placeholder: (_, __) => Container(color: Colors.white.withValues(alpha: 0.2)),
+        errorWidget: (_, __, ___) => _initial(),
+      );
+    } else if (isGuest) {
+      child = Container(
+        color: Colors.white,
+        padding: EdgeInsets.all(size * 0.12),
+        child: Image.asset(
+          kEvtopiaLogoAsset,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(Icons.person_rounded, size: size * 0.5, color: _kCardDeep),
+        ),
+      );
+    } else {
+      child = _initial();
+    }
+
+    return Container(
+      width: size + 6,
+      height: size + 6,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.35),
+      ),
+      child: ClipOval(child: SizedBox(width: size, height: size, child: child)),
+    );
+  }
+
+  Widget _initial() => Container(
+        color: Colors.white,
+        alignment: Alignment.center,
+        child: Text(
+          name.isNotEmpty ? name[0].toUpperCase() : '?',
+          style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: _kCardDeep),
+        ),
+      );
+}
+
+const _kCardDeep = Color(0xFF0B3D24);
+const _kCardMid = Color(0xFF13693D);
+const _kCardBright = Color(0xFF1FA45F);
+
+/// Green, wallet-style membership card at the top of the profile.
+class _MemberCard extends StatelessWidget {
+  const _MemberCard({
     required this.name,
     required this.subtitle,
+    required this.verified,
+    required this.onEdit,
+    this.onVerify,
     this.profilePhoto,
-    this.verified = false,
-    this.isGuest = false,
-    this.onEdit,
+    this.guest = false,
   });
 
   final String name;
   final String subtitle;
   final String? profilePhoto;
   final bool verified;
-  final bool isGuest;
-  final VoidCallback? onEdit;
-
-  static const _deepGreen = Color(0xFF1B5E20);
-  static const _primaryGreen = Color(0xFF2E7D32);
+  final bool guest;
+  final VoidCallback onEdit;
+  final VoidCallback? onVerify;
 
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.paddingOf(context).top;
+    final p = _Palette(context);
 
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20, topPadding + 14, 20, 24),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_deepGreen, _primaryGreen],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: _kCardMid.withValues(alpha: p.isDark ? 0.25 : 0.28),
+            blurRadius: 28,
+            offset: const Offset(0, 14),
+          ),
+        ],
       ),
-      child: Column(
-        children: [
-          // Top row with title and Edit button
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_kCardDeep, _kCardMid, _kCardBright],
+              stops: [0, 0.55, 1],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Stack(
             children: [
-              const Text(
-                'My Profile',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
+              // decorative rings
+              Positioned(
+                right: -60,
+                top: -70,
+                child: _Ring(size: 220, alpha: 0.10),
+              ),
+              Positioned(
+                right: 30,
+                top: -30,
+                child: _Ring(size: 120, alpha: 0.08),
+              ),
+              Positioned(
+                right: 16,
+                bottom: 12,
+                child: Icon(Icons.bolt_rounded, size: 76, color: Colors.white.withValues(alpha: 0.07)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // top line
+                    Row(
+                      children: [
+                        Text(
+                          'EVTOPIA',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 3,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          guest ? 'GUEST' : 'MEMBER',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        _Avatar(name: name, profilePhoto: profilePhoto, isGuest: guest, size: 58),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.3,
+                                      ),
+                                    ),
+                                  ),
+                                  if (verified) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.verified_rounded, color: Colors.white, size: 18),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13, height: 1.3),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        if (!guest)
+                          Flexible(child: _CardChip(verified: verified, onVerify: verified ? null : onVerify)),
+                        if (!guest) const Spacer(),
+                        if (guest)
+                          Expanded(child: _CardButton(label: 'Sign in', icon: Icons.login_rounded, onTap: onEdit, filled: true))
+                        else
+                          _CardButton(label: 'Edit profile', icon: Icons.edit_rounded, onTap: onEdit),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              if (!isGuest && onEdit != null)
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: onEdit,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.edit_rounded, size: 14, color: Colors.white),
-                          Gap(6),
-                          Text(
-                            'Edit',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
-          const Gap(18),
-
-          // Clean Profile Photo with white circle border
-          Center(
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: CircleAvatar(
-                    radius: 46,
-                    backgroundColor: _primaryGreen.withValues(alpha: 0.15),
-                    backgroundImage: !isGuest &&
-                            profilePhoto != null &&
-                            profilePhoto!.isNotEmpty
-                        ? CachedNetworkImageProvider(imageUrl(profilePhoto!))
-                        : null,
-                    child: isGuest ||
-                            profilePhoto == null ||
-                            profilePhoto!.isEmpty
-                        ? (isGuest
-                            ? ClipOval(
-                                child: Image.asset(
-                                  kEvtopiaLogoAsset,
-                                  width: 92,
-                                  height: 92,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(
-                                    Icons.person_rounded,
-                                    size: 46,
-                                    color: _primaryGreen,
-                                  ),
-                                ),
-                              )
-                            : Text(
-                                name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                style: const TextStyle(
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.w800,
-                                  color: _primaryGreen,
-                                ),
-                              ))
-                        : null,
-                  ),
-                ),
-
-                // Verified Badge
-                if (verified)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.verified_rounded,
-                        color: Color(0xFF10B981),
-                        size: 20,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const Gap(14),
-
-          // Name
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const Gap(3),
-
-          // Subtitle
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const Gap(10),
-
-          // Status Badge Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.25),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isGuest
-                      ? Icons.explore_rounded
-                      : (verified ? Icons.check_circle_rounded : Icons.schedule_rounded),
-                  size: 13,
-                  color: Colors.white,
-                ),
-                const Gap(6),
-                Text(
-                  isGuest
-                      ? 'Guest Explorer'
-                      : (verified ? 'Verified Member' : 'Email Unverified'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Clean, elevated Quick Actions Hub Bar
-class _QuickHubBar extends StatelessWidget {
-  const _QuickHubBar({
-    required this.unreadCount,
-    required this.onMyCar,
-    required this.onLikedEvs,
-    required this.onNotifications,
-  });
+class _Ring extends StatelessWidget {
+  const _Ring({required this.size, required this.alpha});
 
-  final int unreadCount;
-  final VoidCallback onMyCar;
-  final VoidCallback onLikedEvs;
-  final VoidCallback onNotifications;
-
-  static const _primaryGreen = Color(0xFF2E7D32);
+  final double size;
+  final double alpha;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: isDark ? 0.3 : 0.45),
-        ),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _QuickHubItem(
-              icon: Icons.garage_rounded,
-              label: 'My Ev',
-              iconColor: _primaryGreen,
-              onTap: onMyCar,
-            ),
-          ),
-          Container(
-            height: 32,
-            width: 1,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-          Expanded(
-            child: _QuickHubItem(
-              icon: Icons.favorite_rounded,
-              label: 'Saved EVs',
-              iconColor: const Color(0xFFE53935),
-              onTap: onLikedEvs,
-            ),
-          ),
-          Container(
-            height: 32,
-            width: 1,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-          Expanded(
-            child: _QuickHubItem(
-              icon: Icons.notifications_rounded,
-              label: 'Alerts',
-              iconColor: const Color(0xFF1E88E5),
-              badgeCount: unreadCount,
-              onTap: onNotifications,
-            ),
-          ),
-        ],
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withValues(alpha: alpha), width: 18),
       ),
     );
   }
 }
 
-class _QuickHubItem extends StatelessWidget {
-  const _QuickHubItem({
+class _CardChip extends StatelessWidget {
+  const _CardChip({required this.verified, this.onVerify});
+
+  final bool verified;
+  final VoidCallback? onVerify;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: verified ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFFFD27A).withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            verified ? Icons.check_circle_rounded : Icons.mark_email_unread_rounded,
+            size: 14,
+            color: verified ? Colors.white : const Color(0xFF5A3A00),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              verified ? 'Verified member' : 'Verify email',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: verified ? Colors.white : const Color(0xFF5A3A00),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onVerify == null) return chip;
+    return GestureDetector(onTap: onVerify, behavior: HitTestBehavior.opaque, child: chip);
+  }
+}
+
+class _CardButton extends StatelessWidget {
+  const _CardButton({required this.label, required this.icon, required this.onTap, this.filled = false});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = filled ? _kCardDeep : Colors.white;
+    return Material(
+      color: filled ? Colors.white : Colors.white.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: filled ? 13 : 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(color: fg, fontSize: filled ? 14.5 : 12.5, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Quick actions ───────────────────────────
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
     required this.icon,
-    required this.label,
-    required this.iconColor,
+    required this.title,
+    required this.caption,
     required this.onTap,
-    this.badgeCount,
+    this.highlight = false,
+    this.badge = 0,
   });
 
   final IconData icon;
-  final String label;
-  final Color iconColor;
+  final String title;
+  final String caption;
   final VoidCallback onTap;
-  final int? badgeCount;
+  final bool highlight;
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = _Palette(context);
+    final bg = highlight ? p.accent.withValues(alpha: p.isDark ? 0.16 : 0.12) : p.card;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: highlight ? p.accent : p.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, size: 21, color: highlight ? p.onAccent : p.accent),
                   ),
-                  child: Icon(icon, color: iconColor, size: 21),
-                ),
-                if (badgeCount != null && badgeCount! > 0)
-                  Positioned(
-                    top: -4,
-                    right: -4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.error,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                      child: Text(
-                        badgeCount! > 99 ? '99+' : '$badgeCount',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
+                  const Spacer(),
+                  if (badge > 0)
+                    _CountBadge(count: badge)
+                  else
+                    Icon(Icons.arrow_outward_rounded, size: 17, color: p.faint),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: p.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Sell banner ───────────────────────────
+
+class _SellCarPromo extends StatelessWidget {
+  const _SellCarPromo({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final bg = p.isDark ? const Color(0xFF1B2229) : const Color(0xFF14191F);
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -24,
+              bottom: -30,
+              child: Icon(
+                Icons.directions_car_filled_rounded,
+                size: 130,
+                color: Colors.white.withValues(alpha: 0.06),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Sell your EV',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'List your vehicle and reach buyers',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 13),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-            const Gap(6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.1,
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: const BoxDecoration(color: _kGreen300, shape: BoxShape.circle),
+                    child: const Icon(Icons.add_rounded, color: Color(0xFF04140A), size: 26),
+                  ),
+                ],
               ),
             ),
           ],
@@ -754,166 +969,40 @@ class _QuickHubItem extends StatelessWidget {
   }
 }
 
-/// Branded Evtopia Sell Your EV Banner
-class _SellCarPromo extends StatelessWidget {
-  const _SellCarPromo({required this.onTap});
+// ─────────────────────────── Menu ───────────────────────────
 
-  final VoidCallback onTap;
-
-  static const _deepGreen = Color(0xFF1B5E20);
-  static const _primaryGreen = Color(0xFF2E7D32);
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Ink(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [_deepGreen, _primaryGreen],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.directions_car_filled_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-              const Gap(14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sell your EV',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    Gap(2),
-                    Text(
-                      'List your vehicle and reach buyers',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Post Ad',
-                      style: TextStyle(
-                        color: _deepGreen,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                    Gap(4),
-                    Icon(Icons.arrow_forward_rounded, size: 13, color: _deepGreen),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuCard extends StatelessWidget {
-  const _MenuCard({
-    required this.title,
-    required this.children,
-  });
+class _MenuSection extends StatelessWidget {
+  const _MenuSection({required this.title, required this.children});
 
   final String title;
   final List<_MenuTile> children;
 
-  static const _primaryGreen = Color(0xFF2E7D32);
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final p = _Palette(context);
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      rows.add(children[i]);
+      if (i < children.length - 1) {
+        rows.add(Divider(height: 1, thickness: 1, indent: 68, endIndent: 16, color: p.divider));
+      }
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Row(
-            children: [
-              Container(
-                width: 3,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: _primaryGreen,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const Gap(6),
-              Text(
-                title,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.9,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-                ),
-              ),
-            ],
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            title,
+            style: TextStyle(color: p.text, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.2),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: isDark ? 0.3 : 0.45),
-            ),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Column(children: children),
-          ),
+        Material(
+          color: p.card,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: rows),
         ),
       ],
     );
@@ -924,12 +1013,11 @@ class _MenuTile extends StatelessWidget {
   const _MenuTile({
     required this.icon,
     required this.title,
+    required this.onTap,
     this.subtitle,
     this.badge,
     this.badgeColor,
-    this.iconColor,
-    required this.onTap,
-    this.showDivider = true,
+    this.tint,
   });
 
   final IconData icon;
@@ -937,188 +1025,158 @@ class _MenuTile extends StatelessWidget {
   final String? subtitle;
   final String? badge;
   final Color? badgeColor;
-  final Color? iconColor;
+  final Color? tint;
   final VoidCallback onTap;
-  final bool showDivider;
-
-  static const _primaryGreen = Color(0xFF2E7D32);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = iconColor ?? _primaryGreen;
+    final p = _Palette(context);
+    final color = tint ?? p.accent;
 
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-              child: Row(
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(icon, color: color, size: 20),
+                  Text(
+                    title,
+                    style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.1),
                   ),
-                  const Gap(14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.1,
-                          ),
-                        ),
-                        if (subtitle != null) ...[
-                          const Gap(2),
-                          Text(
-                            subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (badge != null) ...[
-                    Container(
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: badgeColor ?? theme.colorScheme.error,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.muted, fontSize: 12.5),
                     ),
                   ],
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
-                    size: 19,
-                  ),
                 ],
               ),
             ),
-          ),
+            if (badge != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor ?? _kRed,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  badge!,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, color: p.faint, size: 20),
+          ],
         ),
-        if (showDivider)
-          Divider(
-            height: 1,
-            indent: 68,
-            endIndent: 16,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-          ),
-      ],
+      ),
     );
   }
 }
+
+class _LogoutButton extends StatelessWidget {
+  const _LogoutButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: _kRed,
+          side: BorderSide(color: _kRed.withValues(alpha: 0.4)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+        icon: const Icon(Icons.logout_rounded, size: 20),
+        label: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+      ),
+    );
+  }
+}
+
+class _VersionLabel extends StatelessWidget {
+  const _VersionLabel({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snapshot) {
+        final version = snapshot.data?.version;
+        return Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Center(
+            child: Text(
+              version != null ? 'Evtopia v$version' : 'Evtopia',
+              style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─────────────────────────── Guest ───────────────────────────
 
 class _GuestProfile extends StatelessWidget {
   const _GuestProfile({required this.onLogin});
 
   final VoidCallback onLogin;
 
-  static const _primaryGreen = Color(0xFF2E7D32);
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final p = _Palette(context);
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        const SliverToBoxAdapter(
-          child: _ProfileHero(
-            name: 'Welcome to Evtopia',
-            subtitle: 'Sign in to access your saved garage and listings',
-            isGuest: true,
+        const SliverToBoxAdapter(child: _Header(title: 'Account')),
+
+        // Welcome card + sign in
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: _MemberCard(
+              name: 'Welcome to Evtopia',
+              subtitle: 'Sign in to save EVs, manage your car and book services',
+              verified: false,
+              guest: true,
+              onEdit: onLogin,
+            ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, curve: Curves.easeOutCubic),
           ),
         ),
 
-        // Sign in Card
+        // Explore
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
           sliver: SliverToBoxAdapter(
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: _primaryGreen.withValues(alpha: 0.2),
-                ),
-                boxShadow: isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-              ),
-              child: Column(
-                children: [
-                  const Text(
-                    'Unlock Full EV Experience',
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const Gap(6),
-                  Text(
-                    'Sign in to manage your vehicles, book maintenance services, and save your preferred listings.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.35,
-                    ),
-                  ),
-                  const Gap(16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: onLogin,
-                      style: AuthUiCommon.primaryButtonStyle(),
-                      child: const Text('Sign in'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Explore Menu
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-          sliver: SliverToBoxAdapter(
-            child: _MenuCard(
-              title: 'EXPLORE',
+            child: _MenuSection(
+              title: 'Explore',
               children: [
                 _MenuTile(
                   icon: Icons.apps_rounded,
@@ -1147,7 +1205,6 @@ class _GuestProfile extends StatelessWidget {
                 _MenuTile(
                   icon: Icons.privacy_tip_outlined,
                   title: 'Privacy Policy',
-                  showDivider: false,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const LegalPageScreen(
@@ -1164,13 +1221,11 @@ class _GuestProfile extends StatelessWidget {
 
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(top: 32, bottom: 8),
+            padding: const EdgeInsets.only(top: 28, bottom: 8),
             child: Text(
               'Browse EVs, compare specs, and explore dealers freely',
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
+              style: TextStyle(color: p.faint, fontSize: 12),
             ),
           ),
         ),
