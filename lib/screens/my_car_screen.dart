@@ -82,7 +82,7 @@ class _BatteryStatus {
       return _BatteryStatus._(null, p.faint, 'Not measured', 'Book a check-up to measure it.');
     }
     final when = _monthDayYear(date);
-    final body = when.isEmpty ? 'From your latest check-up.' : 'Checked $when.';
+    final body = when.isEmpty ? 'From your latest check-up.' : 'Until $when';
     if (percent >= 90) return _BatteryStatus._(percent, p.accent, 'Excellent', body);
     if (percent >= 80) return _BatteryStatus._(percent, p.accent, 'Good', body);
     if (percent >= 70) return _BatteryStatus._(percent, const Color(0xFFE2A21B), 'Fair', body);
