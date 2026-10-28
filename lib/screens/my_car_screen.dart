@@ -68,28 +68,25 @@ String _monthDayYear(String? raw) {
   return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
 }
 
-/// Status of the next service.
-class _ServiceStatus {
-  _ServiceStatus._(this.days, this.color, this.title, this.body);
+/// Battery state-of-health band.
+class _BatteryStatus {
+  _BatteryStatus._(this.percent, this.color, this.title, this.body);
 
-  final int? days; // null = no date
+  final int? percent; // null = not measured (N/A)
   final Color color;
   final String title;
   final String body;
 
-  static _ServiceStatus of(String? serviceDate, _Palette p) {
-    final dt = (serviceDate == null || serviceDate.isEmpty) ? null : DateTime.tryParse(serviceDate);
-    if (dt == null) {
-      return _ServiceStatus._(null, p.faint, 'Not scheduled', 'Book a check-up to set your next service.');
+  static _BatteryStatus of(int? percent, String? date, _Palette p) {
+    if (percent == null) {
+      return _BatteryStatus._(null, p.faint, 'Not measured', 'Book a check-up to measure it.');
     }
-    final days = dt.difference(DateTime.now()).inDays;
-    if (days < 0) {
-      return _ServiceStatus._(days, const Color(0xFFE5484D), 'Service overdue', 'Was due ${_monthDayYear(serviceDate)}.');
-    }
-    if (days <= 30) {
-      return _ServiceStatus._(days, const Color(0xFFE2A21B), days == 0 ? 'Due today' : 'Due soon', 'Due ${_monthDayYear(serviceDate)}.');
-    }
-    return _ServiceStatus._(days, p.accent, 'All good', 'Next service ${_monthDayYear(serviceDate)}.');
+    final when = _monthDayYear(date);
+    final body = when.isEmpty ? 'From your latest check-up.' : 'Checked $when.';
+    if (percent >= 90) return _BatteryStatus._(percent, p.accent, 'Excellent', body);
+    if (percent >= 80) return _BatteryStatus._(percent, p.accent, 'Good', body);
+    if (percent >= 70) return _BatteryStatus._(percent, const Color(0xFFE2A21B), 'Fair', body);
+    return _BatteryStatus._(percent, const Color(0xFFE5484D), 'Needs attention', body);
   }
 }
 
@@ -720,8 +717,9 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: _ServiceStat(
-                          serviceDate: activeVehicle.serviceDate,
+                        child: _BatteryStat(
+                          percent: activeVehicle.batteryHealth,
+                          date: activeVehicle.batteryHealthDate,
                           onTap: bookService,
                         ),
                       ),
@@ -1151,7 +1149,7 @@ class _CarPage extends StatelessWidget {
     final dpr = MediaQuery.devicePixelRatioOf(context);
 
     if (car.isEmpty) {
-      return _CarSilhouette(logoUrl: logo, caption: 'Car picture coming soon');
+      return _CarSilhouette(logoUrl: logo, caption: '');
     }
 
     return GestureDetector(
@@ -1353,7 +1351,7 @@ class _StagePreview extends StatelessWidget {
           height: 200,
           child: _CarSilhouette(
             logoUrl: imageUrl(logoUrl),
-            caption: hasName ? 'Your car picture appears after saving' : '',
+            caption: '',
           ),
         ),
         Padding(
@@ -1577,42 +1575,53 @@ class _StatShell extends StatelessWidget {
   }
 }
 
-class _ServiceStat extends StatelessWidget {
-  const _ServiceStat({required this.serviceDate, required this.onTap});
+class _BatteryStat extends StatelessWidget {
+  const _BatteryStat({required this.percent, required this.date, required this.onTap});
 
-  final String? serviceDate;
+  final int? percent;
+  final String? date;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = _Palette(context);
-    final s = _ServiceStatus.of(serviceDate, p);
-    final days = s.days;
-    // Segments fill up as the service date approaches (180-day window).
-    final int filled = days == null ? 0 : (days < 0 ? 10 : ((1 - days / 180) * 10).round().clamp(1, 10).toInt());
+    final s = _BatteryStatus.of(percent, date, p);
+    final value = s.percent;
+    // One block per 10 %.
+    final int filled = value == null ? 0 : (value / 10).round().clamp(value > 0 ? 1 : 0, 10).toInt();
 
     return _StatShell(
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Next service', style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Battery health', style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
+              ),
+              Icon(Icons.battery_charging_full_rounded, size: 16, color: value == null ? p.faint : s.color),
+            ],
+          ),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                days == null ? '—' : '${days.abs()}',
-                style: TextStyle(color: p.text, fontSize: 34, fontWeight: FontWeight.w700, height: 1, letterSpacing: -1),
+                value == null ? 'N/A' : '$value',
+                style: TextStyle(
+                  color: value == null ? p.faint : p.text,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                  letterSpacing: -1,
+                ),
               ),
-              if (days != null) ...[
-                const SizedBox(width: 5),
+              if (value != null) ...[
+                const SizedBox(width: 3),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(
-                    days < 0 ? 'days late' : (days == 1 ? 'day' : 'days'),
-                    style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
+                  child: Text('%', style: TextStyle(color: p.muted, fontSize: 15, fontWeight: FontWeight.w700)),
                 ),
               ],
             ],
