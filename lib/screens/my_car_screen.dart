@@ -1,6 +1,6 @@
-import 'dart:ui';
-
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -14,22 +14,85 @@ import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/safe_url.dart';
 import '../widgets/brand_logo_image.dart';
-import '../widgets/skeleton_loader.dart';
 import 'our_service_screen.dart';
 import 'service_request_sheet.dart';
 import 'service_requests_status_screen.dart';
 
-// ─────────────────────────── Design System Tokens ───────────────────────────
-const _kGreen900 = Color(0xFF0D2313);
+// ─────────────────────────── Design tokens ───────────────────────────
 const _kGreen700 = Color(0xFF1B5E20);
 const _kGreen500 = Color(0xFF2E7D32);
 const _kGreen300 = Color(0xFF4ADE80);
-const _kGreenAccent = Color(0xFF00E676);
-const _kDarkBackground = Color(0xFF0B1015);
-const _kDarkSurface = Color(0xFF131920);
 
-/// Upgrade My EV Page: Digital Twin Header, EV Quick Action Dock, Service Health Tracker,
-/// Diagnostic Scan Center, Real-time Visual Form & PDF Report Inspector.
+/// Soft monochrome palette with Evtopia green as the only accent.
+/// Follows the app's light / dark theme.
+class _Palette {
+  _Palette(BuildContext context)
+      : isDark = Theme.of(context).brightness == Brightness.dark,
+        cs = Theme.of(context).colorScheme;
+
+  final bool isDark;
+  final ColorScheme cs;
+
+  /// Page background.
+  Color get bg => isDark ? const Color(0xFF0E1114) : const Color(0xFFEEF0F2);
+
+  /// Soft card / tile fill (borderless).
+  Color get card => isDark ? const Color(0xFF171B20) : const Color(0xFFF8F9FA);
+
+  /// Second fill: inputs, round buttons, chips.
+  Color get cardAlt => isDark ? const Color(0xFF20262C) : const Color(0xFFE4E7EA);
+
+  /// Opaque surface for sheets, menus, dropdowns.
+  Color get sheet => isDark ? const Color(0xFF171B20) : Colors.white;
+
+  Color get border => isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE1E5E8);
+  Color get text => isDark ? Colors.white : const Color(0xFF111418);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.38) : const Color(0xFF98A1AB);
+
+  /// Evtopia green (the only accent).
+  Color get accent => isDark ? _kGreen300 : const Color(0xFF16A05A);
+  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+
+  List<BoxShadow> get shadow => const [];
+}
+
+String _monthDayYear(String? raw) {
+  if (raw == null || raw.isEmpty) return '';
+  final dt = DateTime.tryParse(raw);
+  if (dt == null) return raw;
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+}
+
+/// Status of the next service.
+class _ServiceStatus {
+  _ServiceStatus._(this.days, this.color, this.title, this.body);
+
+  final int? days; // null = no date
+  final Color color;
+  final String title;
+  final String body;
+
+  static _ServiceStatus of(String? serviceDate, _Palette p) {
+    final dt = (serviceDate == null || serviceDate.isEmpty) ? null : DateTime.tryParse(serviceDate);
+    if (dt == null) {
+      return _ServiceStatus._(null, p.faint, 'Not scheduled', 'Book a check-up to set your next service.');
+    }
+    final days = dt.difference(DateTime.now()).inDays;
+    if (days < 0) {
+      return _ServiceStatus._(days, const Color(0xFFE5484D), 'Service overdue', 'Was due ${_monthDayYear(serviceDate)}.');
+    }
+    if (days <= 30) {
+      return _ServiceStatus._(days, const Color(0xFFE2A21B), days == 0 ? 'Due today' : 'Due soon', 'Due ${_monthDayYear(serviceDate)}.');
+    }
+    return _ServiceStatus._(days, p.accent, 'All good', 'Next service ${_monthDayYear(serviceDate)}.');
+  }
+}
+
 class MyCarScreen extends ConsumerStatefulWidget {
   const MyCarScreen({super.key});
 
@@ -37,14 +100,17 @@ class MyCarScreen extends ConsumerStatefulWidget {
   ConsumerState<MyCarScreen> createState() => _MyCarScreenState();
 }
 
-class _MyCarScreenState extends ConsumerState<MyCarScreen>
-    with SingleTickerProviderStateMixin {
+class _MyCarScreenState extends ConsumerState<MyCarScreen> {
   bool _editing = false;
   bool _saving = false;
   int _selectedVehicleIndex = 0;
   final _formKey = GlobalKey<FormState>();
   final _reportsKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
+  final PageController _pageController = PageController();
+
+  /// True while the user has swiped to the "Add EV" page of the carousel.
+  bool _onAddPage = false;
 
   late final TextEditingController _makeController;
   late final TextEditingController _modelController;
@@ -54,8 +120,6 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
   bool _logoPickedManually = false;
   List<BrandLogoModel> _logos = const [];
 
-  late final AnimationController _pulseController;
-
   @override
   void initState() {
     super.initState();
@@ -63,21 +127,16 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     _modelController = TextEditingController();
     _yearController = TextEditingController();
     _makeController.addListener(_onBrandChanged);
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
     _makeController.removeListener(_onBrandChanged);
     _makeController.dispose();
     _modelController.dispose();
     _yearController.dispose();
     _scrollController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -208,37 +267,13 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
           _logoPickedManually = false;
           _selectedVehicleIndex = 0;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                SizedBox(width: 12),
-                Text('EV saved to garage successfully',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-              ],
-            ),
-            backgroundColor: _kGreen700,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
-            margin: const EdgeInsets.all(16),
-          ),
-        );
+        _showSnack('EV saved to your garage', icon: Icons.check_circle_rounded, color: _kGreen700);
       }
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
-            margin: const EdgeInsets.all(16),
-          ),
-        );
+        _showSnack(e.toString().replaceFirst('Exception: ', ''),
+            icon: Icons.error_outline_rounded, color: Colors.red.shade700);
       }
     }
   }
@@ -247,8 +282,13 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove EV from Garage'),
-        content: const Text('Are you sure you want to remove this vehicle from your EVTOPIA garage?'),
+        icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400, size: 30),
+        title: const Text('Remove this EV?'),
+        content: const Text(
+          'This vehicle will be removed from your EVTOPIA garage.',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -256,7 +296,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade600,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            ),
             child: const Text('Remove'),
           ),
         ],
@@ -273,37 +316,41 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
           _selectedVehicleIndex = 0;
           _editing = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Vehicle removed from garage'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showSnack('Vehicle removed from your garage', icon: Icons.check_circle_rounded);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showSnack(e.toString().replaceFirst('Exception: ', ''),
+            icon: Icons.error_outline_rounded, color: Colors.red.shade700);
       }
     }
   }
 
+  void _showSnack(String message, {IconData? icon, Color? color}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Text(message, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
   void _openPdf(String? url, [String? title]) {
     if (url == null || url.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Report PDF document is unavailable.'),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16)),
-          margin: const EdgeInsets.all(16),
-        ),
-      );
+      _showSnack('This report PDF is not available yet.', icon: Icons.info_outline_rounded);
       return;
     }
     Navigator.push(
@@ -327,32 +374,9 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
     }
   }
 
-  String _formatDate(String? raw) {
-    if (raw == null || raw.isEmpty) return '';
-    final dt = DateTime.tryParse(raw);
-    if (dt == null) return raw;
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
-  }
-
-  int? _daysUntilService(String? serviceDate) {
-    if (serviceDate == null || serviceDate.isEmpty) return null;
-    final dt = DateTime.tryParse(serviceDate);
-    if (dt == null) return null;
-    return dt.difference(DateTime.now()).inDays;
-  }
-
   void _openTransferSheet(List<VehicleInfo> vehicles, VehicleInfo? activeVehicle) {
     if (vehicles.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No vehicles available to transfer.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showSnack('Add an EV to your garage before transferring.', icon: Icons.info_outline_rounded);
       return;
     }
     showModalBottomSheet(
@@ -382,509 +406,491 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
       ref.invalidate(myCarProvider);
       await _refreshNotifications();
       if (mounted && success) {
-        final message = action == 'accept'
-            ? 'EV Transfer Accepted! Vehicle & scan history added to your garage.'
-            : 'EV Transfer Request declined.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(
-                  action == 'accept' ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    message,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: action == 'accept' ? _kGreen700 : Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            margin: const EdgeInsets.all(16),
-          ),
+        _showSnack(
+          action == 'accept'
+              ? 'Transfer accepted. The EV and its reports are now in your garage.'
+              : 'Transfer request declined.',
+          icon: action == 'accept' ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+          color: action == 'accept' ? _kGreen700 : Colors.red.shade700,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showSnack(e.toString().replaceFirst('Exception: ', ''),
+            icon: Icons.error_outline_rounded, color: Colors.red.shade700);
       }
     }
+  }
+
+  void _startAddVehicle() {
+    setState(() {
+      _onAddPage = false;
+      _selectedVehicleIndex = -1;
+      _editing = true;
+      _logoPickedManually = false;
+      _fillForm(null);
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(0,
+          duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+    }
+  }
+
+  void _onHeroPageChanged(int page, List<VehicleInfo> vehicles) {
+    setState(() {
+      _onAddPage = page >= vehicles.length;
+      if (page >= 0 && page < vehicles.length) {
+        _selectedVehicleIndex = page;
+        _editing = false;
+        _logoPickedManually = false;
+        _fillForm(vehicles[page]);
+      }
+    });
+  }
+
+  /// Keeps the carousel on the selected vehicle after save / delete / switch.
+  void _syncHeroPage(int vehicleCount) {
+    if (_onAddPage) return;
+    final target = (_selectedVehicleIndex >= 0 && _selectedVehicleIndex < vehicleCount)
+        ? _selectedVehicleIndex
+        : (vehicleCount > 0 ? 0 : -1);
+    if (target < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients || _onAddPage) return;
+      final current = _pageController.page?.round() ?? _pageController.initialPage;
+      if (current != target) _pageController.jumpToPage(target);
+    });
+  }
+
+  Future<void> _refreshAll() async {
+    await ForceRefresh.clearImageCaches();
+    ref.invalidate(myCarProvider);
+  }
+
+  VehicleInfo? _activeVehicleOf(MyCarModel myCar) {
+    final vehicles = myCar.vehicles;
+    if (_selectedVehicleIndex == -1) return null;
+    if (_selectedVehicleIndex >= 0 && _selectedVehicleIndex < vehicles.length) {
+      return vehicles[_selectedVehicleIndex];
+    }
+    if (vehicles.isNotEmpty) return vehicles.first;
+    return myCar.vehicle;
   }
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(myCarProvider);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final p = _Palette(context);
+    final data = async.asData?.value;
+    final vehicleCount = data?.vehicles.length ?? 0;
+    final userName = ref.watch(authProvider).user?.name.trim() ?? '';
+    final firstName = userName.isEmpty ? '' : userName.split(RegExp(r'\s+')).first;
 
-    return Scaffold(
-      backgroundColor: isDark ? _kDarkBackground : colorScheme.surface,
-      extendBodyBehindAppBar: true,
-      appBar: _MyEVAppBar(
-        isDark: isDark,
-        colorScheme: colorScheme,
-        onAddEV: () {
-          setState(() {
-            _selectedVehicleIndex = -1;
-            _editing = true;
-            _logoPickedManually = false;
-            _fillForm(null);
-          });
-        },
-        onTransferEV: () {
-          final myCarData = async.asData?.value;
-          if (myCarData != null) {
-            final vehicles = myCarData.vehicles;
-            VehicleInfo? activeVehicle;
-            if (_selectedVehicleIndex >= 0 && _selectedVehicleIndex < vehicles.length) {
-              activeVehicle = vehicles[_selectedVehicleIndex];
-            } else if (vehicles.isNotEmpty) {
-              activeVehicle = vehicles.first;
-            }
-            _openTransferSheet(vehicles, activeVehicle);
-          }
-        },
-        onRefresh: () async {
-          await ForceRefresh.clearImageCaches();
-          ref.invalidate(myCarProvider);
-        },
-      ),
-      body: async.when(
-        loading: () => _buildSkeleton(context, isDark),
-        error: (err, _) => _buildError(context, theme, colorScheme, err),
-        data: (myCar) {
-          _syncLogos(myCar.brandLogos);
-          final vehicles = myCar.vehicles;
-          VehicleInfo? activeVehicle;
-          if (_selectedVehicleIndex == -1) {
-            activeVehicle = null;
-          } else if (_selectedVehicleIndex >= 0 &&
-              _selectedVehicleIndex < vehicles.length) {
-            activeVehicle = vehicles[_selectedVehicleIndex];
-          } else if (vehicles.isNotEmpty) {
-            activeVehicle = vehicles.first;
-          } else {
-            activeVehicle = myCar.vehicle;
-          }
+    final String subtitle;
+    if (data == null) {
+      subtitle = 'Your EV garage';
+    } else if (vehicleCount == 0) {
+      subtitle = 'Add your EV to get started';
+    } else if (vehicleCount == 1) {
+      subtitle = '1 vehicle in your garage';
+    } else {
+      subtitle = '$vehicleCount vehicles in your garage';
+    }
 
-          final showForm = activeVehicle == null || _editing;
+    // Sticky "Book a check-up" button while viewing a vehicle.
+    final VehicleInfo? viewing = data == null ? null : _activeVehicleOf(data);
+    final showBookBar = data != null && viewing != null && !_editing && !_onAddPage;
 
-          // Filter reports specifically for the active vehicle
-          final activeVehicleId = activeVehicle?.id;
-          final vehicleReports = myCar.allReports.where((r) {
-            if (r.customerVehicleId != null) {
-              return r.customerVehicleId == activeVehicleId;
-            }
-            return true;
-          }).toList();
+    void openTransfer() {
+      final myCarData = async.asData?.value;
+      if (myCarData == null) return;
+      final vehicles = myCarData.vehicles;
+      VehicleInfo? activeVehicle;
+      if (_selectedVehicleIndex >= 0 && _selectedVehicleIndex < vehicles.length) {
+        activeVehicle = vehicles[_selectedVehicleIndex];
+      } else if (vehicles.isNotEmpty) {
+        activeVehicle = vehicles.first;
+      }
+      _openTransferSheet(vehicles, activeVehicle);
+    }
 
-          final DiagnoseReportModel? activeLatestReport =
-              vehicleReports.isNotEmpty ? vehicleReports.first : null;
-          final List<DiagnoseReportModel> activeHistory =
-              vehicleReports.length > 1 ? vehicleReports.sublist(1) : const [];
-
-          return RefreshIndicator(
-            color: _kGreen300,
-            backgroundColor: isDark ? _kDarkSurface : colorScheme.surface,
-            onRefresh: () async {
-              await ForceRefresh.clearImageCaches();
-              ref.invalidate(myCarProvider);
-              await ref.read(myCarProvider.future);
-            },
-            child: CustomScrollView(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics()),
-              slivers: [
-                const SliverToBoxAdapter(child: SizedBox(height: 105)),
-
-                if (myCar.pendingTransfer != null) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                      child: _PendingTransferHeroCard(
-                        pendingTransfer: myCar.pendingTransfer!,
-                        isDark: isDark,
-                        onAccept: () => _handleTransferResponse(myCar.pendingTransfer!.id, 'accept'),
-                        onDecline: () => _handleTransferResponse(myCar.pendingTransfer!.id, 'decline'),
-                      ),
-                    ),
-                  ),
-                ],
-
-                if (myCar.hasVehicle || vehicles.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: _GarageVehicleSelectorBar(
-                        vehicles: vehicles,
-                        selectedIndex: _selectedVehicleIndex,
-                        onSelectVehicle: (idx) {
-                          setState(() {
-                            _selectedVehicleIndex = idx;
-                            _editing = false;
-                            _logoPickedManually = false;
-                            if (idx >= 0 && idx < vehicles.length) {
-                              _fillForm(vehicles[idx]);
-                            }
-                          });
-                        },
-                        onAddVehicle: () {
-                          setState(() {
-                            _selectedVehicleIndex = -1;
-                            _editing = true;
-                            _logoPickedManually = false;
-                            _fillForm(null);
-                          });
-                        },
-                        isDark: isDark,
-                      ),
-                    ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                ],
-
-                if (showForm) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _LiveVehiclePreviewCanvas(
-                            logoUrl: _previewLogoUrl,
-                            make: _makeController.text.trim(),
-                            model: _modelController.text.trim(),
-                            year: _yearController.text.trim(),
-                            pulseController: _pulseController,
-                            isDark: isDark,
-                          ),
-                          const SizedBox(height: 28),
-                          _SectionHeader(
-                            icon: myCar.hasVehicle
-                                ? Icons.edit_note_rounded
-                                : Icons.directions_car_rounded,
-                            title: _selectedVehicleIndex == -1
-                                ? 'Register Additional EV'
-                                : (myCar.hasVehicle
-                                    ? 'Update EV Specification'
-                                    : 'Register Your EV'),
-                            subtitle: myCar.hasVehicle
-                                ? 'Keep your EV details synced for accurate diagnostics'
-                                : 'Add your electric vehicle to unlock diagnostic reports',
-                            isDark: isDark,
-                          ),
-                          const SizedBox(height: 18),
-                          _EVRegistrationFormCard(
-                            formKey: _formKey,
-                            makeController: _makeController,
-                            modelController: _modelController,
-                            yearController: _yearController,
-                            logos: _logos,
-                            selectedLogoId: _selectedLogoId,
-                            onLogoChanged: (id) => setState(() {
-                              _selectedLogoId = id;
-                              _logoPickedManually = true;
-                            }),
-                            onModelChanged: () => setState(() {}),
-                            saving: _saving,
-                            onSave: () => _saveVehicle(vehicles),
-                            onCancel: myCar.hasVehicle
-                                ? () => setState(() {
-                                      _editing = false;
-                                      _logoPickedManually = false;
-                                      _selectedVehicleIndex = 0;
-                                    })
-                                : null,
-                            isDark: isDark,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  // ── EV Digital Twin Hero Card ──
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: _EVGarageHeaderCard(
-                        vehicle: activeVehicle,
-                        pulseController: _pulseController,
-                        daysUntilService:
-                            _daysUntilService(activeVehicle.serviceDate),
-                        onEdit: () => setState(() {
-                          _fillForm(activeVehicle);
-                          _editing = true;
-                        }),
-                        onDelete: (vehicles.length > 1 &&
-                                activeVehicle.id != null)
-                            ? () => _deleteVehicle(activeVehicle!.id!)
-                            : null,
-                        isDark: isDark,
-                      ),
-                    ),
-                  ),
-
-                  // ── Quick Actions Dock ──
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                      child: _EVQuickActionsDock(
-                        isDark: isDark,
-                        onBookService: () => ServiceRequestSheet.show(
-                          context,
-                          carModel: myCar.vehicle?.displayName,
-                        ),
-                        onOpenDiagnostics: _scrollToReports,
-                        onOpenServices: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const OurServiceScreen()),
-                        ),
-                        onOpenStatus: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) =>
-                                  const ServiceRequestsStatusScreen()),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // ── Smart Service Health Hub ──
-                  if (myCar.vehicle?.serviceDate != null)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                        child: _EVHealthTrackerCard(
-                          serviceDate: myCar.vehicle!.serviceDate!,
-                          isDark: isDark,
-                          onBookService: () => ServiceRequestSheet.show(
-                            context,
-                            carModel: myCar.vehicle?.displayName,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                  // ── Diagnostic Scan Center Section ──
-                  SliverToBoxAdapter(
-                    key: _reportsKey,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 32, 20, 0),
-                      child: _SectionHeader(
-                        icon: Icons.health_and_safety_rounded,
-                        title: 'Diagnostic Scan Reports',
-                        subtitle: activeLatestReport == null
-                            ? 'Vehicle health updates and PDF reports appear here'
-                            : 'Official EV health & battery diagnostic scans',
-                        isDark: isDark,
-                      ),
-                    ),
-                  ),
-
-                  // ── Featured Latest Scan Report ──
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                      child: activeLatestReport != null
-                          ? _LatestReportCard(
-                              report: activeLatestReport,
-                              dateLabel:
-                                  _formatDate(activeLatestReport.diagnoseDate),
-                              onOpen: () => _openPdf(
-                                activeLatestReport.pdfUrl,
-                                activeLatestReport.title,
-                              ),
-                              isDark: isDark,
-                            )
-                          : _EmptyState(
-                              icon: Icons.health_and_safety_outlined,
-                              title: 'No Diagnostic Scans Yet',
-                              subtitle:
-                                  'Schedule an EV service check-up to receive full diagnostic health reports.',
-                              isDark: isDark,
-                              onAction: () => ServiceRequestSheet.show(
-                                context,
-                                carModel: myCar.vehicle?.displayName,
-                              ),
-                            ),
-                    ),
-                  ),
-
-                  // ── Scan History Timeline ──
-                  if (activeHistory.isNotEmpty) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 30, 20, 0),
-                        child: _SectionHeader(
-                          icon: Icons.history_toggle_off_rounded,
-                          title: 'Scan History',
-                          subtitle: 'Previous diagnostic PDF reports',
-                          isDark: isDark,
-                        ),
-                      ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                      sliver: SliverList.separated(
-                        itemCount: activeHistory.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (_, i) {
-                          final r = activeHistory[i];
-                          return _HistoryReportTile(
-                            report: r,
-                            index: i,
-                            dateLabel: _formatDate(r.diagnoseDate),
-                            onOpen: () => _openPdf(r.pdfUrl, r.title),
-                            isDark: isDark,
-                          )
-                              .animate(delay: Duration(milliseconds: 50 * i))
-                              .fadeIn(duration: 350.ms)
-                              .slideY(begin: 0.1, curve: Curves.easeOut);
-                        },
-                      ),
-                    ),
-                  ],
-                ],
-
-                const SliverToBoxAdapter(child: SizedBox(height: 60)),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildSkeleton(BuildContext context, bool isDark) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 120, 20, 40),
-      children: [
-        SkeletonBox(height: 230, borderRadius: BorderRadius.circular(28)),
-        const SizedBox(height: 20),
-        SkeletonBox(height: 110, borderRadius: BorderRadius.circular(20)),
-        const SizedBox(height: 20),
-        SkeletonBox(height: 160, borderRadius: BorderRadius.circular(20)),
-      ],
-    );
-  }
-
-  Widget _buildError(
-      BuildContext context, ThemeData theme, ColorScheme colorScheme, Object err) {
-    final isLockedOut = err.toString().contains('ACCOUNT_LOCKED');
-
-    if (isLockedOut) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: p.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: p.bg,
+        bottomNavigationBar: showBookBar
+            ? _BookBar(
+                onTap: () => ServiceRequestSheet.show(
+                  context,
+                  carModel: viewing!.displayName,
+                ),
+              )
+            : null,
+        body: SafeArea(
+          bottom: false,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade900.withValues(alpha: 0.25),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.red.shade400, width: 2),
-                ),
-                child: const Icon(Icons.gpp_bad_rounded, size: 54, color: Colors.redAccent),
+              _TopBar(
+                greeting: firstName.isEmpty ? 'My EV' : 'Hello, $firstName',
+                subtitle: subtitle,
+                onAdd: _startAddVehicle,
+                onTransfer: openTransfer,
+                onRefresh: _refreshAll,
               ),
-              const SizedBox(height: 24),
-              Text(
-                'ACCOUNT ACCESS SUSPENDED',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.2,
-                  color: Colors.redAccent,
+              Expanded(
+                child: async.when(
+                  loading: () => _buildSkeleton(context, p),
+                  error: (err, _) => _buildError(context, p, err),
+                  data: (myCar) => _buildContent(context, p, myCar),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Your account has been temporarily locked out due to security violations (excessive failed lookup requests).\n\nAccess to your EV Garage is blocked for 1 hour for your safety.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 28),
-              FilledButton.icon(
-                onPressed: () async {
-                  await ForceRefresh.clearImageCaches();
-                  ref.invalidate(myCarProvider);
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.red.shade800,
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Check Lock Status', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, _Palette p, MyCarModel myCar) {
+    _syncLogos(myCar.brandLogos);
+    final vehicles = myCar.vehicles;
+    final VehicleInfo? activeVehicle = _activeVehicleOf(myCar);
+
+    final showForm = activeVehicle == null || _editing;
+    if (!showForm) _syncHeroPage(vehicles.length);
+
+    // Reports belonging to the vehicle being viewed.
+    final activeVehicleId = activeVehicle?.id;
+    final vehicleReports = myCar.allReports.where((r) {
+      if (r.customerVehicleId != null) {
+        return r.customerVehicleId == activeVehicleId;
+      }
+      return true;
+    }).toList();
+
+    final DiagnoseReportModel? activeLatestReport =
+        vehicleReports.isNotEmpty ? vehicleReports.first : null;
+    final List<DiagnoseReportModel> activeHistory =
+        vehicleReports.length > 1 ? vehicleReports.sublist(1) : const [];
+
+    final String? bookingCarModel =
+        activeVehicle?.displayName ?? myCar.vehicle?.displayName;
+    void bookService() => ServiceRequestSheet.show(
+          context,
+          carModel: bookingCarModel,
+        );
+
+    final formTitle = _selectedVehicleIndex == -1 && myCar.hasVehicle
+        ? 'Add another EV'
+        : (myCar.hasVehicle ? 'Edit EV details' : 'Add your EV');
+
+    return RefreshIndicator(
+      color: p.accent,
+      backgroundColor: p.sheet,
+      onRefresh: () async {
+        await ForceRefresh.clearImageCaches();
+        ref.invalidate(myCarProvider);
+        await ref.read(myCarProvider.future);
+      },
+      child: CustomScrollView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        slivers: [
+          if (myCar.pendingTransfer != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: _PendingTransferHeroCard(
+                  pendingTransfer: myCar.pendingTransfer!,
+                  isDark: p.isDark,
+                  onAccept: () => _handleTransferResponse(myCar.pendingTransfer!.id, 'accept'),
+                  onDecline: () => _handleTransferResponse(myCar.pendingTransfer!.id, 'decline'),
+                ),
+              ),
+            ),
+
+          if (showForm) ...[
+            SliverToBoxAdapter(
+              child: _StagePreview(
+                title: formTitle,
+                make: _makeController.text.trim(),
+                model: _modelController.text.trim(),
+                year: _yearController.text.trim(),
+                logoUrl: _previewLogoUrl,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: _EVRegistrationFormCard(
+                  formKey: _formKey,
+                  makeController: _makeController,
+                  modelController: _modelController,
+                  yearController: _yearController,
+                  logos: _logos,
+                  selectedLogoId: _selectedLogoId,
+                  onLogoChanged: (id) => setState(() {
+                    _selectedLogoId = id;
+                    _logoPickedManually = true;
+                  }),
+                  onModelChanged: () => setState(() {}),
+                  saving: _saving,
+                  onSave: () => _saveVehicle(vehicles),
+                  onCancel: myCar.hasVehicle
+                      ? () => setState(() {
+                            _editing = false;
+                            _logoPickedManually = false;
+                            _selectedVehicleIndex = 0;
+                          })
+                      : null,
+                ),
+              ),
+            ),
+          ] else ...[
+            // ── Car stage (swipe between EVs) ──
+            SliverToBoxAdapter(
+              child: _CarStage(
+                vehicles: vehicles,
+                controller: _pageController,
+                index: _onAddPage ? vehicles.length : _selectedVehicleIndex.clamp(0, vehicles.isEmpty ? 0 : vehicles.length - 1).toInt(),
+                onPageChanged: (page) => _onHeroPageChanged(page, vehicles),
+                onAddVehicle: _startAddVehicle,
+              ),
+            ),
+
+            if (_onAddPage)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: _EmptyState(
+                    icon: Icons.add_circle_outline_rounded,
+                    title: 'Add another EV',
+                    subtitle: 'Keep all your electric vehicles, services and reports in one garage.',
+                    actionLabel: 'Add an EV',
+                    actionIcon: Icons.add_rounded,
+                    onAction: _startAddVehicle,
+                  ),
+                ),
+              )
+            else if (activeVehicle != null) ...[
+              // ── Name ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 4, 20, 0),
+                  child: _CarTitle(
+                    vehicle: activeVehicle,
+                    onEdit: () {
+                      final v = activeVehicle;
+                      setState(() {
+                        _fillForm(v);
+                        _editing = true;
+                      });
+                    },
+                    onDelete: (vehicles.length > 1 && activeVehicle.id != null)
+                        ? () => _deleteVehicle(activeVehicle.id!)
+                        : null,
+                  ),
+                ),
+              ),
+
+              // ── Shortcuts ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+                  child: _ShortcutRow(
+                    onBook: bookService,
+                    onRequests: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ServiceRequestsStatusScreen()),
+                    ),
+                    onReports: _scrollToReports,
+                    onServices: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const OurServiceScreen()),
+                    ),
+                  ),
+                ),
+              ),
+
+              // ── Big-number stats ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _ServiceStat(
+                          serviceDate: activeVehicle.serviceDate,
+                          onTap: bookService,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _ReportsStat(
+                          count: vehicleReports.length,
+                          latestLabel: activeLatestReport == null
+                              ? ''
+                              : _monthDayYear(activeLatestReport.diagnoseDate),
+                          onTap: _scrollToReports,
+                        ),
+                      ),
+                    ],
+                  ).animate().fadeIn(delay: 120.ms, duration: 350.ms).slideY(begin: 0.1, curve: Curves.easeOutCubic),
+                ),
+              ),
+
+              // ── Diagnostic reports ──
+              SliverToBoxAdapter(
+                key: _reportsKey,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 32, 20, 0),
+                  child: _SectionHeader(
+                    title: 'Health reports',
+                    subtitle: activeLatestReport == null
+                        ? 'Diagnostic reports for this EV will appear here.'
+                        : 'Official EV health and battery scans from Evtopia.',
+                    count: vehicleReports.isEmpty ? null : vehicleReports.length,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                  child: activeLatestReport != null
+                      ? _LatestReportCard(
+                          report: activeLatestReport,
+                          dateLabel: _monthDayYear(activeLatestReport.diagnoseDate),
+                          onOpen: () => _openPdf(activeLatestReport.pdfUrl, activeLatestReport.title),
+                        )
+                      : _EmptyState(
+                          icon: Icons.health_and_safety_outlined,
+                          title: 'No reports yet',
+                          subtitle: 'Book an EV check-up and your diagnostic report will be added here.',
+                          actionLabel: 'Request an inspection',
+                          onAction: bookService,
+                        ),
+                ),
+              ),
+              if (activeHistory.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 22, 20, 8),
+                    child: Text(
+                      'EARLIER REPORTS',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: p.faint),
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverList.builder(
+                    itemCount: activeHistory.length,
+                    itemBuilder: (_, i) {
+                      final r = activeHistory[i];
+                      return _HistoryReportTile(
+                        report: r,
+                        index: i,
+                        isLast: i == activeHistory.length - 1,
+                        dateLabel: _monthDayYear(r.diagnoseDate),
+                        onOpen: () => _openPdf(r.pdfUrl, r.title),
+                      )
+                          .animate(delay: Duration(milliseconds: 40 * i))
+                          .fadeIn(duration: 300.ms)
+                          .slideY(begin: 0.08, curve: Curves.easeOut);
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ],
+
+          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSkeleton(BuildContext context, _Palette p) {
+    Widget box(double h, {double r = 22, double? w}) => Container(
+          height: h,
+          width: w,
+          decoration: BoxDecoration(color: p.cardAlt, borderRadius: BorderRadius.circular(r)),
+        );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        SizedBox(
+          height: 230,
+          child: Center(
+            child: Icon(Icons.directions_car_filled_rounded, size: 170, color: p.cardAlt),
+          ),
+        ),
+        box(14, w: 70, r: 6),
+        const SizedBox(height: 10),
+        box(30, w: 200, r: 8),
+        const SizedBox(height: 26),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(4, (_) => box(58, w: 58, r: 29)),
+        ),
+        const SizedBox(height: 26),
+        Row(
+          children: [
+            Expanded(child: box(130)),
+            const SizedBox(width: 12),
+            Expanded(child: box(130)),
+          ],
+        ),
+      ],
+    ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(begin: 0.5, end: 1, duration: 900.ms);
+  }
+
+  Widget _buildError(BuildContext context, _Palette p, Object err) {
+    final isLockedOut = err.toString().contains('ACCOUNT_LOCKED');
+    final color = isLockedOut ? const Color(0xFFE5484D) : p.accent;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer.withValues(alpha: 0.3),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.cloud_off_rounded,
-                  size: 48, color: colorScheme.error),
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
+              child: Icon(isLockedOut ? Icons.gpp_bad_rounded : Icons.cloud_off_rounded, size: 44, color: color),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             Text(
-              'Could not load My EV',
-              style: theme.textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Check your internet connection and try again.',
+              isLockedOut ? 'Account temporarily locked' : 'Could not load My EV',
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.text),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 10),
+            Text(
+              isLockedOut
+                  ? 'Your account was locked after too many failed lookup requests.\n\nAccess to your EV garage is blocked for 1 hour for your safety.'
+                  : 'Check your internet connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.muted, height: 1.45),
+            ),
+            const SizedBox(height: 26),
             FilledButton.icon(
-              onPressed: () async {
-                await ForceRefresh.clearImageCaches();
-                ref.invalidate(myCarProvider);
-              },
+              onPressed: _refreshAll,
               style: FilledButton.styleFrom(
-                backgroundColor: _kGreen700,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 32, vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                backgroundColor: color,
+                foregroundColor: isLockedOut ? Colors.white : p.onAccent,
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Try Again',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(
+                isLockedOut ? 'Check lock status' : 'Try again',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),
@@ -893,1379 +899,1294 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen>
   }
 }
 
-// ─────────────────────────── Glassmorphic AppBar ───────────────────────────
-
-class _MyEVAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _MyEVAppBar({
-    required this.isDark,
-    required this.colorScheme,
-    required this.onAddEV,
-    required this.onTransferEV,
-    required this.onRefresh,
-  });
-
-  final bool isDark;
-  final ColorScheme colorScheme;
-  final VoidCallback onAddEV;
-  final VoidCallback onTransferEV;
-  final VoidCallback onRefresh;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(60);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      centerTitle: true,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      foregroundColor: colorScheme.onSurface,
-      title: Column(
-        children: [
-          Text(
-            'MY EV',
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
-              letterSpacing: 2.0,
-              color: isDark ? Colors.white : colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: _kGreenAccent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                'Digital Twin Hub',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? _kGreen300 : _kGreen700,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      flexibleSpace: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            color: (isDark ? _kDarkBackground : Colors.white)
-                .withValues(alpha: 0.82),
-          ),
-        ),
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.add_circle_outline_rounded, size: 22),
-          color: colorScheme.onSurface.withValues(alpha: 0.85),
-          tooltip: 'Add Another EV',
-          onPressed: onAddEV,
-        ),
-        IconButton(
-          icon: const Icon(Icons.ios_share_rounded, size: 20),
-          color: _kGreen300,
-          tooltip: 'Transfer / Share EV Data',
-          onPressed: onTransferEV,
-        ),
-        IconButton(
-          icon: const Icon(Icons.refresh_rounded, size: 20),
-          color: colorScheme.onSurface.withValues(alpha: 0.5),
-          tooltip: 'Refresh EV Data',
-          onPressed: onRefresh,
-        ),
-        const SizedBox(width: 6),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────── Digital Twin Hero Card ───────────────────────────
-
-class _EVGarageHeaderCard extends StatelessWidget {
-  const _EVGarageHeaderCard({
-    required this.vehicle,
-    required this.pulseController,
-    required this.onEdit,
-    this.onDelete,
-    required this.isDark,
-    this.daysUntilService,
-  });
-
-  final VehicleInfo vehicle;
-  final AnimationController pulseController;
-  final VoidCallback onEdit;
-  final VoidCallback? onDelete;
-  final bool isDark;
-  final int? daysUntilService;
-
-  @override
-  Widget build(BuildContext context) {
-    final logo = imageUrl(vehicle.logoUrl);
-
-    return AnimatedBuilder(
-      animation: pulseController,
-      builder: (context, child) {
-        final glow = pulseController.value;
-        return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? [
-                      const Color(0xFF09160D),
-                      const Color(0xFF103318),
-                      const Color(0xFF0B1F2D),
-                    ]
-                  : [_kGreen900, _kGreen700, const Color(0xFF2E7D32)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: isDark
-                  ? _kGreen300.withValues(alpha: 0.2 + glow * 0.15)
-                  : Colors.white.withValues(alpha: 0.25),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: _kGreen700.withValues(alpha: 0.3 + glow * 0.15),
-                blurRadius: 28 + glow * 8,
-                offset: const Offset(0, 10),
-                spreadRadius: glow * 1,
-              ),
-            ],
-          ),
-          child: child,
-        );
-      },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          children: [
-            // Background grid visual & icon illustration
-            Positioned(
-              right: -40,
-              bottom: -40,
-              child: Icon(
-                Icons.electric_car_rounded,
-                size: 250,
-                color: Colors.white.withValues(alpha: 0.05),
-              ),
-            ),
-            Positioned(
-              left: -30,
-              top: -30,
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _kGreenAccent.withValues(alpha: 0.06),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Top Status Pill Row + Edit button
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _kGreenAccent.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                              color: _kGreenAccent.withValues(alpha: 0.35)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.verified_rounded,
-                                color: _kGreenAccent, size: 13),
-                            const SizedBox(width: 5),
-                            Text(
-                              'EVTOPIA',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.95),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (onDelete != null) ...[
-                            Material(
-                              color: Colors.red.withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(12),
-                              child: InkWell(
-                                onTap: onDelete,
-                                borderRadius: BorderRadius.circular(12),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(7),
-                                  child: Icon(Icons.delete_outline_rounded,
-                                      color: Colors.white, size: 15),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Material(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                            child: InkWell(
-                              onTap: onEdit,
-                              borderRadius: BorderRadius.circular(12),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 7),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.edit_outlined,
-                                        color: Colors.white, size: 14),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      'Edit Spec',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Middle Row: Logo + Make/Model Title
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (logo.isNotEmpty)
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          padding: const EdgeInsets.all(7),
-                          child: BrandLogoImage(
-                            url: logo,
-                            width: 50,
-                            height: 50,
-                            fit: BoxFit.contain,
-                          ),
-                        )
-                      else
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.2)),
-                          ),
-                          child: const Icon(Icons.electric_car_rounded,
-                              color: Colors.white70, size: 32),
-                        ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (vehicle.make?.trim().isNotEmpty == true)
-                              Text(
-                                vehicle.make!.toUpperCase(),
-                                style: const TextStyle(
-                                  color: _kGreen300,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.8,
-                                ),
-                              ),
-                            const SizedBox(height: 2),
-                            Text(
-                              vehicle.model?.trim().isNotEmpty == true
-                                  ? vehicle.model!
-                                  : vehicle.displayName,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 23,
-                                height: 1.15,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 22),
-                  Container(
-                    height: 1,
-                    color: Colors.white.withValues(alpha: 0.12),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Bottom Metrics Row
-                  Row(
-                    children: [
-                      if (vehicle.year?.isNotEmpty == true)
-                        Expanded(
-                          child: _CardStat(
-                            icon: Icons.calendar_today_rounded,
-                            label: 'Model Year',
-                            value: vehicle.year!,
-                          ),
-                        ),
-                      if (vehicle.year?.isNotEmpty == true &&
-                          vehicle.serviceDate?.isNotEmpty == true)
-                        Container(
-                          width: 1,
-                          height: 38,
-                          color: Colors.white.withValues(alpha: 0.15),
-                          margin: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                      if (vehicle.serviceDate?.isNotEmpty == true)
-                        Expanded(
-                          child: _CardStat(
-                            icon: Icons.build_circle_rounded,
-                            label: 'Next Service',
-                            value: _formatServiceDate(vehicle.serviceDate),
-                          ),
-                        ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          color: _kGreenAccent.withValues(alpha: 0.18),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: _kGreenAccent.withValues(alpha: 0.35)),
-                        ),
-                        child: const Icon(Icons.bolt_rounded,
-                            color: _kGreenAccent, size: 20),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    )
-        .animate()
-        .fadeIn(duration: 450.ms)
-        .slideY(begin: 0.06, curve: Curves.easeOut);
-  }
-
-  String _formatServiceDate(String? raw) {
-    if (raw == null || raw.isEmpty) return '—';
-    final dt = DateTime.tryParse(raw);
-    if (dt == null) return raw;
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${months[dt.month - 1]} ${dt.year}';
-  }
-}
-
-class _CardStat extends StatelessWidget {
-  const _CardStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label, required this.color});
 
   final IconData icon;
   final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: Colors.white60, size: 12),
-            const SizedBox(width: 4),
-            Text(
-              label.toUpperCase(),
-              style: const TextStyle(
-                color: Colors.white60,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 15,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────── Quick Actions Dock ───────────────────────────
-
-class _EVQuickActionsDock extends StatelessWidget {
-  const _EVQuickActionsDock({
-    required this.isDark,
-    required this.onBookService,
-    required this.onOpenDiagnostics,
-    required this.onOpenServices,
-    required this.onOpenStatus,
-  });
-
-  final bool isDark;
-  final VoidCallback onBookService;
-  final VoidCallback onOpenDiagnostics;
-  final VoidCallback onOpenServices;
-  final VoidCallback onOpenStatus;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: _QuickTile(
-            icon: Icons.build_circle_rounded,
-            label: 'Book Service',
-            color: const Color(0xFF10B981),
-            onTap: onBookService,
-            isDark: isDark,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _QuickTile(
-            icon: Icons.health_and_safety_rounded,
-            label: 'Diagnostics',
-            color: const Color(0xFF06B6D4),
-            onTap: onOpenDiagnostics,
-            isDark: isDark,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _QuickTile(
-            icon: Icons.assignment_turned_in_rounded,
-            label: 'Service Status',
-            color: const Color(0xFF8B5CF6),
-            onTap: onOpenStatus,
-            isDark: isDark,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _QuickTile(
-            icon: Icons.miscellaneous_services_rounded,
-            label: 'EV Services',
-            color: const Color(0xFFF59E0B),
-            onTap: onOpenServices,
-            isDark: isDark,
-          ),
-        ),
+        Icon(icon, size: 20, color: color.withValues(alpha: 0.8)),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 14)),
       ],
-    )
-        .animate()
-        .fadeIn(delay: 150.ms, duration: 400.ms)
-        .slideY(begin: 0.08, curve: Curves.easeOut);
+    );
   }
 }
 
-class _QuickTile extends StatelessWidget {
-  const _QuickTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    required this.isDark,
-  });
+
+// ─────────────────────────── Header ───────────────────────────
+
+class _SquareButton extends StatelessWidget {
+  const _SquareButton({required this.icon, required this.tooltip, this.onTap, this.danger = false});
 
   final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  final bool isDark;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-          decoration: BoxDecoration(
-            color: isDark
-                ? _kDarkSurface
-                : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : color.withValues(alpha: 0.2),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.3)
-                    : color.withValues(alpha: 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isDark ? 0.18 : 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white70 : Colors.black87,
-                ),
-              ),
-            ],
-          ),
+    final p = _Palette(context);
+    final fg = danger ? const Color(0xFFE5484D) : p.text;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: danger ? const Color(0xFFE5484D).withValues(alpha: 0.1) : p.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 22, color: fg)),
         ),
       ),
     );
   }
 }
 
-// ─────────────────────────── Smart Health Tracker Card ───────────────────────────
-
-class _EVHealthTrackerCard extends StatelessWidget {
-  const _EVHealthTrackerCard({
-    required this.serviceDate,
-    required this.isDark,
-    required this.onBookService,
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.greeting,
+    required this.subtitle,
+    required this.onAdd,
+    required this.onTransfer,
+    required this.onRefresh,
   });
 
-  final String serviceDate;
-  final bool isDark;
-  final VoidCallback onBookService;
+  final String greeting;
+  final String subtitle;
+  final VoidCallback onAdd;
+  final VoidCallback onTransfer;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dt = DateTime.tryParse(serviceDate);
-    if (dt == null) return const SizedBox.shrink();
+    final p = _Palette(context);
+    final canPop = Navigator.of(context).canPop();
 
-    final now = DateTime.now();
-    final days = dt.difference(now).inDays;
-    final isOverdue = days < 0;
-    final isUrgent = days >= 0 && days <= 30;
-
-    final Color statusColor;
-    final Color bgColor;
-    final IconData statusIcon;
-    final String statusHeader;
-    final String statusDesc;
-
-    if (isOverdue) {
-      statusColor = Colors.red.shade400;
-      bgColor = Colors.red.withValues(alpha: isDark ? 0.16 : 0.07);
-      statusIcon = Icons.warning_amber_rounded;
-      statusHeader = 'Service Overdue by ${(-days)} Days';
-      statusDesc = 'Schedule your EV diagnostic inspection now to maintain optimal performance.';
-    } else if (isUrgent) {
-      statusColor = Colors.amber.shade400;
-      bgColor = Colors.amber.withValues(alpha: isDark ? 0.16 : 0.07);
-      statusIcon = Icons.schedule_rounded;
-      statusHeader = 'Service Due in $days Days';
-      statusDesc = 'Your routine maintenance check is coming up soon.';
-    } else {
-      statusColor = _kGreen300;
-      bgColor = _kGreen700.withValues(alpha: isDark ? 0.18 : 0.07);
-      statusIcon = Icons.check_circle_outline_rounded;
-      statusHeader = 'Next Service in $days Days';
-      statusDesc = 'EV systems in good standing. No urgent maintenance required.';
-    }
-
-    final progress = (days.clamp(0, 180) / 180.0).clamp(0.0, 1.0);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? _kDarkSurface : bgColor,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: statusColor.withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+      child: Row(
+        children: [
+          if (canPop) ...[
+            _SquareButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Back',
+              onTap: () => Navigator.of(context).maybePop(),
             ),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  greeting,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.text, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.muted, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          _SquareButton(icon: Icons.add_rounded, tooltip: 'Add an EV', onTap: onAdd),
+          const SizedBox(width: 10),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            color: p.sheet,
+            elevation: 6,
+            offset: const Offset(0, 54),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            onSelected: (value) {
+              if (value == 'transfer') onTransfer();
+              if (value == 'refresh') onRefresh();
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem<String>(
+                value: 'transfer',
+                child: _MenuRow(icon: Icons.swap_horiz_rounded, label: 'Transfer EV to a buyer', color: p.text),
+              ),
+              PopupMenuItem<String>(
+                value: 'refresh',
+                child: _MenuRow(icon: Icons.refresh_rounded, label: 'Refresh', color: p.text),
+              ),
+            ],
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(16)),
+              child: Icon(Icons.menu_rounded, color: p.text, size: 22),
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Sticky primary action at the bottom of the screen.
+class _BookBar extends StatelessWidget {
+  const _BookBar({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Container(
+      color: p.bg,
+      padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + MediaQuery.paddingOf(context).bottom),
+      child: SizedBox(
+        height: 56,
+        child: FilledButton.icon(
+          onPressed: onTap,
+          style: FilledButton.styleFrom(
+            backgroundColor: p.accent,
+            foregroundColor: p.onAccent,
+            padding: EdgeInsets.zero,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+          icon: const Icon(Icons.build_rounded, size: 20),
+          label: const Text('Book a check-up', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Car stage ───────────────────────────
+
+class _CarStage extends StatelessWidget {
+  const _CarStage({
+    required this.vehicles,
+    required this.controller,
+    required this.index,
+    required this.onPageChanged,
+    required this.onAddVehicle,
+  });
+
+  final List<VehicleInfo> vehicles;
+  final PageController controller;
+  final int index;
+  final ValueChanged<int> onPageChanged;
+  final VoidCallback onAddVehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final count = vehicles.length;
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 250,
+          child: Stack(
+            children: [
+              // soft spot light behind the car
+              Positioned.fill(
+                child: Center(
+                  child: Transform.scale(
+                    scaleX: 1.9,
+                    child: Container(
+                      width: 210,
+                      height: 210,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            (p.isDark ? Colors.white : Colors.white).withValues(alpha: p.isDark ? 0.06 : 0.9),
+                            (p.isDark ? Colors.white : Colors.white).withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              PageView.builder(
+                controller: controller,
+                onPageChanged: onPageChanged,
+                physics: const BouncingScrollPhysics(),
+                itemCount: count + 1,
+                itemBuilder: (context, i) =>
+                    i < count ? _CarPage(vehicle: vehicles[i]) : _AddPage(onTap: onAddVehicle),
+              ),
+            ],
+          ),
+        ),
+        if (count > 0) ...[
+          const SizedBox(height: 6),
+          _PageDots(count: count + 1, index: index),
+        ],
+      ],
+    );
+  }
+}
+
+class _CarPage extends StatelessWidget {
+  const _CarPage({required this.vehicle});
+
+  final VehicleInfo vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final car = imageUrl(vehicle.imageUrl);
+    final logo = imageUrl(vehicle.logoUrl);
+    final width = MediaQuery.sizeOf(context).width;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+
+    if (car.isEmpty) {
+      return _CarSilhouette(logoUrl: logo, caption: 'Car picture coming soon');
+    }
+
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          barrierColor: Colors.black.withValues(alpha: 0.88),
+          transitionDuration: const Duration(milliseconds: 250),
+          pageBuilder: (_, __, ___) => _CarImageViewer(url: car, title: vehicle.displayName),
+          transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            // floor shadow
+            Positioned(
+              bottom: 16,
+              child: Transform.scale(
+                scaleX: 3.2,
+                child: Container(
+                  width: width * 0.22,
+                  height: width * 0.22 * 0.2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        Colors.black.withValues(alpha: p.isDark ? 0.75 : 0.32),
+                        Colors.black.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              bottom: 14,
+              child: Hero(
+                tag: 'my-ev-car-$car',
+                child: CachedNetworkImage(
+                  imageUrl: car,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                  memCacheWidth: (width * dpr).round(),
+                  fadeInDuration: const Duration(milliseconds: 300),
+                  placeholder: (_, __) => Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: p.faint),
+                    ),
+                  ),
+                  errorWidget: (_, __, ___) => _CarSilhouette(logoUrl: logo, caption: ''),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).animate(key: ValueKey('car-${vehicle.id}')).fadeIn(duration: 400.ms).slideX(begin: 0.06, curve: Curves.easeOutCubic);
+  }
+}
+
+/// Car silhouette with the brand logo (no picture yet).
+class _CarSilhouette extends StatelessWidget {
+  const _CarSilhouette({required this.logoUrl, required this.caption});
+
+  final String logoUrl;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(Icons.directions_car_filled_rounded, size: 180, color: p.cardAlt),
+            Container(
+              width: 72,
+              height: 72,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: logoUrl.isNotEmpty ? Colors.white : p.card,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: p.isDark ? 0.4 : 0.08),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: logoUrl.isNotEmpty
+                  ? BrandLogoImage(url: logoUrl, width: 46, height: 46, fit: BoxFit.contain)
+                  : Icon(Icons.bolt_rounded, color: p.accent, size: 32),
+            ),
+          ],
+        ),
+        if (caption.isNotEmpty)
+          Text(caption, style: TextStyle(color: p.faint, fontSize: 12.5, fontWeight: FontWeight.w500)),
+      ],
+    );
+  }
+}
+
+class _AddPage extends StatelessWidget {
+  const _AddPage({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: p.card,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 104,
+                height: 104,
+                child: Icon(Icons.add_rounded, size: 42, color: p.accent),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text('Add another EV', style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 3),
+          Text('Tap to register a vehicle', style: TextStyle(color: p.muted, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+}
+
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.count, required this.index});
+
+  final int count;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (int i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == index ? 20 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: i == index ? p.text : p.faint.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Stage shown while adding / editing.
+class _StagePreview extends StatelessWidget {
+  const _StagePreview({
+    required this.title,
+    required this.make,
+    required this.model,
+    required this.year,
+    required this.logoUrl,
+  });
+
+  final String title;
+  final String make;
+  final String model;
+  final String year;
+  final String? logoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final hasName = make.isNotEmpty || model.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 200,
+          child: _CarSilhouette(
+            logoUrl: imageUrl(logoUrl),
+            caption: hasName ? 'Your car picture appears after saving' : '',
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title.toUpperCase(),
+                style: TextStyle(color: p.faint, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.6),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                hasName ? [make, model].where((s) => s.isNotEmpty).join(' ') : 'Your EV',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: hasName ? p.text : p.faint,
+                  fontSize: 30,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                ),
+              ),
+              if (year.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _InfoChip(icon: Icons.calendar_today_rounded, label: year),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────── Name + chips ───────────────────────────
+
+class _CarTitle extends StatelessWidget {
+  const _CarTitle({required this.vehicle, required this.onEdit, this.onDelete});
+
+  final VehicleInfo vehicle;
+  final VoidCallback onEdit;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final make = vehicle.make?.trim() ?? '';
+    final model = vehicle.model?.trim().isNotEmpty == true ? vehicle.model!.trim() : vehicle.displayName;
+    final year = vehicle.year?.trim() ?? '';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            child: Column(
+              key: ValueKey('title-${vehicle.id}-$model'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (make.isNotEmpty)
+                  Text(
+                    make.toUpperCase(),
+                    style: TextStyle(color: p.faint, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.8),
+                  ),
+                const SizedBox(height: 2),
+                Text(
+                  model,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: p.text,
+                    fontSize: 32,
+                    height: 1.08,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (year.isNotEmpty) _InfoChip(icon: Icons.calendar_today_rounded, label: year),
+                    const _InfoChip(icon: Icons.verified_rounded, label: 'In your garage', accent: true),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit EV details', onTap: onEdit),
+        if (onDelete != null) ...[
+          const SizedBox(width: 8),
+          _SquareButton(icon: Icons.delete_outline_rounded, tooltip: 'Remove EV', onTap: onDelete, danger: true),
+        ],
+      ],
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({required this.icon, required this.label, this.accent = false});
+
+  final IconData icon;
+  final String label;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final fg = accent ? p.accent : p.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent ? p.accent.withValues(alpha: 0.1) : p.card,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: fg),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Shortcuts ───────────────────────────
+
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({
+    required this.onBook,
+    required this.onRequests,
+    required this.onReports,
+    required this.onServices,
+  });
+
+  final VoidCallback onBook;
+  final VoidCallback onRequests;
+  final VoidCallback onReports;
+  final VoidCallback onServices;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _Shortcut(icon: Icons.build_rounded, label: 'Book', onTap: onBook, primary: true)),
+        Expanded(child: _Shortcut(icon: Icons.assignment_turned_in_outlined, label: 'Requests', onTap: onRequests)),
+        Expanded(child: _Shortcut(icon: Icons.health_and_safety_outlined, label: 'Reports', onTap: onReports)),
+        Expanded(child: _Shortcut(icon: Icons.miscellaneous_services_outlined, label: 'Services', onTap: onServices)),
+      ],
+    ).animate().fadeIn(delay: 60.ms, duration: 350.ms).slideY(begin: 0.1, curve: Curves.easeOutCubic);
+  }
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({required this.icon, required this.label, required this.onTap, this.primary = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Column(
+      children: [
+        Material(
+          color: primary ? p.accent : p.card,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 60,
+              height: 60,
+              child: Icon(icon, size: 24, color: primary ? p.onAccent : p.text),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────── Big-number stats ───────────────────────────
+
+class _StatShell extends StatelessWidget {
+  const _StatShell({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Material(
+      color: p.card,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(padding: const EdgeInsets.all(16), child: child),
+      ),
+    );
+  }
+}
+
+class _ServiceStat extends StatelessWidget {
+  const _ServiceStat({required this.serviceDate, required this.onTap});
+
+  final String? serviceDate;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final s = _ServiceStatus.of(serviceDate, p);
+    final days = s.days;
+    // Segments fill up as the service date approaches (180-day window).
+    final int filled = days == null ? 0 : (days < 0 ? 10 : ((1 - days / 180) * 10).round().clamp(1, 10).toInt());
+
+    return _StatShell(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Next service', style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                days == null ? '—' : '${days.abs()}',
+                style: TextStyle(color: p.text, fontSize: 34, fontWeight: FontWeight.w700, height: 1, letterSpacing: -1),
+              ),
+              if (days != null) ...[
+                const SizedBox(width: 5),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    days < 0 ? 'days late' : (days == 1 ? 'day' : 'days'),
+                    style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (int i = 0; i < 10; i++) ...[
+                Expanded(
+                  child: Container(
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: i < filled ? s.color : p.cardAlt,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                if (i < 9) const SizedBox(width: 3),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: s.color, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  s.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            s.body,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.3),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportsStat extends StatelessWidget {
+  const _ReportsStat({required this.count, required this.latestLabel, required this.onTap});
+
+  final int count;
+  final String latestLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return _StatShell(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(statusIcon, color: statusColor, size: 20),
-              ),
-              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      statusHeader,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: isDark ? Colors.white : statusColor,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      statusDesc,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
+                child: Text('Health reports', style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
               ),
+              Icon(Icons.north_east_rounded, size: 16, color: p.faint),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 7,
-                    backgroundColor:
-                        statusColor.withValues(alpha: isDark ? 0.2 : 0.15),
-                    valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+          const SizedBox(height: 10),
+          Text(
+            '$count',
+            style: TextStyle(color: p.text, fontSize: 34, fontWeight: FontWeight.w700, height: 1, letterSpacing: -1),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 16,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                for (int i = 0; i < (count > 6 ? 6 : count); i++) ...[
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.85 - i * 0.1), borderRadius: BorderRadius.circular(4)),
+                    child: Icon(Icons.description_rounded, size: 10, color: p.onAccent),
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              GestureDetector(
-                onTap: onBookService,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: statusColor.withValues(alpha: 0.4)),
+                  const SizedBox(width: 3),
+                ],
+                if (count == 0)
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(color: p.cardAlt, borderRadius: BorderRadius.circular(4)),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Book Check-up',
-                        style: TextStyle(
-                          color: statusColor,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded,
-                          size: 12, color: statusColor),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            count == 0 ? 'None yet' : 'Latest report',
+            style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            count == 0 ? 'Book a check-up to get one.' : (latestLabel.isEmpty ? 'Recent scan' : latestLabel),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.3),
           ),
         ],
       ),
-    )
-        .animate()
-        .fadeIn(delay: 200.ms, duration: 400.ms)
-        .slideY(begin: 0.08, curve: Curves.easeOut);
+    );
   }
 }
 
-// ─────────────────────────── Section Header ───────────────────────────
+class _CarImageViewer extends StatelessWidget {
+  const _CarImageViewer({required this.url, required this.title});
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.isDark,
-  });
-
-  final IconData icon;
+  final String url;
   final String title;
-  final String subtitle;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: (isDark ? _kGreen300 : _kGreen700).withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon,
-              size: 20, color: isDark ? _kGreen300 : _kGreen700),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 4,
+                  child: Center(
+                    child: Hero(
+                      tag: 'my-ev-car-$url',
+                      child: CachedNetworkImage(
+                        imageUrl: url,
+                        fit: BoxFit.contain,
+                        placeholder: (_, __) => const SizedBox.shrink(),
+                        errorWidget: (_, __, ___) =>
+                            const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              right: 64,
+              top: 16,
+              child: Text(
                 title,
-                style: theme.textTheme.titleMedium?.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Positioned(
+              right: 8,
+              top: 4,
+              child: IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 20,
+              child: Text(
+                'Pinch to zoom',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Section header ───────────────────────────
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    this.subtitle,
+    this.count,
+  });
+
+  final String title;
+  final String? subtitle;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                title,
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
-                  color: isDark ? Colors.white : theme.colorScheme.onSurface,
+                  color: p.text,
                   letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontSize: 12,
+            ),
+            if (count != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: p.accent),
                 ),
               ),
             ],
-          ),
+          ],
         ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            subtitle!,
+            style: TextStyle(fontSize: 13, color: p.muted, height: 1.35),
+          ),
+        ],
       ],
     );
   }
 }
 
-// ─────────────────────────── Featured Latest Report Card ───────────────────────────
+// ─────────────────────────── Latest report ───────────────────────────
 
 class _LatestReportCard extends StatelessWidget {
   const _LatestReportCard({
     required this.report,
     required this.dateLabel,
     required this.onOpen,
-    required this.isDark,
   });
 
   final DiagnoseReportModel report;
   final String dateLabel;
   final VoidCallback onOpen;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = _Palette(context);
+    final title = report.title?.trim().isNotEmpty == true
+        ? report.title!.trim()
+        : 'EV diagnostic health scan';
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? [
-                      const Color(0xFF0F2616),
-                      const Color(0xFF0C1E26),
-                    ]
-                  : [
-                      const Color(0xFFE8F5E9),
-                      const Color(0xFFE0F2FE),
-                    ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark
-                  ? _kGreen300.withValues(alpha: 0.35)
-                  : _kGreen700.withValues(alpha: 0.3),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? _kGreen300.withValues(alpha: 0.08)
-                    : _kGreen700.withValues(alpha: 0.1),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            color: p.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: p.accent.withValues(alpha: p.isDark ? 0.35 : 0.25)),
+            boxShadow: p.shadow,
           ),
           child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // PDF Icon Graphic
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_kGreen500, _kGreen700],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [_kGreen500, _kGreen700],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white, size: 26),
                     ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _kGreen700.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.picture_as_pdf_rounded,
-                      color: Colors.white, size: 28),
-                ),
-                const SizedBox(width: 16),
-                // Report Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: _kGreen700.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'LATEST SCAN REPORT',
-                          style: TextStyle(
-                            color: isDark ? _kGreen300 : _kGreen700,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        report.title?.isNotEmpty == true
-                            ? report.title!
-                            : 'EV Diagnostic Health Scan',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : _kGreen900,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.calendar_today_rounded,
-                              size: 12,
-                              color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 4),
+                          Row(
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'LATEST REPORT',
+                                style: TextStyle(
+                                  color: p.accent,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
                           Text(
-                            dateLabel.isNotEmpty ? dateLabel : 'Recent Scan',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: p.text,
+                              fontSize: 16,
+                              height: 1.25,
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.event_rounded, size: 14, color: p.muted),
+                              const SizedBox(width: 5),
+                              Text(
+                                dateLabel.isNotEmpty ? dateLabel : 'Recent scan',
+                                style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, fontSize: 12.5),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                      if (report.notes?.isNotEmpty == true) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          report.notes!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            height: 1.35,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                // Action Arrow Button
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: (isDark ? _kGreen300 : _kGreen700)
-                        .withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
+                if (report.notes?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: p.cardAlt,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      report.notes!.trim(),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.muted, height: 1.45, fontSize: 13),
+                    ),
                   ),
-                  child: Icon(Icons.open_in_new_rounded,
-                      size: 18,
-                      color: isDark ? _kGreen300 : _kGreen700),
+                ],
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: onOpen,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: p.accent,
+                      foregroundColor: p.onAccent,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.visibility_outlined, size: 19),
+                    label: const Text('View report', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  ),
                 ),
               ],
             ),
           ),
         ),
       ),
-    )
-        .animate()
-        .fadeIn(delay: 100.ms, duration: 450.ms)
-        .slideY(begin: 0.08, curve: Curves.easeOut);
+    ).animate().fadeIn(delay: 80.ms, duration: 350.ms).slideY(begin: 0.06, curve: Curves.easeOut);
   }
 }
 
-// ─────────────────────────── History Report Tile ───────────────────────────
+// ─────────────────────────── Earlier reports (timeline) ───────────────────────────
 
 class _HistoryReportTile extends StatelessWidget {
   const _HistoryReportTile({
     required this.report,
     required this.index,
+    required this.isLast,
     required this.dateLabel,
     required this.onOpen,
-    required this.isDark,
   });
 
   final DiagnoseReportModel report;
   final int index;
+  final bool isLast;
   final String dateLabel;
   final VoidCallback onOpen;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = _Palette(context);
+    final title = report.title?.trim().isNotEmpty == true
+        ? report.title!.trim()
+        : 'Scan report #${index + 1}';
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(18),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: isDark
-                ? _kDarkSurface
-                : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : theme.dividerColor.withValues(alpha: 0.3),
-            ),
-            boxShadow: [
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
               children: [
+                const SizedBox(height: 22),
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 11,
+                  height: 11,
                   decoration: BoxDecoration(
-                    color: Colors.blueGrey.withValues(alpha: isDark ? 0.2 : 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.picture_as_pdf_outlined,
-                      color: Colors.blueGrey, size: 20),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        report.title?.isNotEmpty == true
-                            ? report.title!
-                            : 'Scan Report #${index + 1}',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: isDark ? Colors.white : theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Icon(Icons.calendar_today_rounded,
-                              size: 11,
-                              color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 4),
-                          Text(
-                            dateLabel.isNotEmpty ? dateLabel : 'Previous Scan',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    color: p.bg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.accent, width: 2.5),
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded,
-                    size: 20,
-                    color: theme.colorScheme.onSurfaceVariant),
+                if (!isLast)
+                  Expanded(
+                    child: Container(width: 2, color: p.border),
+                  ),
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onOpen,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Ink(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.picture_as_pdf_outlined, color: p.muted, size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: p.text),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                dateLabel.isNotEmpty ? dateLabel : 'Earlier scan',
+                                style: TextStyle(color: p.muted, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 20, color: p.faint),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ─────────────────────────── Empty State ───────────────────────────
+// ─────────────────────────── Empty state ───────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.isDark,
+    this.actionLabel,
+    this.actionIcon,
     this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final bool isDark;
+  final String? actionLabel;
+  final IconData? actionIcon;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = _Palette(context);
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
       decoration: BoxDecoration(
-        color: isDark
-            ? _kDarkSurface
-            : const Color(0xFFF8FAF8),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : theme.dividerColor.withValues(alpha: 0.3),
-        ),
+        color: p.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: (isDark ? _kGreen300 : _kGreen700).withValues(alpha: 0.12),
+              color: p.accent.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon,
-                size: 34,
-                color: isDark ? _kGreen300 : _kGreen700),
-          )
-              .animate(onPlay: (c) => c.repeat(reverse: true))
-              .scaleXY(end: 1.05, duration: 2000.ms, curve: Curves.easeInOut),
+            child: Icon(icon, size: 30, color: p.accent),
+          ),
           const SizedBox(height: 14),
           Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : theme.colorScheme.onSurface,
-            ),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text),
           ),
           const SizedBox(height: 6),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.45,
-            ),
+            style: TextStyle(color: p.muted, height: 1.45, fontSize: 13),
           ),
           if (onAction != null) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: onAction,
               style: OutlinedButton.styleFrom(
-                side: BorderSide(color: isDark ? _kGreen300 : _kGreen700),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                foregroundColor: p.accent,
+                side: BorderSide(color: p.accent.withValues(alpha: 0.6)),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              icon: Icon(Icons.build_circle_rounded,
-                  size: 18, color: isDark ? _kGreen300 : _kGreen700),
+              icon: Icon(actionIcon ?? Icons.build_circle_outlined, size: 18),
               label: Text(
-                'Request EV Inspection',
-                style: TextStyle(
-                  color: isDark ? _kGreen300 : _kGreen700,
-                  fontWeight: FontWeight.bold,
-                ),
+                actionLabel ?? 'Request an inspection',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
         ],
       ),
-    )
-        .animate()
-        .fadeIn(duration: 400.ms)
-        .scale(begin: const Offset(0.96, 0.96), curve: Curves.easeOut);
+    ).animate().fadeIn(duration: 350.ms);
   }
 }
 
-// ─────────────────────────── Live Vehicle Preview Canvas ───────────────────────────
-
-class _LiveVehiclePreviewCanvas extends StatelessWidget {
-  const _LiveVehiclePreviewCanvas({
-    required this.logoUrl,
-    required this.make,
-    required this.model,
-    required this.year,
-    required this.pulseController,
-    required this.isDark,
-  });
-
-  final String? logoUrl;
-  final String make;
-  final String model;
-  final String year;
-  final AnimationController pulseController;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = imageUrl(logoUrl);
-    final hasLogo = url.isNotEmpty;
-    final hasDetails = make.isNotEmpty || model.isNotEmpty;
-    final title = hasDetails
-        ? [make, model].where((s) => s.isNotEmpty).join(' ')
-        : 'Your EV Digital Twin';
-
-    return Container(
-      width: double.infinity,
-      height: 180,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: isDark
-              ? [
-                  const Color(0xFF0D2313),
-                  const Color(0xFF133B1B),
-                  const Color(0xFF0F2634)
-                ]
-              : [_kGreen900, _kGreen700, const Color(0xFF2E7D32)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _kGreen700.withValues(alpha: 0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Stack(
-        children: [
-          Positioned(
-            right: -20,
-            top: 0,
-            bottom: 0,
-            child: Opacity(
-              opacity: 0.08,
-              child: const Icon(
-                Icons.electric_car_rounded,
-                size: 210,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'LIVE PREVIEW',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2.0,
-                      ),
-                    ),
-                    if (year.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          year,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    if (hasLogo) ...[
-                      Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(6),
-                        child: BrandLogoImage(
-                          url: url,
-                          width: 42,
-                          height: 42,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                    ],
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: hasDetails
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.4),
-                          fontSize: hasDetails ? 22 : 18,
-                          fontWeight: FontWeight.w800,
-                          height: 1.15,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  hasDetails
-                      ? 'Fill out the spec form below to complete registration'
-                      : 'Type brand and model below to visualize your EV',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.45),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────── EV Registration Form ───────────────────────────
+// ─────────────────────────── Add / edit form ───────────────────────────
 
 class _EVRegistrationFormCard extends StatelessWidget {
   const _EVRegistrationFormCard({
@@ -2279,7 +2200,6 @@ class _EVRegistrationFormCard extends StatelessWidget {
     required this.onModelChanged,
     required this.saving,
     required this.onSave,
-    required this.isDark,
     this.onCancel,
   });
 
@@ -2294,335 +2214,283 @@ class _EVRegistrationFormCard extends StatelessWidget {
   final bool saving;
   final VoidCallback onSave;
   final VoidCallback? onCancel;
-  final bool isDark;
 
   InputDecoration _fieldDecoration(
-    BuildContext context, {
+    _Palette p, {
     required String label,
     required String hint,
     required IconData icon,
   }) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(icon,
-          size: 19,
-          color: isDark ? _kGreen300 : _kGreen700),
-      hintStyle: TextStyle(
-        color: cs.onSurface.withValues(alpha: 0.3),
-        fontSize: 14,
-      ),
-      labelStyle: TextStyle(
-        color: cs.onSurface.withValues(alpha: 0.6),
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
-      floatingLabelStyle: TextStyle(
-        color: isDark ? _kGreen300 : _kGreen700,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-      ),
+      prefixIcon: Icon(icon, size: 20, color: p.accent),
+      hintStyle: TextStyle(color: p.faint, fontSize: 14),
+      labelStyle: TextStyle(color: p.muted, fontSize: 14, fontWeight: FontWeight.w500),
+      floatingLabelStyle: TextStyle(color: p.accent, fontSize: 13, fontWeight: FontWeight.w700),
       filled: true,
-      fillColor: isDark
-          ? _kDarkSurface
-          : const Color(0xFFF3F7F3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      fillColor: p.cardAlt,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
+        borderSide: BorderSide(color: p.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: isDark ? _kGreen300 : _kGreen700,
-          width: 1.5,
-        ),
+        borderSide: BorderSide(color: p.accent, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: cs.error.withValues(alpha: 0.6)),
+        borderSide: BorderSide(color: p.cs.error.withValues(alpha: 0.6)),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: cs.error, width: 1.5),
+        borderSide: BorderSide(color: p.cs.error, width: 1.6),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = _Palette(context);
     final yearNow = DateTime.now().year;
-    final theme = Theme.of(context);
+    final inputStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text);
 
-    return Form(
-      key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                flex: 5,
-                child: TextFormField(
-                  controller: makeController,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : theme.colorScheme.onSurface,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: p.border),
+        boxShadow: p.shadow,
+      ),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(
+              controller: makeController,
+              style: inputStyle,
+              decoration: _fieldDecoration(p,
+                  label: 'Brand',
+                  hint: 'e.g. BYD, Tesla, Hyundai',
+                  icon: Icons.verified_outlined),
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Please enter the brand'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: modelController,
+              style: inputStyle,
+              decoration: _fieldDecoration(p,
+                  label: 'Model',
+                  hint: 'e.g. Atto 3, Model 3, Ioniq 5',
+                  icon: Icons.directions_car_rounded),
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => onModelChanged(),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Please enter the model' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: yearController,
+              style: inputStyle,
+              decoration: _fieldDecoration(p,
+                  label: 'Year (optional)',
+                  hint: '$yearNow',
+                  icon: Icons.calendar_today_rounded),
+              keyboardType: TextInputType.number,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                final y = int.tryParse(v.trim());
+                if (y == null || y < 1990 || y > yearNow + 1) {
+                  return 'Enter a year between 1990 and ${yearNow + 1}';
+                }
+                return null;
+              },
+            ),
+
+            if (logos.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Text(
+                    'Brand logo',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
                   ),
-                  decoration: _fieldDecoration(context,
-                      label: 'Brand / Make',
-                      hint: 'BYD, Tesla…',
-                      icon: Icons.branding_watermark_rounded),
-                  textCapitalization: TextCapitalization.words,
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Required'
-                      : null,
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Matched from the brand name',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: p.faint),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 4,
-                child: TextFormField(
-                  controller: yearController,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : theme.colorScheme.onSurface,
-                  ),
-                  decoration: _fieldDecoration(context,
-                      label: 'Year',
-                      hint: '$yearNow',
-                      icon: Icons.calendar_today_rounded),
-                  keyboardType: TextInputType.number,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return null;
-                    final y = int.tryParse(v.trim());
-                    if (y == null || y < 1990 || y > yearNow + 1) {
-                      return 'Invalid year';
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 48,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: logos.length + 1,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    if (i == 0) {
+                      final isSelected = selectedLogoId == null;
+                      return _LogoChoice(
+                        label: 'None',
+                        logoUrl: '',
+                        isSelected: isSelected,
+                        onTap: () => onLogoChanged(null),
+                      );
                     }
-                    return null;
+                    final logo = logos[i - 1];
+                    return _LogoChoice(
+                      label: logo.name,
+                      logoUrl: imageUrl(logo.logoUrl),
+                      isSelected: selectedLogoId == logo.id,
+                      onTap: () => onLogoChanged(logo.id),
+                    );
                   },
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
 
-          TextFormField(
-            controller: modelController,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : theme.colorScheme.onSurface,
-            ),
-            decoration: _fieldDecoration(context,
-                label: 'Model Name',
-                hint: 'Atto 3, Model 3, Han…',
-                icon: Icons.directions_car_rounded),
-            textCapitalization: TextCapitalization.words,
-            onChanged: (_) => onModelChanged(),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Model is required' : null,
-          ),
-
-          // Visual Brand Logo Selector
-          if (logos.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'SELECT BRAND LOGO',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.0,
-                color: isDark ? _kGreen300 : _kGreen700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 52,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: logos.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  if (i == 0) {
-                    final isSelected = selectedLogoId == null;
-                    return GestureDetector(
-                      onTap: () => onLogoChanged(null),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? (isDark ? _kGreen300 : _kGreen700)
-                              : (isDark ? _kDarkSurface : Colors.grey.shade100),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isSelected
-                                ? Colors.transparent
-                                : (isDark
-                                    ? Colors.white.withValues(alpha: 0.1)
-                                    : Colors.black.withValues(alpha: 0.08)),
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'No Logo',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected
-                                ? (isDark ? Colors.black : Colors.white)
-                                : (isDark ? Colors.white60 : Colors.black54),
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  final logo = logos[i - 1];
-                  final isSelected = selectedLogoId == logo.id;
-                  final logoUrlStr = imageUrl(logo.logoUrl);
-
-                  return GestureDetector(
-                    onTap: () => onLogoChanged(logo.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? (isDark
-                                ? _kGreen300.withValues(alpha: 0.2)
-                                : _kGreen700.withValues(alpha: 0.1))
-                            : (isDark ? _kDarkSurface : Colors.white),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected
-                              ? (isDark ? _kGreen300 : _kGreen700)
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.1)
-                                  : Colors.black.withValues(alpha: 0.08)),
-                          width: isSelected ? 2 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          if (logoUrlStr.isNotEmpty) ...[
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              padding: const EdgeInsets.all(3),
-                              child: BrandLogoImage(
-                                url: logoUrlStr,
-                                width: 22,
-                                height: 22,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Text(
-                            logo.name,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: isSelected
-                                  ? (isDark ? _kGreen300 : _kGreen700)
-                                  : (isDark
-                                      ? Colors.white70
-                                      : theme.colorScheme.onSurface),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 24),
-
-          // Primary Submit Button
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              onPressed: saving ? null : onSave,
-              style: FilledButton.styleFrom(
-                backgroundColor: isDark ? _kGreen300 : _kGreen700,
-                foregroundColor: isDark ? Colors.black : Colors.white,
-                disabledBackgroundColor:
-                    (isDark ? _kGreen300 : _kGreen700).withValues(alpha: 0.5),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              child: saving
-                  ? SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: isDark ? Colors.black : Colors.white,
-                      ),
-                    )
-                  : const Text('Save Vehicle Specs'),
-            ),
-          ),
-
-          if (onCancel != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
-              height: 44,
-              child: TextButton(
-                onPressed: saving ? null : onCancel,
-                style: TextButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+              height: 52,
+              child: FilledButton(
+                onPressed: saving ? null : onSave,
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.accent,
+                  foregroundColor: p.onAccent,
+                  disabledBackgroundColor: p.accent.withValues(alpha: 0.5),
+                  disabledForegroundColor: p.onAccent.withValues(alpha: 0.8),
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 0,
+                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                 ),
-                child: Text(
-                  'Cancel',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                child: saving
+                    ? SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: p.onAccent),
+                      )
+                    : const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check_rounded, size: 20),
+                          SizedBox(width: 8),
+                          Text('Save EV'),
+                        ],
+                      ),
               ),
             ),
+
+            if (onCancel != null) ...[
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton(
+                  onPressed: saving ? null : onCancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: p.muted,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Text('Cancel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-// ─────────────────────────── In-App PDF Viewer Screen ───────────────────────────
+class _LogoChoice extends StatelessWidget {
+  const _LogoChoice({
+    required this.label,
+    required this.logoUrl,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String logoUrl;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected ? p.accent.withValues(alpha: p.isDark ? 0.18 : 0.1) : p.cardAlt,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? p.accent : p.border,
+              width: isSelected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (logoUrl.isNotEmpty) ...[
+                Container(
+                  width: 30,
+                  height: 30,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: BrandLogoImage(url: logoUrl, width: 24, height: 24, fit: BoxFit.contain),
+                ),
+                const SizedBox(width: 8),
+              ] else if (isSelected) ...[
+                Icon(Icons.check_rounded, size: 16, color: p.accent),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? p.accent : p.text,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── In-app PDF viewer ───────────────────────────
 
 class _InAppReportViewerScreen extends StatefulWidget {
   final String url;
@@ -2645,61 +2513,54 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final colorScheme = theme.colorScheme;
+    final p = _Palette(context);
 
     return Scaffold(
-      backgroundColor: isDark ? _kDarkBackground : colorScheme.surface,
+      backgroundColor: p.bg,
       appBar: AppBar(
-        backgroundColor: isDark ? _kDarkBackground : colorScheme.surface,
+        backgroundColor: p.bg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Material(
-            color: colorScheme.surfaceContainerHighest,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => Navigator.pop(context),
-              child: const Icon(Icons.arrow_back_rounded, size: 20),
-            ),
-          ),
-        ),
+        foregroundColor: p.text,
+        centerTitle: false,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               widget.title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: isDark ? Colors.white : colorScheme.onSurface,
-              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text),
             ),
             Text(
-              'Diagnostic Report Viewer',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
+              'Diagnostic report',
+              style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w500),
             ),
           ],
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.zoom_out_rounded),
+            tooltip: 'Zoom out',
+            onPressed: () => _pdfViewerController.zoomLevel =
+                (_pdfViewerController.zoomLevel - 0.25).clamp(1.0, 3.0),
+          ),
+          IconButton(
             icon: const Icon(Icons.zoom_in_rounded),
-            tooltip: 'Zoom In',
+            tooltip: 'Zoom in',
             onPressed: () => _pdfViewerController.zoomLevel =
                 (_pdfViewerController.zoomLevel + 0.25).clamp(1.0, 3.0),
           ),
           IconButton(
-            icon: const Icon(Icons.zoom_out_rounded),
-            tooltip: 'Zoom Out',
-            onPressed: () => _pdfViewerController.zoomLevel =
-                (_pdfViewerController.zoomLevel - 0.25).clamp(1.0, 3.0),
+            icon: const Icon(Icons.open_in_new_rounded),
+            tooltip: 'Open in browser',
+            onPressed: () async {
+              await launchAllowedUrl(widget.url);
+            },
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: Stack(
@@ -2720,58 +2581,62 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
             },
           ),
           if (_isLoading)
-            Center(
+            Container(
+              color: p.bg,
+              alignment: Alignment.center,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(
-                    color: isDark ? _kGreen300 : _kGreen700,
-                  ),
+                  CircularProgressIndicator(color: p.accent),
                   const SizedBox(height: 16),
                   Text(
-                    'Loading Diagnostic Scan PDF…',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    'Loading report…',
+                    style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
             ),
           if (_hasError)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.picture_as_pdf_outlined,
-                        size: 64, color: colorScheme.error),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Could not render PDF document',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+            Container(
+              color: p.bg,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: p.cs.error.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Tap below to view this diagnostic report in your browser.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colorScheme.onSurfaceVariant),
+                    child: Icon(Icons.picture_as_pdf_outlined, size: 40, color: p.cs.error),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Could not open this report',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: p.text),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You can still view it in your browser.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: p.muted),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      await launchAllowedUrl(widget.url);
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Open in browser'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: p.accent,
+                      foregroundColor: p.onAccent,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                     ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        await launchAllowedUrl(widget.url);
-                      },
-                      icon: const Icon(Icons.open_in_new_rounded),
-                      label: const Text('Open in Browser'),
-                      style: FilledButton.styleFrom(
-                          backgroundColor: _kGreen700),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
         ],
@@ -2780,153 +2645,7 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
   }
 }
 
-// ─────────────────────────── Garage EV Switcher Bar ───────────────────────────
-
-class _GarageVehicleSelectorBar extends StatelessWidget {
-  const _GarageVehicleSelectorBar({
-    required this.vehicles,
-    required this.selectedIndex,
-    required this.onSelectVehicle,
-    required this.onAddVehicle,
-    required this.isDark,
-  });
-
-  final List<VehicleInfo> vehicles;
-  final int selectedIndex;
-  final ValueChanged<int> onSelectVehicle;
-  final VoidCallback onAddVehicle;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        children: [
-          for (int i = 0; i < vehicles.length; i++) ...[
-            _buildTab(
-              context: context,
-              label: 'EV #${i + 1}: ${vehicles[i].displayName}',
-              isSelected: selectedIndex == i,
-              onTap: () => onSelectVehicle(i),
-            ),
-            const SizedBox(width: 8),
-          ],
-          _buildAddTab(
-            context: context,
-            isSelected: selectedIndex == -1,
-            onTap: onAddVehicle,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTab({
-    required BuildContext context,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? _kGreen300 : _kGreen700)
-              : (isDark ? _kDarkSurface : Colors.grey.shade200),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? Colors.transparent
-                : (isDark
-                    ? Colors.white.withValues(alpha: 0.1)
-                    : Colors.black.withValues(alpha: 0.08)),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.electric_car_rounded,
-              size: 15,
-              color: isSelected
-                  ? (isDark ? Colors.black : Colors.white)
-                  : (isDark ? _kGreen300 : _kGreen700),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected
-                    ? (isDark ? Colors.black : Colors.white)
-                    : (isDark ? Colors.white70 : Colors.black87),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAddTab({
-    required BuildContext context,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? _kGreen300 : _kGreen700)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.green.shade50),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark
-                ? _kGreen300.withValues(alpha: 0.4)
-                : _kGreen700.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.add_rounded,
-              size: 16,
-              color: isSelected
-                  ? (isDark ? Colors.black : Colors.white)
-                  : (isDark ? _kGreen300 : _kGreen700),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              'Add 2nd EV',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: isSelected
-                    ? (isDark ? Colors.black : Colors.white)
-                    : (isDark ? _kGreen300 : _kGreen700),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────── Transfer EV Bottom Sheet ───────────────────────────
+// ─────────────────────────── Transfer EV sheet ───────────────────────────
 
 class _TransferEVSheet extends ConsumerStatefulWidget {
   const _TransferEVSheet({
@@ -2964,7 +2683,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
   Future<void> _executeTransfer() async {
     var rawPhone = _phoneController.text.trim();
     if (rawPhone.isEmpty) {
-      setState(() => _errorMsg = 'Please enter recipient phone number');
+      setState(() => _errorMsg = 'Please enter the recipient\'s phone number');
       return;
     }
 
@@ -3011,7 +2730,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'EV Transfer Request sent successfully! Awaiting recipient acceptance.',
+                    'Transfer request sent. Waiting for the recipient to accept.',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -3034,266 +2753,259 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
     }
   }
 
+  InputDecoration _decoration(_Palette p, {String? hint, Widget? prefixIcon}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: p.faint),
+      prefixIcon: prefixIcon,
+      filled: true,
+      fillColor: p.cardAlt,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.accent, width: 1.6),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final colorScheme = theme.colorScheme;
+    final p = _Palette(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final labelStyle = TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: p.text);
 
     return Container(
-      padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
       decoration: BoxDecoration(
-        color: isDark ? _kDarkSurface : colorScheme.surface,
+        color: p.sheet,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.1),
-        ),
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.onSurface.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: _kGreen300.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.ios_share_rounded, color: _kGreen300, size: 22),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Transfer EV Data',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Share EV history & diagnostic reports with buyer',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: isDark ? Colors.white60 : Colors.black54,
-                        ),
-                      ),
-                    ],
+                    color: p.faint.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // Vehicle Selector Dropdown
-            Text(
-              'Select EV to Transfer',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white70 : Colors.black87,
               ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: isDark ? _kDarkBackground : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? Colors.white12 : Colors.grey.shade300,
-                ),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<VehicleInfo>(
-                  value: widget.vehicles.any((v) => v.id == _selectedVehicle.id)
-                      ? widget.vehicles.firstWhere((v) => v.id == _selectedVehicle.id)
-                      : widget.vehicles.first,
-                  isExpanded: true,
-                  dropdownColor: isDark ? _kDarkSurface : Colors.white,
-                  items: widget.vehicles.map((v) {
-                    return DropdownMenuItem<VehicleInfo>(
-                      value: v,
-                      child: Text(
-                        v.displayName,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : Colors.black87,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _selectedVehicle = val;
-                        _errorMsg = null;
-                      });
-                    }
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Recipient Phone Input with Country Code
-            Text(
-              'Recipient Phone Number',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white70 : Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                SizedBox(
-                  width: 95,
-                  child: TextField(
-                    controller: _phoneCodeController,
-                    keyboardType: TextInputType.phone,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: isDark ? Colors.white : Colors.black,
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: p.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: isDark ? _kDarkBackground : Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: _kGreen300, width: 1.5),
-                      ),
+                    child: Icon(Icons.swap_horiz_rounded, color: p.accent, size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Transfer EV',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: p.text),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Send this EV and its reports to the new owner',
+                          style: TextStyle(fontSize: 12.5, color: p.muted),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    style: TextStyle(color: isDark ? Colors.white : Colors.black),
-                    decoration: InputDecoration(
-                      hintText: '912345678',
-                      hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38),
-                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                      filled: true,
-                      fillColor: isDark ? _kDarkBackground : Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.grey.shade300),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: _kGreen300, width: 1.5),
-                      ),
-                    ),
-                    onSubmitted: (_) => _executeTransfer(),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, color: p.muted),
                   ),
-                ),
-              ],
-            ),
-
-            if (_errorMsg != null) ...[
-              const SizedBox(height: 12),
+                ],
+              ),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                  color: p.accent.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.accent.withValues(alpha: 0.2)),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: Colors.red, size: 18),
+                    Icon(Icons.info_outline_rounded, size: 18, color: p.accent),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _errorMsg!,
-                        style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.w600),
+                        'The recipient must have an EVTOPIA account with this phone number. The EV moves to their garage once they accept.',
+                        style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
+              const SizedBox(height: 18),
 
-            const SizedBox(height: 24),
-
-            // Action Button
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _transferring ? null : _executeTransfer,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _kGreen700,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: _kGreen700.withValues(alpha: 0.6),
-                  disabledForegroundColor: Colors.white70,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 2,
+              Text('EV to transfer', style: labelStyle),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.cardAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border),
                 ),
-                icon: _transferring
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.send_rounded, color: Colors.white),
-                label: Text(
-                  _transferring ? 'Sending Transfer Request...' : 'Send Transfer Request',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: Colors.white,
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<VehicleInfo>(
+                    value: widget.vehicles.any((v) => v.id == _selectedVehicle.id)
+                        ? widget.vehicles.firstWhere((v) => v.id == _selectedVehicle.id)
+                        : widget.vehicles.first,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    dropdownColor: p.sheet,
+                    icon: Icon(Icons.expand_more_rounded, color: p.muted),
+                    items: widget.vehicles.map((v) {
+                      return DropdownMenuItem<VehicleInfo>(
+                        value: v,
+                        child: Row(
+                          children: [
+                            Icon(Icons.electric_car_rounded, size: 18, color: p.accent),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                v.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w600, color: p.text),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          _selectedVehicle = val;
+                          _errorMsg = null;
+                        });
+                      }
+                    },
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+
+              Text('Recipient phone number', style: labelStyle),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 92,
+                    child: TextField(
+                      controller: _phoneCodeController,
+                      keyboardType: TextInputType.phone,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.text),
+                      decoration: _decoration(p),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      style: TextStyle(fontSize: 15, color: p.text),
+                      decoration: _decoration(
+                        p,
+                        hint: '912345678',
+                        prefixIcon: Icon(Icons.phone_outlined, size: 20, color: p.muted),
+                      ),
+                      onSubmitted: (_) => _executeTransfer(),
+                    ),
+                  ),
+                ],
+              ),
+
+              if (_errorMsg != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline_rounded, color: Colors.red.shade400, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _errorMsg!,
+                          style: TextStyle(color: Colors.red.shade400, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: _transferring ? null : _executeTransfer,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.accent,
+                    foregroundColor: p.onAccent,
+                    disabledBackgroundColor: p.accent.withValues(alpha: 0.55),
+                    disabledForegroundColor: p.onAccent.withValues(alpha: 0.8),
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation: 0,
+                  ),
+                  icon: _transferring
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent),
+                        )
+                      : const Icon(Icons.send_rounded, size: 19),
+                  label: Text(
+                    _transferring ? 'Sending request…' : 'Send transfer request',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ─────────────────────────── Pending Transfer Hero Card ───────────────────────────
+// ─────────────────────────── Incoming transfer card ───────────────────────────
 
 class _PendingTransferHeroCard extends StatefulWidget {
   const _PendingTransferHeroCard({
@@ -3317,136 +3029,154 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = _Palette(context);
+    final t = widget.pendingTransfer;
+    final details = [t.vehicleMake, t.vehicleModel, t.vehicleYear]
+        .where((s) => s.trim().isNotEmpty)
+        .join(' · ');
 
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: widget.isDark
-                ? [const Color(0xFF1E281F), const Color(0xFF152218)]
-                : [const Color(0xFFE8F5E9), const Color(0xFFDCFCE7)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: p.accent.withValues(alpha: 0.45), width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: _kGreen700.withValues(alpha: p.isDark ? 0.18 : 0.1),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: widget.isDark ? _kGreen300.withValues(alpha: 0.5) : _kGreen700.withValues(alpha: 0.4),
-            width: 1.5,
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'ACTION NEEDED',
+                  style: TextStyle(
+                    color: p.accent,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.9,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Icon(Icons.swap_horiz_rounded, color: p.accent, size: 22),
+            ],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: _kGreen700.withValues(alpha: 0.15),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+          const SizedBox(height: 12),
+          Text(
+            '${t.senderName} wants to transfer an EV to you',
+            style: TextStyle(fontWeight: FontWeight.w800, color: p.text, fontSize: 16.5, height: 1.25),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.cardAlt,
+              borderRadius: BorderRadius.circular(14),
             ),
-          ],
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+            child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: _kGreenAccent.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
+                    color: p.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.swap_horizontal_circle_rounded, color: _kGreenAccent, size: 24),
+                  child: Icon(Icons.electric_car_rounded, color: p.accent, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: _kGreen700.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'ACTION REQUIRED • PENDING EV TRANSFER',
-                          style: TextStyle(
-                            color: widget.isDark ? _kGreen300 : _kGreen700,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
                       Text(
-                        'This EV is shared from ${widget.pendingTransfer.senderName}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: widget.isDark ? Colors.white : _kGreen900,
-                          fontSize: 16,
-                        ),
+                        t.vehicleName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: p.text, fontSize: 14.5),
                       ),
+                      if (details.isNotEmpty)
+                        Text(
+                          details,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.muted, fontSize: 12),
+                        ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              '${widget.pendingTransfer.senderName} requested to transfer ${widget.pendingTransfer.vehicleName} and all its linked diagnostic report history to your EVTOPIA garage.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: widget.isDark ? Colors.white70 : Colors.black87,
-                height: 1.4,
-                fontSize: 13,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Accepting adds this EV and all its diagnostic reports to your garage.',
+            style: TextStyle(color: p.muted, height: 1.4, fontSize: 12.5),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _processing
+                      ? null
+                      : () {
+                          setState(() => _processing = true);
+                          widget.onDecline();
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red.shade400,
+                    side: BorderSide(color: Colors.red.shade400.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Text('Decline', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _processing
-                        ? null
-                        : () {
-                            setState(() => _processing = true);
-                            widget.onAccept();
-                          },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _kGreen700,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    icon: _processing
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.check_circle_rounded, size: 18),
-                    label: const Text('Accept Transfer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  onPressed: _processing
+                      ? null
+                      : () {
+                          setState(() => _processing = true);
+                          widget.onAccept();
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.accent,
+                    foregroundColor: p.onAccent,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
+                  icon: _processing
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent),
+                        )
+                      : const Icon(Icons.check_rounded, size: 19),
+                  label: const Text('Accept transfer', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _processing
-                        ? null
-                        : () {
-                            setState(() => _processing = true);
-                            widget.onDecline();
-                          },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red.shade400,
-                      side: BorderSide(color: Colors.red.shade400.withValues(alpha: 0.5)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    icon: const Icon(Icons.cancel_outlined, size: 18),
-                    label: const Text('Decline', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
-    );
+    ).animate().fadeIn(duration: 350.ms).slideY(begin: 0.05, curve: Curves.easeOut);
   }
 }
+

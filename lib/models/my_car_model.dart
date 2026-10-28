@@ -190,6 +190,9 @@ class VehicleInfo {
     this.serviceDate,
     this.brandLogoId,
     this.logoUrl,
+    this.imageUrl,
+    this.batteryHealth,
+    this.batteryHealthDate,
   });
 
   final int? id;
@@ -199,6 +202,15 @@ class VehicleInfo {
   final String? serviceDate;
   final int? brandLogoId;
   final String? logoUrl;
+
+  /// Picture of this make / model from the admin EV model catalog (may be null).
+  final String? imageUrl;
+
+  /// Battery state of health in % from the newest check-up report (null = N/A).
+  final int? batteryHealth;
+
+  /// Date of the report the battery health came from (yyyy-MM-dd).
+  final String? batteryHealthDate;
 
   String get displayName {
     final parts = [make, model].where((e) => e != null && e.trim().isNotEmpty);
@@ -221,7 +233,17 @@ class VehicleInfo {
           ? null
           : (logoId is int ? logoId : int.tryParse(logoId.toString())),
       logoUrl: json['logo_url'] as String?,
+      imageUrl: json['image_url'] as String?,
+      batteryHealth: _percent(json['battery_health']),
+      batteryHealthDate: json['battery_health_date'] as String?,
     );
+  }
+
+  static int? _percent(dynamic value) {
+    if (value == null) return null;
+    final n = value is num ? value.round() : int.tryParse(value.toString().trim());
+    if (n == null || n < 0 || n > 100) return null;
+    return n;
   }
 
   Map<String, dynamic> toJson() => {
@@ -232,5 +254,6 @@ class VehicleInfo {
         if (serviceDate != null) 'service_date': serviceDate,
         if (brandLogoId != null) 'brand_logo_id': brandLogoId,
         if (logoUrl != null) 'logo_url': logoUrl,
+        if (imageUrl != null) 'image_url': imageUrl,
       };
 }
