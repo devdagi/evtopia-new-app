@@ -261,26 +261,66 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
 
   Future<void> _pickImage(bool main, [StateSetter? modalSetState]) async {
     final picker = ImagePicker();
-    final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (x == null || !mounted) return;
-    _updateModal(() {
-      if (main) {
-        if (_imagePaths.isEmpty) {
-          _imagePaths.add(x.path);
-        } else {
-          _imagePaths[0] = x.path;
-        }
-      } else {
-        if (_imagePaths.isEmpty) {
-          _imagePaths.add(x.path);
-        } else if (_imagePaths.length < 1 + _maxExtraImages) {
-          _imagePaths.add(x.path);
-        }
+    const maxTotal = 1 + _maxExtraImages;
+
+    // Replacing an existing cover: pick a single photo.
+    if (main && _imagePaths.isNotEmpty) {
+      final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (x == null || !mounted) return;
+      if (!_imagePaths.contains(x.path)) {
+        _updateModal(() => _imagePaths[0] = x.path, modalSetState);
       }
-      if (_imagePaths.length > 1 + _maxExtraImages) {
-        _imagePaths = _imagePaths.sublist(0, 1 + _maxExtraImages);
+      return;
+    }
+
+    // Otherwise allow selecting several photos at once (first one becomes the
+    // cover when there is none yet). Extra photos beyond the limit are ignored.
+    final remaining = maxTotal - _imagePaths.length;
+    if (remaining <= 0) return;
+    List<XFile> picked;
+    if (remaining == 1) {
+      final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+      picked = x == null ? const [] : [x];
+    } else {
+      picked = await picker.pickMultiImage(imageQuality: 85, limit: remaining);
+    }
+    if (picked.isEmpty || !mounted) return;
+
+    final skipped = picked.length > remaining ? picked.length - remaining : 0;
+    _updateModal(() {
+      for (final x in picked.take(remaining)) {
+        if (!_imagePaths.contains(x.path)) _imagePaths.add(x.path);
+      }
+      if (_imagePaths.length > maxTotal) {
+        _imagePaths = _imagePaths.sublist(0, maxTotal);
       }
     }, modalSetState);
+
+    if (skipped > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Only $maxTotal photos allowed — $skipped not added.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  /// Move a photo (drag & drop). Index 0 is the cover.
+  void _reorderImages(int oldIndex, int newIndex, [StateSetter? modalSetState]) {
+    _updateModal(() {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final item = _imagePaths.removeAt(oldIndex);
+      _imagePaths.insert(newIndex, item);
+    }, modalSetState);
+  }
+
+  /// Swap one photo for another from the gallery, keeping its position.
+  Future<void> _replaceImage(int index, [StateSetter? modalSetState]) async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (x == null || !mounted || index >= _imagePaths.length) return;
+    if (_imagePaths.contains(x.path)) return;
+    _updateModal(() => _imagePaths[index] = x.path, modalSetState);
   }
 
   void _removeImage(int index, [StateSetter? modalSetState]) {
@@ -409,287 +449,300 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
       builder: (modalContext) {
         return StatefulBuilder(
           builder: (ctx, modalSetState) {
-            final theme = Theme.of(context);
-            final isDark = theme.brightness == Brightness.dark;
+            final t = _Tone(context);
+            final isDark = t.isDark;
 
             return Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.88,
-              ),
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
               decoration: BoxDecoration(
-                color: isDark
-                    ? theme.colorScheme.surfaceContainerHighest
-                    : theme.colorScheme.surface,
+                color: t.bg,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 25,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 12),
-                  // Drag Handle Indicator
-                  Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(color: t.faint.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(4)),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Header Bar
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: (isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32)).withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Post your EV',
+                                  style: TextStyle(color: t.text, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Fill in the details buyers look for',
+                                  style: TextStyle(color: t.muted, fontSize: 13),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: Icon(
-                            Icons.add_circle_outline_rounded,
-                            color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-                            size: 22,
+                          Material(
+                            color: t.card,
+                            shape: CircleBorder(side: BorderSide(color: t.line)),
+                            child: InkWell(
+                              onTap: () => Navigator.pop(modalContext),
+                              customBorder: const CircleBorder(),
+                              child: SizedBox(width: 40, height: 40, child: Icon(Icons.close_rounded, size: 20, color: t.text)),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
+                        ],
+                      ),
+                    ),
+                    // Form
+                    Flexible(
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                        child: Form(
+                          key: _formKey,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(
-                                'Publish Your EV',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.3,
-                                ),
+                              if (_error != null) _ErrorContainer(message: _error!),
+
+                              // 1 · Photos
+                              _FormGroup(
+                                step: 1,
+                                title: 'Photos',
+                                hint: _imagePaths.length > 1
+                                    ? 'Hold & drag to reorder · first photo is the cover'
+                                    : 'Select several at once · first is the cover · up to ${1 + _maxExtraImages}',
+                                children: [
+                                  // Press and hold a photo, then drag to reorder.
+                                  // The first photo is always the cover.
+                                  SizedBox(
+                                    height: 122,
+                                    child: ReorderableListView.builder(
+                                      scrollDirection: Axis.horizontal,
+                                      physics: const BouncingScrollPhysics(),
+                                      buildDefaultDragHandles: false,
+                                      proxyDecorator: (child, index, animation) => Material(
+                                        color: Colors.transparent,
+                                        child: ScaleTransition(
+                                          scale: Tween<double>(begin: 1, end: 1.06).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                      itemCount: _imagePaths.length,
+                                      onReorder: (oldIndex, newIndex) => _reorderImages(oldIndex, newIndex, modalSetState),
+                                      itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
+                                        key: ValueKey('photo_${_imagePaths[i]}'),
+                                        index: i,
+                                        child: _ImagePickerTile(
+                                          path: _imagePaths[i],
+                                          onTap: () => _replaceImage(i, modalSetState),
+                                          onRemove: () => _removeImage(i, modalSetState),
+                                          label: i == 0 ? 'Cover' : 'Photo ${i + 1}',
+                                          isMain: i == 0,
+                                        ),
+                                      ),
+                                      footer: _imagePaths.length < 1 + _maxExtraImages
+                                          ? _ImagePickerTile(
+                                              path: null,
+                                              onTap: () => _pickImage(_imagePaths.isEmpty, modalSetState),
+                                              label: _imagePaths.isEmpty ? 'Cover' : 'Add',
+                                              isMain: _imagePaths.isEmpty,
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                'Fill in your vehicle details to list it for buyers',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+
+                              // 2 · Details
+                              _FormGroup(
+                                step: 2,
+                                title: 'Details',
+                                children: [
+                                  TextFormField(
+                                    controller: _name,
+                                    decoration: _inputDecoration('Vehicle title *', Icons.drive_file_rename_outline_rounded),
+                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _shortDesc,
+                                    decoration: _inputDecoration('Short description *', Icons.short_text_rounded),
+                                    maxLines: 2,
+                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _description,
+                                    decoration: _inputDecoration('Full description & condition *', Icons.article_outlined),
+                                    maxLines: 4,
+                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                  ),
+                                ],
+                              ),
+
+                              // 3 · Specs
+                              _FormGroup(
+                                step: 3,
+                                title: 'Specifications',
+                                children: [
+                                  if (_categories.isNotEmpty) ...[
+                                    DropdownButtonFormField<int>(
+                                      initialValue: _categoryId,
+                                      isExpanded: true,
+                                      dropdownColor: t.sheet,
+                                      borderRadius: BorderRadius.circular(16),
+                                      decoration: _inputDecoration('Category *', Icons.category_outlined),
+                                      items: _categories
+                                          .map((c) => DropdownMenuItem(value: c['id'] as int?, child: Text(c['name']?.toString() ?? '')))
+                                          .toList(),
+                                      onChanged: (v) => _updateModal(() => _categoryId = v, modalSetState),
+                                      validator: (v) => v == null ? 'Select category' : null,
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  if (_driveTrains.isNotEmpty) ...[
+                                    DropdownButtonFormField<int>(
+                                      initialValue: _driveTrainId,
+                                      isExpanded: true,
+                                      dropdownColor: t.sheet,
+                                      borderRadius: BorderRadius.circular(16),
+                                      decoration: _inputDecoration('Drive train', Icons.settings_input_component_outlined),
+                                      items: [
+                                        const DropdownMenuItem(value: null, child: Text('Select drive train')),
+                                        ..._driveTrains.map(
+                                          (d) => DropdownMenuItem(value: d['id'] as int?, child: Text(d['name']?.toString() ?? '')),
+                                        ),
+                                      ],
+                                      onChanged: (v) => _updateModal(() => _driveTrainId = v, modalSetState),
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _year,
+                                          decoration: _inputDecoration('Year', Icons.calendar_today_rounded),
+                                          keyboardType: TextInputType.number,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _kilometer,
+                                          decoration: _inputDecoration('Mileage (km)', Icons.speed_rounded),
+                                          keyboardType: TextInputType.number,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _drivingRange,
+                                          decoration: _inputDecoration('Range (km)', Icons.route_rounded),
+                                          keyboardType: TextInputType.number,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _batteryCapacity,
+                                          decoration: _inputDecoration('Battery (kWh)', Icons.battery_charging_full_rounded),
+                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+
+                              // 4 · Price
+                              _FormGroup(
+                                step: 4,
+                                title: 'Price',
+                                children: [
+                                  TextFormField(
+                                    controller: _price,
+                                    decoration: _inputDecoration('Price (ETB) *', Icons.payments_outlined),
+                                    keyboardType: TextInputType.number,
+                                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: t.accent),
+                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _code,
+                                    readOnly: true,
+                                    decoration: _inputDecoration('Listing code (auto)', Icons.qr_code_rounded).copyWith(
+                                      suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: t.faint),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  Icon(Icons.verified_user_outlined, size: 15, color: t.muted),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Your listing is reviewed by Evtopia before it is published.',
+                                      style: TextStyle(color: t.muted, fontSize: 12),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(modalContext),
-                          icon: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? theme.colorScheme.surfaceContainerHigh
-                                  : Colors.grey.shade200,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 18,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.2)),
-                  // Form Scroll Body
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Vehicle Photos',
-                              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 110,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                children: [
-                                  _ImagePickerTile(
-                                    path: _imagePaths.isNotEmpty ? _imagePaths.first : null,
-                                    onTap: () => _pickImage(true, modalSetState),
-                                    label: 'Main Cover',
-                                    isMain: true,
-                                  ),
-                                  ...List.generate(_imagePaths.length > 1 ? _imagePaths.length - 1 : 0, (i) {
-                                    return _ImagePickerTile(
-                                      path: _imagePaths[i + 1],
-                                      onTap: () => _pickImage(false, modalSetState),
-                                      onRemove: () => _removeImage(i + 1, modalSetState),
-                                      label: 'Extra ${i + 1}',
-                                    );
-                                  }),
-                                  if (_imagePaths.length < 1 + _maxExtraImages)
-                                    _ImagePickerTile(
-                                      path: null,
-                                      onTap: () => _pickImage(false, modalSetState),
-                                      label: 'Add Photo',
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            if (_error != null) _ErrorContainer(message: _error!),
-
-                            _FormGroup(
-                              title: 'BASIC INFORMATION',
-                              children: [
-                                TextFormField(
-                                  controller: _name,
-                                  decoration: _inputDecoration('Vehicle Title *', Icons.drive_file_rename_outline_rounded),
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  controller: _shortDesc,
-                                  decoration: _inputDecoration('Short Description', Icons.description_outlined),
-                                  maxLines: 2,
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  controller: _description,
-                                  decoration: _inputDecoration('Full Vehicle Specifications', Icons.article_outlined),
-                                  maxLines: 4,
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                              ],
-                            ),
-
-                            _FormGroup(
-                              title: 'SPECIFICATIONS',
-                              children: [
-                                if (_categories.isNotEmpty) ...[
-                                  DropdownButtonFormField<int>(
-                                    initialValue: _categoryId,
-                                    isExpanded: true,
-                                    dropdownColor: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
-                                    decoration: _inputDecoration('Category *', Icons.category_outlined),
-                                    items: _categories.map((c) => DropdownMenuItem(value: c['id'] as int?, child: Text(c['name']?.toString() ?? ''))).toList(),
-                                    onChanged: (v) => _updateModal(() => _categoryId = v, modalSetState),
-                                    validator: (v) => v == null ? 'Select category' : null,
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                                if (_driveTrains.isNotEmpty) ...[
-                                  DropdownButtonFormField<int>(
-                                    initialValue: _driveTrainId,
-                                    isExpanded: true,
-                                    dropdownColor: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
-                                    decoration: _inputDecoration('Drive Train', Icons.settings_input_component_outlined),
-                                    items: [const DropdownMenuItem(value: null, child: Text('Select drive train')), ..._driveTrains.map((d) => DropdownMenuItem(value: d['id'] as int?, child: Text(d['name']?.toString() ?? '')))],
-                                    onChanged: (v) => _updateModal(() => _driveTrainId = v, modalSetState),
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _year,
-                                        decoration: _inputDecoration('Year', Icons.calendar_today_rounded),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _kilometer,
-                                        decoration: _inputDecoration('Mileage (KM)', Icons.speed_rounded),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _drivingRange,
-                                        decoration: _inputDecoration('Range (KM)', Icons.electric_car_rounded),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _batteryCapacity,
-                                        decoration: _inputDecoration('Battery (KWh)', Icons.battery_charging_full_rounded),
-                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-
-                            _FormGroup(
-                              title: 'PRICING & CODE',
-                              children: [
-                                TextFormField(
-                                  controller: _price,
-                                  decoration: _inputDecoration('Listing Price (ETB) *', Icons.payments_outlined),
-                                  keyboardType: TextInputType.number,
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF81C784) : _primaryGreen),
-                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  controller: _code,
-                                  readOnly: true,
-                                  decoration: _inputDecoration('Product Code (Auto-generated)', Icons.qr_code_rounded).copyWith(
-                                    suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 54,
-                              child: FilledButton(
-                                onPressed: _loading ? null : () => _submit(modalContext, modalSetState),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: isDark ? const Color(0xFF4CAF50) : _primaryGreen,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                  elevation: 0,
-                                ),
-                                child: _loading
-                                    ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                                    : const Text(
-                                        'Publish Now',
-                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 0.5),
-                                      ),
-                              ),
-                            ),
-                          ],
+                    // Sticky publish button
+                    Container(
+                      padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + MediaQuery.paddingOf(ctx).bottom),
+                      decoration: BoxDecoration(
+                        color: t.card,
+                        border: Border(top: BorderSide(color: t.line)),
+                      ),
+                      child: SizedBox(
+                        height: 54,
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _loading ? null : () => _submit(modalContext, modalSetState),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.accent,
+                            foregroundColor: t.onAccent,
+                            disabledBackgroundColor: t.accent.withValues(alpha: 0.5),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                          ),
+                          icon: _loading
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2.4, color: isDark ? Colors.black : Colors.white),
+                                )
+                              : const Icon(Icons.publish_rounded),
+                          label: Text(
+                            _loading ? 'Publishing…' : 'Publish listing',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -698,308 +751,235 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     );
   }
 
-  static const _primaryGreen = Color(0xFF2E7D32);
+  Future<void> _refreshAll() async {
+    await ForceRefresh.clearImageCaches();
+    await _loadStats(forceRefresh: true);
+    await _loadMyProducts(forceRefresh: true);
+    await _loadPopularProducts(forceRefresh: true);
+    await _loadMostLikedProducts(forceRefresh: true);
+    await _loadCreateData(forceRefresh: true);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final t = _Tone(context);
+    final topPad = MediaQuery.paddingOf(context).top;
+    final listTitle = switch (_listFilter) {
+      'approved' => 'Approved listings',
+      'pending' => 'Pending review',
+      'declined' => 'Declined listings',
+      _ => 'My listings',
+    };
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(
-        title: const Text('Publish Your EV', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: theme.colorScheme.onSurface,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                _primaryGreen.withValues(alpha: 0.15),
-                theme.colorScheme.surface.withValues(alpha: 0.0),
+      backgroundColor: t.bg,
+      body: Column(
+        children: [
+          // Header
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, topPad + 10, 16, 8),
+            child: Row(
+              children: [
+                if (Navigator.canPop(context)) ...[
+                  _RoundBtn(icon: Icons.arrow_back_rounded, tooltip: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Sell your EV', style: TextStyle(color: t.text, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                      Text('Post and manage your listings', style: TextStyle(color: t.muted, fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+                _RoundBtn(icon: Icons.sync_rounded, tooltip: 'Refresh', onTap: _refreshAll),
               ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
             ),
           ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isDark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+          Expanded(
+            child: (_dataLoading || _isInitializing)
+                ? const SkeletonPostCar()
+                : RefreshIndicator(
+                    onRefresh: _refreshAll,
+                    color: t.accent,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + MediaQuery.paddingOf(context).bottom),
+                      children: [
+                        _SellHero(onPost: _openPublishModal),
+                        const SizedBox(height: 22),
+
+                        // Status tiles (tap to filter)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _StatItem(
+                                label: 'Total',
+                                value: _totalPosted,
+                                color: t.text,
+                                selected: _listFilter == 'all',
+                                onTap: () => _setListFilter('all'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _StatItem(
+                                label: 'Approved',
+                                value: _approved,
+                                color: t.accent,
+                                selected: _listFilter == 'approved',
+                                onTap: () => _setListFilter('approved'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _StatItem(
+                                label: 'Pending',
+                                value: _pending,
+                                color: const Color(0xFFE2A21B),
+                                selected: _listFilter == 'pending',
+                                onTap: () => _setListFilter('pending'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _StatItem(
+                                label: 'Declined',
+                                value: _declined,
+                                color: const Color(0xFFE5484D),
+                                selected: _listFilter == 'declined',
+                                onTap: () => _setListFilter('declined'),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // My listings
+                        _SectionHeader(title: listTitle, count: _loadingList ? null : _myProducts.length),
+                        if (_loadingList)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 28),
+                            child: Center(child: CircularProgressIndicator(color: t.accent, strokeWidth: 2.5)),
+                          )
+                        else if (_myProducts.isEmpty)
+                          _EmptyListings(filtered: _listFilter != 'all', onPost: _openPublishModal)
+                        else
+                          for (final p in _myProducts) ...[
+                            _MyProductCard(
+                              item: p,
+                              deleting: _deletingId == p.id,
+                              onDelete: p.declineReason == null ? () => _confirmDelete(p) : null,
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+
+                        // Best performers
+                        if (_popularProducts.isNotEmpty) ...[
+                          const _SectionHeader(title: 'Most viewed', subtitle: 'Ranked by customer visits'),
+                          SizedBox(
+                            height: 84,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              clipBehavior: Clip.none,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: _popularProducts.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 10),
+                              itemBuilder: (context, index) {
+                                final p = _popularProducts[index];
+                                return _PopularLikedCard(
+                                  item: p,
+                                  rank: index + 1,
+                                  icon: Icons.visibility_rounded,
+                                  subtitle: '${p.visitsCount} views',
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                        if (_mostLikedProducts.isNotEmpty) ...[
+                          const _SectionHeader(title: 'Most saved', subtitle: 'Ranked by customer likes'),
+                          SizedBox(
+                            height: 84,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              clipBehavior: Clip.none,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: _mostLikedProducts.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 10),
+                              itemBuilder: (context, index) {
+                                final p = _mostLikedProducts[index];
+                                return _PopularLikedCard(
+                                  item: p,
+                                  rank: index + 1,
+                                  icon: Icons.favorite_rounded,
+                                  subtitle: '${p.favoritesCount} likes',
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ),
-                child: const Icon(Icons.sync_rounded, color: _primaryGreen, size: 20),
-              ),
-              onPressed: () async {
-                await ForceRefresh.clearImageCaches();
-                await _loadStats(forceRefresh: true);
-                await _loadMyProducts(forceRefresh: true);
-                await _loadPopularProducts(forceRefresh: true);
-                await _loadMostLikedProducts(forceRefresh: true);
-                await _loadCreateData(forceRefresh: true);
-              },
-              tooltip: 'Refresh',
-            ),
+                  ),
           ),
         ],
       ),
-      body: (_dataLoading || _isInitializing)
-          ? const SkeletonPostCar()
-          : RefreshIndicator(
-              onRefresh: () async {
-                await ForceRefresh.clearImageCaches();
-                await _loadStats(forceRefresh: true);
-                await _loadMyProducts(forceRefresh: true);
-                await _loadPopularProducts(forceRefresh: true);
-                await _loadMostLikedProducts(forceRefresh: true);
-                await _loadCreateData(forceRefresh: true);
-              },
-              color: _primaryGreen,
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Analytics Dashboard
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? const [Color(0xFF0F2027), Color(0xFF1B5E20), Color(0xFF203A43)]
-                              : const [Color(0xFF1B5E20), Color(0xFF2E7D32), Color(0xFF388E3C)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isDark ? Colors.black : const Color(0xFF2E7D32)).withValues(alpha: 0.25),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.analytics_rounded, color: Colors.white, size: 18),
-                              ),
-                              const SizedBox(width: 10),
-                              const Text(
-                                'EV Performance & Analytics',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                  letterSpacing: 0.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _StatItem(label: 'Total', value: _totalPosted, icon: Icons.directions_car_rounded, selected: _listFilter == 'all', onTap: () => _setListFilter('all')),
-                              _StatItem(label: 'Approved', value: _approved, icon: Icons.check_circle_rounded, selected: _listFilter == 'approved', onTap: () => _setListFilter('approved')),
-                              _StatItem(label: 'Pending', value: _pending, icon: Icons.hourglass_bottom_rounded, selected: _listFilter == 'pending', onTap: () => _setListFilter('pending')),
-                              _StatItem(label: 'Declined', value: _declined, icon: Icons.cancel_rounded, selected: _listFilter == 'declined', onTap: () => _setListFilter('declined')),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-
-                    // My products list (filtered)
-                    _SectionHeader(
-                      title: _listFilter == 'all'
-                          ? 'Total Listed Vehicles'
-                          : _listFilter == 'approved'
-                              ? 'Approved Vehicles'
-                              : _listFilter == 'pending'
-                                  ? 'Pending Vehicles'
-                                  : 'Declined Vehicles',
-                      onAction: null,
-                    ),
-                    const SizedBox(height: 12),
-                    if (_loadingList)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(child: CircularProgressIndicator(color: _primaryGreen)),
-                      )
-                    else if (_myProducts.isNotEmpty)
-                      SizedBox(
-                        height: 130,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: _myProducts.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 12),
-                          itemBuilder: (context, index) {
-                            final p = _myProducts[index];
-                            return SizedBox(
-                              width: 285,
-                              child: _MyProductCard(
-                                item: p,
-                                deleting: _deletingId == p.id,
-                                onDelete: p.declineReason == null ? () => _confirmDelete(p) : null,
-                              ),
-                            );
-                          },
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text(
-                          'No vehicles found in this section.',
-                          style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6), fontSize: 14),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    const SizedBox(height: 32),
-
-                    // Your Popular Products
-                    if (_popularProducts.isNotEmpty) ...[
-                      _SectionHeader(title: 'Most Viewed EVs', onAction: null),
-                      const Padding(
-                        padding: EdgeInsets.only(left: 12, bottom: 8),
-                        child: Text('Ranked by customer visits', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      ),
-                      SizedBox(
-                        height: 92,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: _popularProducts.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 12),
-                          itemBuilder: (context, index) {
-                            final p = _popularProducts[index];
-                            return SizedBox(
-                              width: 260,
-                              child: _PopularLikedCard(item: p, rank: index + 1, subtitle: '${p.visitsCount} visitors'),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
-
-                    // Your Most Liked EV
-                    if (_mostLikedProducts.isNotEmpty) ...[
-                      _SectionHeader(title: 'Most Favorited EVs', onAction: null),
-                      const Padding(
-                        padding: EdgeInsets.only(left: 12, bottom: 8),
-                        child: Text('Ranked by customer saves', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      ),
-                      SizedBox(
-                        height: 92,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: _mostLikedProducts.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 12),
-                          itemBuilder: (context, index) {
-                            final p = _mostLikedProducts[index];
-                            return SizedBox(
-                              width: 260,
-                              child: _PopularLikedCard(item: p, rank: index + 1, subtitle: '${p.favoritesCount} likes'),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
-
-                    // Publish Your EV button (opens slide-up modal bottom sheet)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: FilledButton.icon(
-                        onPressed: _openPublishModal,
-                        icon: const Icon(Icons.add_circle_outline_rounded),
-                        label: const Text('Publish Your EV', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: isDark ? const Color(0xFF4CAF50) : _primaryGreen,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          elevation: 0,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
       bottomSheet: _deleteTarget != null
           ? Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 10)],
+                color: t.sheet,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 16)],
               ),
               child: SafeArea(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Delete Listing?',
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5484D).withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE5484D)),
                     ),
-                    const SizedBox(height: 8),
-                    Text('Are you sure you want to delete "${_deleteTarget!.name}"? This action cannot be undone.'),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
+                    Text('Delete listing?', style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text(
+                      '"${_deleteTarget!.name}" will be removed. This cannot be undone.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.4),
+                    ),
+                    const SizedBox(height: 20),
                     Row(
                       children: [
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => setState(() => _deleteTarget = null),
                             style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              foregroundColor: t.text,
+                              side: BorderSide(color: t.line),
+                              padding: const EdgeInsets.symmetric(vertical: 15),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
-                            child: const Text('Cancel'),
+                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: FilledButton(
                             onPressed: _doDelete,
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.red.shade700,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              backgroundColor: const Color(0xFFE5484D),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
-                            child: const Text('Delete'),
+                            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ],
@@ -1013,41 +993,169 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
   }
 
   InputDecoration _inputDecoration(String label, IconData icon) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final t = _Tone(context);
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c, width: w),
+        );
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(
-        icon,
-        size: 20,
-        color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-      ),
+      labelStyle: TextStyle(color: t.muted, fontSize: 14),
+      floatingLabelStyle: TextStyle(color: t.accent, fontWeight: FontWeight.w700),
+      prefixIcon: Icon(icon, size: 20, color: t.muted),
       filled: true,
-      fillColor: isDark
-          ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5)
-          : const Color(0xFFF8F9FA),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: theme.dividerColor.withValues(alpha: 0.2),
+      fillColor: t.field,
+      border: border(Colors.transparent),
+      enabledBorder: border(Colors.transparent),
+      focusedBorder: border(t.accent, 1.5),
+      errorBorder: border(const Color(0xFFE5484D)),
+      focusedErrorBorder: border(const Color(0xFFE5484D), 1.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    );
+  }
+}
+
+// ─────────────────────────── Design tokens ───────────────────────────
+
+class _Tone {
+  _Tone(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
+
+  final bool isDark;
+
+  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF4F5F7);
+  Color get card => isDark ? const Color(0xFF1A1F24) : Colors.white;
+  Color get sheet => isDark ? const Color(0xFF1A1F24) : Colors.white;
+  Color get field => isDark ? const Color(0xFF232A31) : const Color(0xFFF1F3F5);
+  Color get line => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE8EAED);
+  Color get text => isDark ? const Color(0xFFE8EAED) : const Color(0xFF111316);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9AA2AC);
+  Color get accent => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
+  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+
+  List<BoxShadow> get shadow => isDark
+      ? const []
+      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))];
+}
+
+class _RoundBtn extends StatelessWidget {
+  const _RoundBtn({required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: t.card,
+        shape: CircleBorder(side: BorderSide(color: t.line)),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 21, color: t.text)),
         ),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : theme.dividerColor.withValues(alpha: 0.3),
+    );
+  }
+}
+
+/// Green call-to-action card with the 3 steps.
+class _SellHero extends StatelessWidget {
+  const _SellHero({required this.onPost});
+
+  final VoidCallback onPost;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(IconData icon, String label) => Expanded(
+          child: Column(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle),
+                child: Icon(icon, color: Colors.white, size: 19),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        );
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B3D24), Color(0xFF13693D), Color(0xFF1FA45F)],
+          stops: [0, 0.6, 1],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(color: const Color(0xFF13693D).withValues(alpha: 0.3), blurRadius: 22, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -26,
+              top: -20,
+              child: Icon(Icons.directions_car_filled_rounded, size: 150, color: Colors.white.withValues(alpha: 0.07)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'List your EV in minutes',
+                    style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Reach EV buyers across Ethiopia',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      step(Icons.add_a_photo_outlined, 'Add photos'),
+                      step(Icons.edit_note_rounded, 'Add details'),
+                      step(Icons.verified_outlined, 'Get approved'),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed: onPost,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0B3D24),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      icon: const Icon(Icons.add_circle_rounded),
+                      label: const Text('Post a new EV', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32),
-          width: 1.5,
-        ),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
 }
@@ -1055,48 +1163,42 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
 class _StatItem extends StatelessWidget {
   final String label;
   final int value;
-  final IconData icon;
+  final Color color;
   final bool selected;
   final VoidCallback? onTap;
 
-  const _StatItem({required this.label, required this.value, required this.icon, this.selected = false, this.onTap});
+  const _StatItem({required this.label, required this.value, required this.color, this.selected = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final child = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: selected ? const Color(0xFF69F0AE) : Colors.white70, size: 22),
-        const SizedBox(height: 6),
-        Text(
-          '$value',
-          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : Colors.white.withValues(alpha: 0.7),
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+    final t = _Tone(context);
+    return Material(
+      color: selected ? color.withValues(alpha: t.isDark ? 0.18 : 0.1) : t.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: selected ? color : t.line, width: selected ? 1.5 : 1),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          child: Column(
+            children: [
+              Text(
+                '$value',
+                style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: selected ? t.text : t.muted, fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
-      ],
-    );
-    if (onTap == null) return child;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white.withValues(alpha: 0.2) : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? Colors.white.withValues(alpha: 0.3) : Colors.transparent,
-          ),
-        ),
-        child: child,
       ),
     );
   }
@@ -1104,50 +1206,110 @@ class _StatItem extends StatelessWidget {
 
 class _SectionHeader extends StatelessWidget {
   final String title;
-  final VoidCallback? onAction;
+  final String? subtitle;
+  final int? count;
 
-  const _SectionHeader({required this.title, this.onAction});
+  const _SectionHeader({required this.title, this.subtitle, this.count});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 4,
-              height: 18,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 17,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ],
-        ),
-        if (onAction != null)
-          TextButton(
-            onPressed: onAction,
-            child: Text(
-              'See All',
-              style: TextStyle(
-                color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-                fontWeight: FontWeight.bold,
-              ),
+    final t = _Tone(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 26, 4, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                if (subtitle != null)
+                  Text(subtitle!, style: TextStyle(color: t.muted, fontSize: 12)),
+              ],
             ),
           ),
-      ],
+          if (count != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+              child: Text('$count', style: TextStyle(color: t.accent, fontSize: 12, fontWeight: FontWeight.w800)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyListings extends StatelessWidget {
+  const _EmptyListings({required this.filtered, required this.onPost});
+
+  final bool filtered;
+  final VoidCallback onPost;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: t.line),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.directions_car_outlined, size: 40, color: t.faint),
+          const SizedBox(height: 10),
+          Text(
+            filtered ? 'No listings in this section' : 'You have no listings yet',
+            style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          if (!filtered) ...[
+            const SizedBox(height: 4),
+            Text('Post your first EV and it will show up here.', style: TextStyle(color: t.muted, fontSize: 12.5)),
+            const SizedBox(height: 14),
+            TextButton.icon(
+              onPressed: onPost,
+              style: TextButton.styleFrom(foregroundColor: t.accent),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Post a new EV', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.url, required this.size});
+
+  final String url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final fallback = Container(
+      width: size,
+      height: size,
+      color: t.field,
+      child: Icon(Icons.directions_car_rounded, color: t.faint, size: size * 0.4),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.2),
+      child: url.isEmpty
+          ? fallback
+          : OptimizedNetworkImage(
+              url: url,
+              width: size,
+              height: size,
+              // Width only, so the photo keeps its shape (cover crops it).
+              cacheWidth: size * 1.5,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => fallback,
+            ),
     );
   }
 }
@@ -1155,65 +1317,27 @@ class _SectionHeader extends StatelessWidget {
 class _PopularLikedCard extends StatelessWidget {
   final _MyProductItem item;
   final int rank;
+  final IconData icon;
   final String subtitle;
 
-  const _PopularLikedCard({required this.item, required this.rank, required this.subtitle});
+  const _PopularLikedCard({required this.item, required this.rank, required this.icon, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final t = _Tone(context);
     return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.all(12),
+      width: 250,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5) : Colors.white,
+        color: t.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : theme.dividerColor.withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 4)),
-        ],
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1B5E20).withValues(alpha: 0.3) : const Color(0xFFE8F5E9),
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '#$rank',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-                fontSize: 13,
-              ),
-            ),
-          ),
+          _Thumb(url: item.thumbnail, size: 60),
           const SizedBox(width: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: item.thumbnail.isNotEmpty
-                ? OptimizedNetworkImage(
-                    url: item.thumbnail,
-                    width: 52,
-                    height: 52,
-                    cacheWidth: 52,
-                    cacheHeight: 52,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Icon(
-                      Icons.directions_car_rounded,
-                      size: 52,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                : Icon(Icons.directions_car_rounded, size: 52, color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1223,15 +1347,22 @@ class _PopularLikedCard extends StatelessWidget {
                   item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                Row(
+                  children: [
+                    Icon(icon, size: 13, color: icon == Icons.favorite_rounded ? const Color(0xFFE5484D) : t.muted),
+                    const SizedBox(width: 4),
+                    Text(subtitle, style: TextStyle(color: t.muted, fontSize: 12)),
+                  ],
                 ),
               ],
             ),
+          ),
+          Text(
+            '#$rank',
+            style: TextStyle(color: rank <= 3 ? t.accent : t.faint, fontSize: 15, fontWeight: FontWeight.w900),
           ),
         ],
       ),
@@ -1248,137 +1379,129 @@ class _MyProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final t = _Tone(context);
     final isDeclined = item.declineReason != null && item.declineReason!.isNotEmpty;
     final isApproved = !isDeclined && item.isApprove && item.isActive;
+    final statusColor = isDeclined
+        ? const Color(0xFFE5484D)
+        : (isApproved ? t.accent : const Color(0xFFE2A21B));
+    final statusLabel = isDeclined ? 'Declined' : (isApproved ? 'Live' : 'Pending review');
+    final statusIcon = isDeclined
+        ? Icons.cancel_rounded
+        : (isApproved ? Icons.check_circle_rounded : Icons.hourglass_top_rounded);
 
     return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isDark
-            ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : theme.dividerColor.withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-        ],
+        color: t.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: item.thumbnail.isNotEmpty
-                ? OptimizedNetworkImage(
-                    url: item.thumbnail,
-                    width: 70,
-                    height: 70,
-                    cacheWidth: 70,
-                    cacheHeight: 70,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _carPlaceholder(isDark),
-                  )
-                : _carPlaceholder(isDark),
+          Row(
+            children: [
+              _Thumb(url: item.thumbnail, size: 84),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.text, fontSize: 15, height: 1.2, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'ETB ${formatPrice(item.price)}',
+                      style: TextStyle(color: t.accent, fontSize: 14, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(statusIcon, size: 12, color: statusColor),
+                              const SizedBox(width: 4),
+                              Text(statusLabel, style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Icon(Icons.visibility_outlined, size: 13, color: t.faint),
+                        const SizedBox(width: 3),
+                        Text('${item.visitsCount}', style: TextStyle(color: t.muted, fontSize: 11.5)),
+                        const SizedBox(width: 8),
+                        Icon(Icons.favorite_border_rounded, size: 13, color: t.faint),
+                        const SizedBox(width: 3),
+                        Text('${item.favoritesCount}', style: TextStyle(color: t.muted, fontSize: 11.5)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (onDelete != null)
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  color: t.sheet,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  icon: deleting
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: t.accent))
+                      : Icon(Icons.more_vert_rounded, color: t.muted),
+                  onSelected: (value) {
+                    if (value == 'delete') onDelete!();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem<String>(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFE5484D)),
+                          SizedBox(width: 12),
+                          Text('Delete', style: TextStyle(color: Color(0xFFE5484D))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${formatPrice(item.price)} ETB',
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: (isDeclined ? Colors.red : isApproved ? Colors.green : Colors.orange).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isDeclined ? 'Declined' : (isApproved ? 'Approved' : 'Pending Approval'),
-                    style: TextStyle(
-                      color: isDeclined
-                          ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
-                          : (isApproved
-                              ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
-                              : (isDark ? Colors.orange.shade300 : Colors.orange.shade800)),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+          if (isDeclined) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE5484D).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFFE5484D)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Reason: ${item.declineReason!}',
+                      style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12, height: 1.35),
                     ),
                   ),
-                ),
-                if (isDeclined && item.declineReason != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Reason: ${item.declineReason!}',
-                    style: TextStyle(fontSize: 11, color: isDark ? Colors.red.shade300 : Colors.red.shade700),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ],
-              ],
+              ),
             ),
-          ),
-          if (onDelete != null)
-            PopupMenuButton<String>(
-              icon: deleting
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(Icons.more_vert_rounded, color: theme.colorScheme.onSurfaceVariant),
-              onSelected: (value) {
-                if (value == 'delete') onDelete!();
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline_rounded, size: 20, color: Colors.red),
-                      SizedBox(width: 12),
-                      Text('Delete', style: TextStyle(color: Colors.red)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          ],
         ],
       ),
-    );
-  }
-
-  Widget _carPlaceholder(bool isDark) {
-    return Container(
-      width: 70,
-      height: 70,
-      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
-      child: Icon(Icons.directions_car_rounded, color: isDark ? Colors.white38 : Colors.grey),
     );
   }
 }
@@ -1394,48 +1517,66 @@ class _ImagePickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final t = _Tone(context);
+    final size = isMain ? 104.0 : 88.0;
 
     return Padding(
-      padding: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.only(right: 10, top: 6),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
             clipBehavior: Clip.none,
             children: [
-              InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-                        : Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: path != null
-                          ? (isDark ? const Color(0xFF4CAF50) : const Color(0xFF2E7D32))
-                          : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.grey.shade300),
-                      width: path != null ? 2 : 1,
-                    ),
+              Material(
+                color: path != null ? Colors.transparent : (isMain ? t.accent.withValues(alpha: 0.1) : t.field),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: path != null ? t.accent : (isMain ? t.accent.withValues(alpha: 0.5) : t.line),
+                    width: path != null || isMain ? 1.5 : 1,
                   ),
-                  child: path != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Image.file(File(path!), fit: BoxFit.cover),
-                        )
-                      : Icon(
-                          isMain ? Icons.camera_alt_rounded : Icons.add_photo_alternate_outlined,
-                          color: isDark
-                              ? (isMain ? const Color(0xFF81C784) : Colors.white38)
-                              : (isMain ? const Color(0xFF2E7D32) : Colors.grey.shade400),
-                          size: 28,
-                        ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  child: SizedBox(
+                    width: size,
+                    height: isMain ? 92 : 92,
+                    child: path != null
+                        ? Image.file(File(path!), fit: BoxFit.cover)
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isMain ? Icons.add_a_photo_rounded : Icons.add_photo_alternate_outlined,
+                                color: isMain ? t.accent : t.faint,
+                                size: 26,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                isMain ? 'Add photos' : 'Add more',
+                                style: TextStyle(
+                                  color: isMain ? t.accent : t.faint,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
+              if (isMain && path != null)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(6)),
+                    child: Text('COVER', style: TextStyle(color: t.onAccent, fontSize: 9, fontWeight: FontWeight.w900)),
+                  ),
+                ),
               if (onRemove != null)
                 Positioned(
                   top: -6,
@@ -1444,22 +1585,24 @@ class _ImagePickerTile extends StatelessWidget {
                     onTap: onRemove,
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5484D),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: t.card, width: 2),
+                      ),
                       child: const Icon(Icons.close, size: 12, color: Colors.white),
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
-              color: isMain
-                  ? (isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32))
-                  : theme.colorScheme.onSurfaceVariant,
-              fontWeight: isMain ? FontWeight.bold : FontWeight.w500,
+              fontSize: 11,
+              color: isMain ? t.accent : t.muted,
+              fontWeight: isMain ? FontWeight.w800 : FontWeight.w500,
             ),
           ),
         ],
@@ -1468,35 +1611,51 @@ class _ImagePickerTile extends StatelessWidget {
   }
 }
 
+/// A numbered step card in the post form.
 class _FormGroup extends StatelessWidget {
+  final int step;
   final String title;
+  final String? hint;
   final List<Widget> children;
 
-  const _FormGroup({required this.title, required this.children});
+  const _FormGroup({required this.step, required this.title, required this.children, this.hint});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+    final t = _Tone(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: t.line),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: isDark
-                    ? const Color(0xFF81C784)
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+                child: Text('$step', style: TextStyle(color: t.onAccent, fontSize: 13, fontWeight: FontWeight.w900)),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(color: t.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    if (hint != null) Text(hint!, style: TextStyle(color: t.muted, fontSize: 11.5)),
+                  ],
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 14),
           ...children,
         ],
       ),
@@ -1511,23 +1670,22 @@ class _ErrorContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer.withValues(alpha: 0.1),
+        color: const Color(0xFFE5484D).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.2)),
+        border: Border.all(color: const Color(0xFFE5484D).withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline_rounded, color: theme.colorScheme.error, size: 20),
-          const SizedBox(width: 12),
+          const Icon(Icons.error_outline_rounded, color: Color(0xFFE5484D), size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: theme.colorScheme.error, fontSize: 13, fontWeight: FontWeight.w500),
+              style: const TextStyle(color: Color(0xFFE5484D), fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ),
         ],
