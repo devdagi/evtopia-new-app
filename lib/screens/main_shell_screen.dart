@@ -108,10 +108,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   static const List<_NavItem> _tabs = [
-    _NavItem(label: 'Home', icon: Icons.home_rounded),
-    _NavItem(label: "EV's", icon: Icons.electric_car_rounded),
-    _NavItem(label: 'Insight', icon: Icons.article_rounded),
-    _NavItem(label: 'Profile', icon: Icons.person_rounded),
+    _NavItem(label: 'Home', icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
+    _NavItem(label: "EV's", icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
+    _NavItem(label: 'Insight', icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
+    _NavItem(label: 'Profile', icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
 
   @override
@@ -355,12 +355,15 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
 }
 
 class _NavItem {
-  const _NavItem({required this.label, required this.icon});
+  const _NavItem({required this.label, required this.icon, IconData? outlinedIcon})
+      : outlinedIcon = outlinedIcon ?? icon;
   final String label;
   final IconData icon;
+  final IconData outlinedIcon;
 }
 
-/// Floating glass-style bottom nav: blur, semi-transparent, pill capsule.
+/// Floating bottom nav: the active tab is a pill (dark round icon + label),
+/// the other tabs are separate round buttons.
 class _CurvedBottomNav extends StatelessWidget {
   const _CurvedBottomNav({
     required this.currentIndex,
@@ -374,92 +377,117 @@ class _CurvedBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? const Color(0xFF1A1F24) : Colors.white;
+    final border = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE9EBEE);
+    final iconColor = isDark ? const Color(0xFFE8EAED) : const Color(0xFF111316);
+    // Active circle: black in light mode, white in dark mode.
+    // Active tab: Evtopia green circle + green label.
+    final activeBg = isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
+    final activeFg = isDark ? const Color(0xFF04140A) : Colors.white;
+    // Page fades into this colour behind the bar.
+    final fadeColor = isDark ? const Color(0xFF0F1216) : Colors.white;
+    // Active pill is a soft grey; inactive circles are plain surface.
+    final activePill = isDark ? const Color(0xFF4ADE80).withValues(alpha: 0.14) : const Color(0xFF16A05A).withValues(alpha: 0.10);
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            fadeColor.withValues(alpha: 0),
+            fadeColor.withValues(alpha: 0.85),
+            fadeColor,
+          ],
+          stops: const [0, 0.45, 1],
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(16, 28, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      child: SizedBox(
+        height: 70,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          // One capsule holding all the buttons.
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
-              color: isDark
-                  ? colorScheme.surface.withValues(alpha: 0.65)
-                  : colorScheme.surface.withValues(alpha: 0.75),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.6),
-                width: 1,
-              ),
+              color: surface,
+              borderRadius: BorderRadius.circular(35),
+              border: Border.all(color: border),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
-                  blurRadius: 24,
+                  color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
+                  blurRadius: 22,
                   offset: const Offset(0, 8),
-                  spreadRadius: -4,
                 ),
               ],
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(items.length, (i) {
-                final item = items[i];
-                final selected = i == currentIndex;
-                final content = Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      item.icon,
-                      size: 24,
-                      color: selected
-                          ? colorScheme.primary
-                          : colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.label,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                        color: selected
-                            ? colorScheme.primary
-                            : colorScheme.onSurface.withValues(alpha: 0.7),
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(items.length, (i) {
+              final item = items[i];
+              final selected = i == currentIndex;
+              return Padding(
+                padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                child: Semantics(
+                  button: true,
+                  selected: selected,
+                  label: item.label,
+                  child: GestureDetector(
+                    onTap: () => onTap(i),
+                    behavior: HitTestBehavior.opaque,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      height: 56,
+                      padding: EdgeInsets.only(left: 5, right: selected ? 18 : 5),
+                      decoration: BoxDecoration(
+                        color: selected ? activePill : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30),
                       ),
-                    ),
-                  ],
-                );
-                return Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => onTap(i),
-                      borderRadius: BorderRadius.circular(999),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: selected ? 16 : 8,
-                          vertical: 8,
-                        ),
-                        decoration: selected
-                            ? BoxDecoration(
-                                color: colorScheme.primaryContainer.withValues(
-                                  alpha: isDark ? 0.5 : 0.85,
-                                ),
-                                borderRadius: BorderRadius.circular(999),
-                              )
-                            : null,
-                        child: content,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: selected ? activeBg : Colors.transparent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              selected ? item.icon : item.outlinedIcon,
+                              size: 23,
+                              color: selected ? activeFg : iconColor,
+                            ),
+                          ),
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            child: selected
+                                ? Padding(
+                                    padding: const EdgeInsets.only(left: 10),
+                                    child: Text(
+                                      item.label,
+                                      style: TextStyle(
+                                        color: activeBg,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                );
-              }),
+                ),
+              );
+            }),
             ),
           ),
         ),

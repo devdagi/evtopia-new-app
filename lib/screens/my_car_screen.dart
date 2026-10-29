@@ -361,6 +361,31 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
     );
   }
 
+  /// Bottom sheet listing every report's battery health (including N/A).
+  void _showBatteryHistory(
+    VehicleInfo vehicle,
+    List<DiagnoseReportModel> reports,
+    VoidCallback onBook,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _BatteryHistorySheet(
+        vehicleName: vehicle.displayName,
+        reports: reports,
+        onOpenReport: (r) {
+          Navigator.of(ctx).pop();
+          _openPdf(r.pdfUrl, r.title);
+        },
+        onBook: () {
+          Navigator.of(ctx).pop();
+          onBook();
+        },
+      ),
+    );
+  }
+
   void _scrollToReports() {
     if (_reportsKey.currentContext != null) {
       Scrollable.ensureVisible(
@@ -720,7 +745,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                         child: _BatteryStat(
                           percent: activeVehicle.batteryHealth,
                           date: activeVehicle.batteryHealthDate,
-                          onTap: bookService,
+                          onTap: () => _showBatteryHistory(activeVehicle, vehicleReports, bookService),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -3189,3 +3214,292 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
   }
 }
 
+
+// ─────────────────────────── Battery health history ───────────────────────────
+
+/// Every report of the car with its battery %, newest upload first.
+/// Reports without a value show "N/A"; the change is compared with the
+/// previous (older) report that has a value.
+class _BatteryHistorySheet extends StatelessWidget {
+  const _BatteryHistorySheet({
+    required this.vehicleName,
+    required this.reports,
+    required this.onOpenReport,
+    required this.onBook,
+  });
+
+  final String vehicleName;
+  final List<DiagnoseReportModel> reports;
+  final ValueChanged<DiagnoseReportModel> onOpenReport;
+  final VoidCallback onBook;
+
+  static DateTime? _uploaded(DiagnoseReportModel r) =>
+      DateTime.tryParse(r.createdAt ?? '') ?? DateTime.tryParse(r.diagnoseDate ?? '');
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final sorted = [...reports]
+      ..sort((a, b) {
+        final da = _uploaded(a), db = _uploaded(b);
+        if (da == null && db == null) return b.id.compareTo(a.id);
+        if (da == null) return 1;
+        if (db == null) return -1;
+        final c = db.compareTo(da);
+        return c != 0 ? c : b.id.compareTo(a.id);
+      });
+
+    // Change vs. the next older report that has a value.
+    int? changeAt(int i) {
+      final now = sorted[i].batteryHealth;
+      if (now == null) return null;
+      for (var j = i + 1; j < sorted.length; j++) {
+        final prev = sorted[j].batteryHealth;
+        if (prev != null) return now - prev;
+      }
+      return null;
+    }
+
+    final current = sorted.isEmpty ? null : sorted.firstWhere(
+          (r) => r.batteryHealth != null,
+          orElse: () => sorted.first,
+        );
+    final currentValue = current?.batteryHealth;
+    final status = _BatteryStatus.of(currentValue, current?.createdAt, p);
+    // Chart: oldest → newest, last 8 reports.
+    final chart = sorted.take(8).toList().reversed.toList();
+    final maxH = MediaQuery.sizeOf(context).height * 0.85;
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: maxH),
+      decoration: BoxDecoration(
+        color: p.sheet,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: p.faint.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: status.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.battery_charging_full_rounded, color: currentValue == null ? p.faint : status.color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Battery health history', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(vehicleName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12.5)),
+                  ],
+                ),
+              ),
+              Text(
+                currentValue == null ? 'N/A' : '$currentValue%',
+                style: TextStyle(
+                  color: currentValue == null ? p.faint : p.text,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                ),
+              ),
+            ],
+          ),
+
+          if (sorted.isEmpty) ...[
+            const SizedBox(height: 28),
+            Icon(Icons.history_rounded, size: 40, color: p.faint),
+            const SizedBox(height: 10),
+            Text(
+              'No reports yet',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Book a check-up and your battery health will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 20),
+          ] else ...[
+            // Mini bar chart (N/A = short grey bar)
+            const SizedBox(height: 18),
+            Container(
+              height: 118,
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(18)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final r in chart)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              r.batteryHealth == null ? 'N/A' : '${r.batteryHealth}',
+                              style: TextStyle(color: p.muted, fontSize: 10, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: r.batteryHealth == null ? 8 : (6 + 64 * r.batteryHealth! / 100),
+                              decoration: BoxDecoration(
+                                color: r.batteryHealth == null
+                                    ? p.cardAlt
+                                    : _BatteryStatus.of(r.batteryHealth, null, p).color,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _shortDate(_uploaded(r)),
+                              maxLines: 1,
+                              overflow: TextOverflow.clip,
+                              style: TextStyle(color: p.faint, fontSize: 9.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: sorted.length,
+                separatorBuilder: (_, __) => Divider(height: 1, color: p.border),
+                itemBuilder: (context, i) {
+                  final r = sorted[i];
+                  final v = r.batteryHealth;
+                  final change = changeAt(i);
+                  final color = v == null ? p.faint : _BatteryStatus.of(v, null, p).color;
+                  return InkWell(
+                    onTap: () => onOpenReport(r),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _monthDayYear(r.createdAt ?? r.diagnoseDate).isNotEmpty
+                                      ? _monthDayYear(r.createdAt ?? r.diagnoseDate)
+                                      : 'Report',
+                                  style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  (r.title ?? '').trim().isNotEmpty ? r.title!.trim() : 'Diagnose report',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: p.muted, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (i == 0)
+                            Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: p.accent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text('Latest', style: TextStyle(color: p.accent, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                            ),
+                          if (change != null)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    change > 0
+                                        ? Icons.arrow_upward_rounded
+                                        : (change < 0 ? Icons.arrow_downward_rounded : Icons.remove_rounded),
+                                    size: 14,
+                                    color: change > 0
+                                        ? p.accent
+                                        : (change < 0 ? const Color(0xFFE5484D) : p.faint),
+                                  ),
+                                  Text(
+                                    change == 0 ? '0' : '${change.abs()}',
+                                    style: TextStyle(
+                                      color: change > 0
+                                          ? p.accent
+                                          : (change < 0 ? const Color(0xFFE5484D) : p.faint),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          Container(
+                            constraints: const BoxConstraints(minWidth: 56),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: v == null ? 0.12 : 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              v == null ? 'N/A' : '$v%',
+                              style: TextStyle(color: v == null ? p.muted : color, fontSize: 13.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: onBook,
+              style: FilledButton.styleFrom(
+                backgroundColor: p.accent,
+                foregroundColor: p.onAccent,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              icon: const Icon(Icons.build_rounded, size: 19),
+              label: const Text('Book a check-up', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _shortDate(DateTime? d) {
+    if (d == null) return '';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${m[d.month - 1]} ${d.day}';
+  }
+}

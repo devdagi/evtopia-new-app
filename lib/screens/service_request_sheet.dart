@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/my_car_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
 import '../providers/service_request_provider.dart';
@@ -239,6 +240,9 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
   String? _error;
   bool _showSuccess = false;
   bool _isAutoFilledCar = false;
+
+  /// false = the user's own car (pick from My EV), true = someone else's (type it).
+  bool _forOtherCar = false;
   double _slideThumbOffset = 0;
   bool _slideLocked = false;
 
@@ -317,6 +321,79 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
     _requestedTimeController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  void _setForOtherCar(bool other, List<VehicleInfo> evs) {
+    if (other == _forOtherCar) return;
+    setState(() {
+      _forOtherCar = other;
+      if (other) {
+        // Start empty so the user types the other person's car.
+        if (_isAutoFilledCar) _carModelController.clear();
+        _isAutoFilledCar = false;
+      } else {
+        _selectOwnCar(evs);
+      }
+    });
+  }
+
+  /// Keep the current choice if it is one of the user's EVs, else pick the first.
+  void _selectOwnCar(List<VehicleInfo> evs) {
+    final current = _carModelController.text.trim().toLowerCase();
+    final matches = evs.any((e) => e.displayName.trim().toLowerCase() == current);
+    if (matches) {
+      _isAutoFilledCar = true;
+    } else if (evs.isNotEmpty) {
+      _carModelController.text = evs.first.displayName;
+      _isAutoFilledCar = true;
+    } else {
+      _carModelController.clear();
+      _isAutoFilledCar = false;
+    }
+  }
+
+  Widget _carOwnerOption(
+    BuildContext context, {
+    required bool isDark,
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final idleBg = isDark ? const Color(0xFF25282E) : _kInputBg;
+    return Material(
+      color: selected ? _kFocusGreen.withValues(alpha: isDark ? 0.2 : 0.12) : idleBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: selected ? _kFocusGreen : Colors.transparent, width: 1.5),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: selected ? _kFocusGreen : theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: selected ? _kFocusGreen : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: _kFocusGreen),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _submit() async {
@@ -421,8 +498,17 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final auth = ref.watch(authProvider);
-    final myCarData = ref.watch(myCarProvider).asData?.value;
+    ref.listen(myCarProvider, (prev, next) {
+      final list = next.asData?.value.vehicles ?? const <VehicleInfo>[];
+      if (!_forOtherCar && list.isNotEmpty) {
+        setState(() => _selectOwnCar(list));
+      }
+    });
+    final myCarAsync = ref.watch(myCarProvider);
+    final myCarData = myCarAsync.asData?.value;
     final evs = myCarData?.vehicles ?? [];
+    // Only suggest "Add your EV" once we know the list is really empty.
+    final showAddEv = evs.isEmpty && !myCarAsync.isLoading;
 
     if (_showSuccess || _successController.isAnimating || _successController.isCompleted) {
     return _buildSheetContainer(
@@ -505,63 +591,183 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: _kSpacing),
-                  _buildModernInput(
-                    context: context,
-                    controller: _carModelController,
-                    label: 'Car Model',
-                    icon: Icons.directions_car_outlined,
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                    textInputAction: TextInputAction.next,
-                  ),
-                  if (evs.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final ev in evs) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                avatar: const Icon(Icons.electric_car_rounded, size: 14),
-                                label: Text(
-                                  ev.displayName,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                ),
-                                selected: _carModelController.text.trim().toLowerCase() ==
-                                    ev.displayName.trim().toLowerCase(),
-                                selectedColor: _kFocusGreen.withValues(alpha: 0.2),
-                                onSelected: (sel) {
-                                  if (sel) {
-                                    setState(() {
-                                      _carModelController.text = ev.displayName;
-                                      _isAutoFilledCar = true;
-                                    });
-                                  }
-                                },
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                  // ── Whose car? (only asked when the user has no EV in My EV) ──
+                  if (evs.isEmpty && !myCarAsync.isLoading) ...[
+                  Text(
+                    'Whose car is this?',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                  if (_isAutoFilledCar && _carModelController.text.isNotEmpty) ...[
-                    const SizedBox(height: 5),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _carOwnerOption(
+                          context,
+                          isDark: isDark,
+                          icon: Icons.garage_rounded,
+                          label: 'My car',
+                          selected: !_forOtherCar,
+                          onTap: () => _setForOtherCar(false, evs),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _carOwnerOption(
+                          context,
+                          isDark: isDark,
+                          icon: Icons.people_alt_rounded,
+                          label: "Someone else's",
+                          selected: _forOtherCar,
+                          onTap: () => _setForOtherCar(true, evs),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ] else if (evs.isNotEmpty) ...[
                     Row(
                       children: [
-                        const Icon(Icons.check_circle_rounded,
-                            size: 13, color: _kFocusGreen),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Auto-selected from your registered EV',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: _kFocusGreen,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            _forOtherCar ? 'Car Model' : 'Your EV',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        // Small switch for booking a different car (not a question).
+                        TextButton(
+                          onPressed: () => _setForOtherCar(!_forOtherCar, evs),
+                          style: TextButton.styleFrom(
+                            foregroundColor: _kFocusGreen,
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                          ),
+                          child: Text(
+                            _forOtherCar ? 'Use my EV' : 'Other car?',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  if (_forOtherCar)
+                    // Another person's car: type the model.
+                    _buildModernInput(
+                      context: context,
+                      controller: _carModelController,
+                      label: 'Car Model',
+                      icon: Icons.directions_car_outlined,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      textInputAction: TextInputAction.next,
+                    )
+                  else ...[
+                    // My car: pick a registered EV, or add one in My EV.
+                    if (myCarAsync.isLoading && evs.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: _kFocusGreen),
+                            ),
+                            const SizedBox(width: 10),
+                            Text('Loading your EVs…', style: theme.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                    if (evs.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final ev in evs)
+                            ChoiceChip(
+                              avatar: const Icon(Icons.electric_car_rounded, size: 15),
+                              label: Text(
+                                ev.displayName,
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                              ),
+                              selected: _carModelController.text.trim().toLowerCase() ==
+                                  ev.displayName.trim().toLowerCase(),
+                              selectedColor: _kFocusGreen.withValues(alpha: 0.2),
+                              onSelected: (sel) {
+                                if (sel) {
+                                  setState(() {
+                                    _carModelController.text = ev.displayName;
+                                    _isAutoFilledCar = true;
+                                  });
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                    if (showAddEv)
+                      Material(
+                        color: _kFocusGreen.withValues(alpha: isDark ? 0.16 : 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.of(context).pushNamed('/my-car'),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: const BoxDecoration(color: _kFocusGreen, shape: BoxShape.circle),
+                                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Add your EV',
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: _kFocusGreen,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Go to My EV to register your car, then come back here',
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          fontSize: 11,
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded, color: _kFocusGreen),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    // Form validation for "My car" (no text field to show the error on).
+                    FormField<String>(
+                      validator: (_) => _carModelController.text.trim().isEmpty
+                          ? (evs.isEmpty ? 'Add your EV first' : 'Choose your EV')
+                          : null,
+                      builder: (state) => state.hasError
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 6, left: 4),
+                              child: Text(
+                                state.errorText!,
+                                style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ],
                   const SizedBox(height: _kSpacing),

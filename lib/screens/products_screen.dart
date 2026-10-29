@@ -7,18 +7,20 @@ import '../models/product_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/home_provider.dart';
+import '../providers/my_car_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/catalog_navigation.dart';
+import '../widgets/brand_logo_image.dart';
 import '../widgets/dealer_badge.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
-// Showroom catalog look: clean white stage, ink-black controls,
-// Evtopia green for actions and prices.
+// Modern marketplace look: soft grey page, white cards, one green accent.
+// Dark values match the app's dark theme.
 const _green = Color(0xFF16A05A);
 const _greenLight = Color(0xFF4ADE80);
 const _red = Color(0xFFE5484D);
@@ -29,8 +31,13 @@ class _Tone {
   final bool isDark;
 
   // Dark values match the app's dark theme (scaffold #0F1216, surface #1A1F24).
-  Color get bg => isDark ? const Color(0xFF0F1216) : Colors.white;
-  Color get stage => isDark ? const Color(0xFF1A1F24) : const Color(0xFFF3F4F6);
+  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF5F6F8);
+
+  /// Card surface.
+  Color get card => isDark ? const Color(0xFF1A1F24) : Colors.white;
+
+  /// Photo backdrop / input fill / unselected chip.
+  Color get stage => isDark ? const Color(0xFF232A31) : const Color(0xFFEDEFF2);
   Color get line => isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE8EAED);
 
   /// Text colour.
@@ -44,6 +51,34 @@ class _Tone {
   Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFFA3AAB2);
   Color get accent => isDark ? _greenLight : _green;
   Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+}
+
+/// Brand logos (name → logo url) from the admin brand-logo list.
+/// The endpoint needs a signed-in user, so guests get an empty map and see
+/// letter avatars instead. Errors also fall back to an empty map.
+final _evBrandLogosProvider = FutureProvider<Map<String, String>>((ref) async {
+  final signedIn = ref.watch(authProvider.select((s) => s.isAuthenticated));
+  if (!signedIn) return const {};
+  try {
+    final logos = await ref.read(myCarServiceProvider).fetchBrandLogos();
+    return {
+      for (final l in logos)
+        if ((l.logoUrl ?? '').isNotEmpty) l.name.trim().toLowerCase(): l.logoUrl!,
+    };
+  } catch (_) {
+    return const {};
+  }
+});
+
+String? _logoFor(Map<String, String> logos, String brand) {
+  final key = brand.trim().toLowerCase();
+  if (key.isEmpty || key == 'all') return null;
+  final direct = logos[key];
+  if (direct != null) return direct;
+  for (final e in logos.entries) {
+    if (e.key.startsWith(key) || key.startsWith(e.key)) return e.value;
+  }
+  return null;
 }
 
 class ProductsScreen extends ConsumerStatefulWidget {
@@ -73,6 +108,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
   /// Layout: false = 2-column grid, true = wide one-column cards (UI only).
   bool _wide = false;
+
+  /// "Popular right now" carousel (shown only when nothing is filtered).
+  List<ProductModel> _popular = [];
+
+  /// Shows the back-to-top button after scrolling down.
+  bool _showTop = false;
 
   static const _brands = [
     'All',
@@ -105,6 +146,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     _checkExternalSearchQuery();
     _checkExternalSort();
     _load();
+    _loadPopular();
   }
 
   @override
@@ -167,6 +209,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
+    final showTop = pos.pixels > 900;
+    if (showTop != _showTop) setState(() => _showTop = showTop);
     if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent - 400) {
       _loadMore();
     }
@@ -347,59 +391,133 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     _load();
   }
 
+
+  bool get _isDefaultView =>
+      _search.trim().isEmpty &&
+      _selectedBrand == null &&
+      !_hasActiveFilters &&
+      _sortBy == null &&
+      _sortType == null;
+
+  /// Read-only fetch of the most popular EVs for the carousel.
+  Future<void> _loadPopular({bool forceRefresh = false}) async {
+    try {
+      final res = await ref.read(homeServiceProvider).getProducts(
+            page: 1,
+            perPage: 8,
+            search: '',
+            sortType: 'popular_products',
+            includeDealers: true,
+            forceRefresh: forceRefresh,
+          );
+      if (!mounted || res == null) return;
+      setState(() => _popular = res.products);
+    } catch (_) {}
+  }
+
+  void _selectBrand(String? brand) {
+    setState(() => _selectedBrand = (brand == null || brand == 'All') ? null : brand);
+    _load();
+  }
+
+  void _showBrandSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _BrandSheet(
+        brands: _brands,
+        selected: _selectedBrand,
+        onSelect: (b) {
+          Navigator.pop(context);
+          _selectBrand(b);
+        },
+      ),
+    );
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<bool>(connectivityProvider, (previous, next) {
       if (previous == false && next == true) {
         _load(force: true, forceRefresh: true);
+        _loadPopular(forceRefresh: true);
       }
     });
     final t = _Tone(context);
-    final topPad = MediaQuery.paddingOf(context).top;
+    final logos = ref.watch(_evBrandLogosProvider).valueOrNull ?? const <String, String>{};
     final showSkeleton = (_loading && _products.isEmpty) || _sorting;
     final hasMore = _loadingMore || _products.length < _total;
+    final defaultView = _isDefaultView;
+    final anyActive = !defaultView;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: t.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: t.bg,
-        body: Column(
-          children: [
-            // ── Fixed header: title + search ──
-            Container(
-              color: t.bg,
-              padding: EdgeInsets.fromLTRB(20, topPad + 12, 20, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: AnimatedScale(
+          scale: _showTop ? 1 : 0,
+          duration: const Duration(milliseconds: 200),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 84),
+            child: FloatingActionButton.small(
+              heroTag: 'evs-top',
+              tooltip: 'Back to top',
+              onPressed: _scrollToTop,
+              backgroundColor: t.card,
+              foregroundColor: t.ink,
+              elevation: 3,
+              child: const Icon(Icons.keyboard_arrow_up_rounded),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+          onRefresh: () async {
+            await ForceRefresh.clearImageCaches();
+            await Future.wait([
+              _load(force: true, forceRefresh: true),
+              _loadPopular(forceRefresh: true),
+            ]);
+          },
+          color: t.accent,
+          child: CustomScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
+              // ── Title (scrolls away) ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                  child: Row(
                     children: [
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'EV SHOWROOM',
-                              style: TextStyle(
-                                color: t.accent,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Find your next EV',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              'Explore EVs',
                               style: TextStyle(
                                 color: t.ink,
-                                fontSize: 27,
+                                fontSize: 28,
                                 height: 1.1,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.8,
                               ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _total > 0 ? '$_total electric cars to explore' : 'Discover and compare electric cars',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.muted, fontSize: 13.5),
                             ),
                           ],
                         ),
@@ -416,209 +534,265 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                       }),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  _SearchBar(
-                    controller: _searchController,
-                    filtersActive: _hasActiveFilters,
-                    onFilter: _showFilter,
-                    onClear: () {
-                      _searchController.clear();
-                      _debounceTimer?.cancel();
-                      setState(() => _search = '');
-                      _load();
-                    },
-                    onSubmitted: (_) {
-                      _debounceTimer?.cancel();
-                      _search = _searchController.text.trim();
-                      FocusScope.of(context).unfocus();
-                      _load(force: true);
-                    },
-                    onChanged: (val) {
-                      _search = val.trim();
-                      setState(() {});
-                      _debounceTimer?.cancel();
-                      if (val.isEmpty) {
-                        _load(force: true);
-                      } else {
-                        _debounceTimer = Timer(const Duration(milliseconds: 200), () {
-                          if (!mounted) return;
-                          _load(force: true);
-                        });
-                      }
-                    },
-                  ),
-                ],
+                ),
               ),
-            ),
 
-            // ── Scrolling content ──
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  await ForceRefresh.clearImageCaches();
-                  await _load(force: true, forceRefresh: true);
-                },
-                color: t.accent,
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                  slivers: [
-                    // Brand bubbles
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: 92,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: _brands.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 6),
-                          itemBuilder: (_, i) {
-                            final brand = _brands[i];
-                            final isSelected =
-                                (brand == 'All' && (_selectedBrand == null || _selectedBrand == 'All')) ||
-                                    _selectedBrand == brand;
-                            return _BrandBubble(
-                              label: brand,
-                              selected: isSelected,
-                              onTap: () {
-                                setState(() {
-                                  _selectedBrand = brand == 'All' ? null : brand;
-                                });
-                                _load();
-                              },
-                            );
+              // ── Sticky search + quick filters ──
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _PinnedToolbar(
+                  background: t.bg,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _SearchField(
+                          controller: _searchController,
+                          onClear: () {
+                            _searchController.clear();
+                            _debounceTimer?.cancel();
+                            setState(() => _search = '');
+                            _load();
+                          },
+                          onSubmitted: (_) {
+                            _debounceTimer?.cancel();
+                            _search = _searchController.text.trim();
+                            FocusScope.of(context).unfocus();
+                            _load(force: true);
+                          },
+                          onChanged: (val) {
+                            _search = val.trim();
+                            setState(() {});
+                            _debounceTimer?.cancel();
+                            if (val.isEmpty) {
+                              _load(force: true);
+                            } else {
+                              _debounceTimer = Timer(const Duration(milliseconds: 200), () {
+                                if (!mounted) return;
+                                _load(force: true);
+                              });
+                            }
                           },
                         ),
                       ),
-                    ),
-
-                    // Results bar: count · sort · layout
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 6, 16, 4),
-                        child: Row(
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 40,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           children: [
-                            Expanded(
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: showSkeleton ? '…' : '$_total',
-                                      style: TextStyle(color: t.ink, fontWeight: FontWeight.w800),
-                                    ),
-                                    TextSpan(
-                                      text: _total == 1 ? '  EV available' : '  EVs available',
-                                      style: TextStyle(color: t.muted, fontWeight: FontWeight.w500),
-                                    ),
-                                  ],
-                                ),
-                                style: const TextStyle(fontSize: 14),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            if (anyActive) ...[
+                              _QuickChip(
+                                icon: Icons.close_rounded,
+                                label: 'Clear',
+                                onTap: _resetAll,
                               ),
+                              const SizedBox(width: 8),
+                            ],
+                            _QuickChip(
+                              icon: Icons.directions_car_filled_outlined,
+                              label: _selectedBrand ?? 'Brand',
+                              active: _selectedBrand != null,
+                              dropdown: true,
+                              onTap: _showBrandSheet,
                             ),
-                            _SortChip(label: _activeSort?.label ?? 'Sort', active: _activeSort != null, onTap: _showSort),
                             const SizedBox(width: 8),
-                            _LayoutToggle(wide: _wide, onChanged: (v) => setState(() => _wide = v)),
+                            _QuickChip(
+                              icon: Icons.payments_outlined,
+                              label: _hasActiveFilters ? _priceLabel() : 'Price',
+                              active: _hasActiveFilters,
+                              dropdown: true,
+                              onTap: _showFilter,
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickChip(
+                              icon: Icons.swap_vert_rounded,
+                              label: _activeSort?.label ?? 'Sort',
+                              active: _activeSort != null,
+                              dropdown: true,
+                              onTap: _showSort,
+                            ),
                           ],
                         ),
                       ),
-                    ),
-
-                    // Active price filter chip
-                    if (_hasActiveFilters)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: _ActiveFilterChip(
-                              label: _priceLabel(),
-                              onClear: () {
-                                setState(() {
-                                  _minPrice = 0;
-                                  _maxPrice = 10000000;
-                                });
-                                _load();
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    if (showSkeleton)
-                      const SliverFillRemaining(
-                        child: SkeletonProductGrid(crossAxisCount: 2, itemCount: 6),
-                      )
-                    else if (_products.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _EmptyState(onReset: _resetAll),
-                      )
-                    else if (_wide)
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        sliver: SliverList.separated(
-                          itemCount: _products.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 22),
-                          itemBuilder: (ctx, i) {
-                            final p = _products[i];
-                            return RepaintBoundary(
-                              key: ValueKey('ev_wide_${p.catalogId ?? p.id}'),
-                              child: _EvWideCard(
-                                product: p,
-                                onTap: () => openCatalogProduct(ctx, p),
-                                onFavorite: () => _toggleFavorite(p),
-                              ),
-                            );
-                          },
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        sliver: SliverGrid.builder(
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 20,
-                            mainAxisExtent: 272,
-                          ),
-                          itemCount: _products.length,
-                          itemBuilder: (ctx, i) {
-                            final p = _products[i];
-                            return RepaintBoundary(
-                              key: ValueKey('ev_${p.catalogId ?? p.id}'),
-                              child: _EvGridCard(
-                                product: p,
-                                onTap: () => openCatalogProduct(ctx, p),
-                                onFavorite: () => _toggleFavorite(p),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-
-                    if (!showSkeleton && _products.isNotEmpty && hasMore)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Center(
-                            child: SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+
+              // ── Default view: brands + popular carousel ──
+              if (defaultView) ...[
+                SliverToBoxAdapter(
+                  child: _SectionTitle(title: 'Top brands', action: 'See all', onAction: _showBrandSheet),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 96,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _brands.length - 1,
+                      separatorBuilder: (_, __) => const SizedBox(width: 4),
+                      itemBuilder: (_, i) {
+                        final brand = _brands[i + 1]; // skip "All"
+                        return _BrandTile(
+                          label: brand,
+                          logoUrl: _logoFor(logos, brand),
+                          selected: false,
+                          onTap: () => _selectBrand(brand),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                if (_popular.isNotEmpty) ...[
+                  const SliverToBoxAdapter(child: _SectionTitle(title: 'Popular right now')),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 238,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _popular.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (ctx, i) {
+                          final p = _popular[i];
+                          return _PopularCard(
+                            key: ValueKey('ev_pop_${p.catalogId ?? p.id}'),
+                            product: p,
+                            rank: i + 1,
+                            onTap: () => openCatalogProduct(ctx, p),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+
+              // ── Results header ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 16, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              defaultView ? 'All EVs' : 'Results',
+                              style: TextStyle(color: t.ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              showSkeleton
+                                  ? 'Loading…'
+                                  : (_search.trim().isNotEmpty
+                                      ? '$_total found for "${_search.trim()}"'
+                                      : '$_total ${_total == 1 ? 'car' : 'cars'}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.muted, fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _LayoutToggle(wide: _wide, onChanged: (v) => setState(() => _wide = v)),
+                    ],
+                  ),
+                ),
+              ),
+
+              if (showSkeleton)
+                const SliverFillRemaining(
+                  child: SkeletonProductGrid(crossAxisCount: 2, itemCount: 6),
+                )
+              else if (_products.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyState(onReset: _resetAll),
+                )
+              else if (_wide)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.separated(
+                    itemCount: _products.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    itemBuilder: (ctx, i) {
+                      final p = _products[i];
+                      return RepaintBoundary(
+                        key: ValueKey('ev_wide_${p.catalogId ?? p.id}'),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(30)),
+                          child: _EvWideCard(
+                            product: p,
+                            onTap: () => openCatalogProduct(ctx, p),
+                            onFavorite: () => _toggleFavorite(p),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      mainAxisExtent: 286,
+                    ),
+                    itemCount: _products.length,
+                    itemBuilder: (ctx, i) {
+                      final p = _products[i];
+                      return RepaintBoundary(
+                        key: ValueKey('ev_${p.catalogId ?? p.id}'),
+                        child: _EvGridCard(
+                          product: p,
+                          onTap: () => openCatalogProduct(ctx, p),
+                          onFavorite: () => _toggleFavorite(p),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+              if (!showSkeleton && _products.isNotEmpty && hasMore)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
+                      ),
+                    ),
+                  ),
+                ),
+
+              if (!showSkeleton && _products.isNotEmpty && !hasMore)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 22),
+                    child: Center(
+                      child: Text(
+                        "You've seen all $_total EVs",
+                        style: TextStyle(color: t.faint, fontSize: 12.5, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ),
+                ),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 130)),
+            ],
+          ),
+        ),
         ),
       ),
     );
@@ -636,9 +810,559 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
     final hasMin = _minPrice > 0;
     final hasMax = _maxPrice < 10000000;
-    if (hasMin && hasMax) return 'ETB ${short(_minPrice)} – ${short(_maxPrice)}';
-    if (hasMin) return 'From ETB ${short(_minPrice)}';
-    return 'Up to ETB ${short(_maxPrice)}';
+    if (hasMin && hasMax) return '${short(_minPrice)} – ${short(_maxPrice)}';
+    if (hasMin) return 'From ${short(_minPrice)}';
+    return 'Under ${short(_maxPrice)}';
+  }
+}
+
+// ─────────────────────────── Sticky toolbar ───────────────────────────
+
+class _PinnedToolbar extends SliverPersistentHeaderDelegate {
+  _PinnedToolbar({required this.child, required this.background});
+
+  final Widget child;
+  final Color background;
+
+  static const double _body = 118;
+
+  @override
+  double get minExtent => _body;
+
+  @override
+  double get maxExtent => _body;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final pinned = overlapsContent || shrinkOffset > 0;
+    return Container(
+      decoration: BoxDecoration(
+        color: background,
+        boxShadow: pinned
+            ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))]
+            : null,
+      ),
+      padding: const EdgeInsets.only(top: 6, bottom: 10),
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedToolbar old) => true;
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.onClear,
+    required this.onSubmitted,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onClear;
+  final ValueChanged<String> onSubmitted;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.only(left: 16, right: 4),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.line),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded, size: 22, color: t.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              cursorColor: t.accent,
+              style: TextStyle(color: t.ink, fontSize: 15, fontWeight: FontWeight.w500),
+              decoration: InputDecoration(
+                hintText: 'Search brand or model',
+                hintStyle: TextStyle(color: t.faint, fontSize: 15),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+              ),
+              textInputAction: TextInputAction.search,
+              onSubmitted: onSubmitted,
+              onChanged: onChanged,
+            ),
+          ),
+          if (controller.text.isNotEmpty)
+            IconButton(
+              tooltip: 'Clear search',
+              onPressed: onClear,
+              icon: Icon(Icons.cancel_rounded, size: 20, color: t.faint),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dropdown-style filter chip (Brand ▾, Price ▾, Sort ▾).
+class _QuickChip extends StatelessWidget {
+  const _QuickChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+    this.dropdown = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+  final bool dropdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final fg = active ? t.onControl : t.ink;
+    return Material(
+      color: active ? t.control : t.card,
+      shape: StadiumBorder(side: BorderSide(color: active ? t.control : t.line)),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: active ? fg : t.muted),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (dropdown) ...[
+                const SizedBox(width: 2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: active ? fg : t.muted),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, this.action, this.onAction});
+
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 12, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(color: t.ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+            ),
+          ),
+          if (action != null && onAction != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(foregroundColor: t.accent, visualDensity: VisualDensity.compact),
+              child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Brands ───────────────────────────
+
+class _BrandAvatar extends StatelessWidget {
+  const _BrandAvatar({required this.label, required this.logoUrl, required this.selected, this.size = 60});
+
+  final String label;
+  final String? logoUrl;
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final isAll = label == 'All';
+    final hasLogo = logoUrl != null && logoUrl!.isNotEmpty;
+    final mono = label.length <= 3 ? label : label.substring(0, 1);
+
+    Widget inner;
+    if (isAll) {
+      inner = Icon(Icons.apps_rounded, size: size * 0.4, color: t.ink);
+    } else if (hasLogo) {
+      inner = Padding(
+        padding: EdgeInsets.all(size * 0.2),
+        child: BrandLogoImage(url: imageUrl(logoUrl), width: size * 0.6, height: size * 0.6, fit: BoxFit.contain),
+      );
+    } else {
+      inner = Text(
+        mono,
+        style: TextStyle(color: t.ink, fontSize: mono.length > 1 ? size * 0.24 : size * 0.36, fontWeight: FontWeight.w800),
+      );
+    }
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        // Logos are usually dark, so keep their disc white in both modes.
+        color: hasLogo ? Colors.white : t.card,
+        shape: BoxShape.circle,
+        border: Border.all(color: selected ? t.accent : t.line, width: selected ? 2.5 : 1),
+      ),
+      child: inner,
+    );
+  }
+}
+
+class _BrandTile extends StatelessWidget {
+  const _BrandTile({required this.label, required this.logoUrl, required this.selected, required this.onTap});
+
+  final String label;
+  final String? logoUrl;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        width: 72,
+        child: Column(
+          children: [
+            const SizedBox(height: 4),
+            _BrandAvatar(label: label, logoUrl: logoUrl, selected: selected),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? t.accent : t.ink,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandSheet extends ConsumerWidget {
+  const _BrandSheet({required this.brands, required this.selected, required this.onSelect});
+
+  final List<String> brands;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = _Tone(context);
+    final logos = ref.watch(_evBrandLogosProvider).valueOrNull ?? const <String, String>{};
+    return Container(
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: t.line, borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text('Choose a brand', style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 16),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 4,
+            childAspectRatio: 0.82,
+            children: [
+              for (final b in brands)
+                _BrandTile(
+                  label: b,
+                  logoUrl: _logoFor(logos, b),
+                  selected: (b == 'All' && selected == null) || b == selected,
+                  onTap: () => onSelect(b == 'All' ? null : b),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Cards ───────────────────────────
+
+/// Two-column card: white card, inset photo, name, quick specs and price.
+class _EvGridCard extends StatelessWidget {
+  const _EvGridCard({required this.product, required this.onTap, this.onFavorite});
+  final ProductModel product;
+  final VoidCallback onTap;
+  final VoidCallback? onFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final url = imageUrl(product.thumbnail);
+    final hasDiscount = (product.discountPercentage ?? 0) > 0;
+    final price = hasDiscount ? product.discountPrice! : product.price;
+    final range = product.drivingRange?.trim() ?? '';
+
+    return Material(
+      color: t.card,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _CarPhoto(url: url, cacheWidth: 240),
+                      if (hasDiscount)
+                        Positioned(top: 8, left: 8, child: _DiscountTag(percent: product.discountPercentage!)),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _HeartButton(active: product.isFavorite, onTap: onFavorite, size: 32),
+                      ),
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        right: 6,
+                        child: Align(alignment: Alignment.centerLeft, child: _sellerBadge(product)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 10, 4, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _title(product),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.ink, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        if (range.isNotEmpty) ...[
+                          Icon(Icons.bolt_rounded, size: 14, color: t.accent),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              range,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                        if (range.isNotEmpty && product.year != null) const SizedBox(width: 8),
+                        if (product.year != null) ...[
+                          Icon(Icons.calendar_today_rounded, size: 11.5, color: t.faint),
+                          const SizedBox(width: 3),
+                          Text('${product.year}', style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w500)),
+                        ],
+                        if (range.isEmpty && product.year == null)
+                          Flexible(
+                            child: Text(
+                              product.isDealerListing && product.dealerName != null
+                                  ? product.dealerName!
+                                  : (product.brand ?? 'Electric vehicle'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.muted, fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'ETB ${formatPrice(price)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.ink, fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+                    ),
+                    if (hasDiscount)
+                      Text(
+                        'ETB ${formatPrice(product.price)}',
+                        maxLines: 1,
+                        style: TextStyle(color: t.faint, fontSize: 11, decoration: TextDecoration.lineThrough),
+                      )
+                    else
+                      const SizedBox(height: 13),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Wide card in the "Popular right now" carousel.
+class _PopularCard extends StatelessWidget {
+  const _PopularCard({super.key, required this.product, required this.rank, required this.onTap});
+
+  final ProductModel product;
+  final int rank;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final width = MediaQuery.sizeOf(context).width * 0.74;
+    final hasDiscount = (product.discountPercentage ?? 0) > 0;
+    final price = hasDiscount ? product.discountPrice! : product.price;
+
+    return SizedBox(
+      width: width,
+      child: Material(
+        color: t.card,
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _CarPhoto(url: imageUrl(product.thumbnail), cacheWidth: width),
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.local_fire_department_rounded, size: 13, color: Color(0xFFFFB347)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '#$rank Popular',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (hasDiscount)
+                          Positioned(top: 10, right: 10, child: _DiscountTag(percent: product.discountPercentage!)),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _title(product),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.ink, fontSize: 15.5, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'ETB ${formatPrice(price)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.accent, fontSize: 14.5, fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(color: t.control, shape: BoxShape.circle),
+                        child: Icon(Icons.arrow_forward_rounded, size: 18, color: t.onControl),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -706,209 +1430,6 @@ class _OutlineCircleButton extends StatelessWidget {
 }
 
 /// Ink-coloured search bar with the filter button built in.
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({
-    required this.controller,
-    required this.filtersActive,
-    required this.onFilter,
-    required this.onClear,
-    required this.onSubmitted,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final bool filtersActive;
-  final VoidCallback onFilter;
-  final VoidCallback onClear;
-  final ValueChanged<String> onSubmitted;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    final hasText = controller.text.isNotEmpty;
-
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.only(left: 18, right: 6),
-      decoration: BoxDecoration(
-        color: t.control,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.search_rounded, size: 22, color: t.onControl.withValues(alpha: 0.7)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              cursorColor: t.accent,
-              style: TextStyle(color: t.onControl, fontSize: 15, fontWeight: FontWeight.w600),
-              decoration: InputDecoration(
-                hintText: 'Search brand, model, range…',
-                hintStyle: TextStyle(color: t.onControl.withValues(alpha: 0.45), fontSize: 14, fontWeight: FontWeight.w500),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-              textInputAction: TextInputAction.search,
-              onSubmitted: onSubmitted,
-              onChanged: onChanged,
-            ),
-          ),
-          if (hasText)
-            IconButton(
-              tooltip: 'Clear',
-              onPressed: onClear,
-              icon: Icon(Icons.close_rounded, size: 18, color: t.onControl.withValues(alpha: 0.7)),
-            ),
-          const SizedBox(width: 2),
-          Tooltip(
-            message: 'Filters',
-            child: Material(
-              color: t.accent,
-              shape: const CircleBorder(),
-              child: InkWell(
-                onTap: onFilter,
-                customBorder: const CircleBorder(),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(Icons.tune_rounded, size: 21, color: t.onAccent),
-                      if (filtersActive)
-                        Positioned(
-                          top: 9,
-                          right: 9,
-                          child: Container(
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
-                              color: _red,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: t.accent, width: 1.5),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BrandBubble extends StatelessWidget {
-  const _BrandBubble({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    final isAll = label == 'All';
-    final mono = label.length <= 3 ? label : label.substring(0, 1);
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 66,
-        child: Column(
-          children: [
-            const SizedBox(height: 6),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? t.control : t.stage,
-                border: Border.all(color: selected ? t.accent : Colors.transparent, width: 2.5),
-              ),
-              child: isAll
-                  ? Icon(Icons.grid_view_rounded, size: 22, color: selected ? t.onControl : t.ink)
-                  : Text(
-                      mono,
-                      style: TextStyle(
-                        color: selected ? t.onControl : t.ink,
-                        fontSize: mono.length > 1 ? 14 : 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selected ? t.ink : t.muted,
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SortChip extends StatelessWidget {
-  const _SortChip({required this.label, required this.active, required this.onTap});
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    return Material(
-      color: active ? t.accent.withValues(alpha: 0.12) : t.stage,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.swap_vert_rounded, size: 16, color: active ? t.accent : t.ink),
-              const SizedBox(width: 5),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: active ? t.accent : t.ink, fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _LayoutToggle extends StatelessWidget {
   const _LayoutToggle({required this.wide, required this.onChanged});
 
@@ -944,42 +1465,6 @@ class _LayoutToggle extends StatelessWidget {
         children: [
           seg(Icons.grid_view_rounded, !wide, false, 'Grid view'),
           seg(Icons.view_agenda_rounded, wide, true, 'Large view'),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveFilterChip extends StatelessWidget {
-  const _ActiveFilterChip({required this.label, required this.onClear});
-
-  final String label;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    return Container(
-      padding: const EdgeInsets.only(left: 12, right: 4),
-      height: 34,
-      decoration: BoxDecoration(
-        color: t.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.payments_outlined, size: 15, color: t.accent),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(color: t.accent, fontSize: 12.5, fontWeight: FontWeight.w700)),
-          IconButton(
-            tooltip: 'Remove price filter',
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            onPressed: onClear,
-            icon: Icon(Icons.close_rounded, size: 16, color: t.accent),
-          ),
         ],
       ),
     );
@@ -1069,126 +1554,6 @@ Widget _sellerBadge(ProductModel product) {
   }
   if (product.verifiedByEvtopia) return const VerifiedByEvtopiaBadge(compact: true);
   return const SizedBox.shrink();
-}
-
-/// Two-column card: photo on a rounded stage, details on the page background.
-class _EvGridCard extends StatelessWidget {
-  const _EvGridCard({required this.product, required this.onTap, this.onFavorite});
-  final ProductModel product;
-  final VoidCallback onTap;
-  final VoidCallback? onFavorite;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    final url = imageUrl(product.thumbnail);
-    final hasDiscount = (product.discountPercentage ?? 0) > 0;
-    final price = hasDiscount ? product.discountPrice! : product.price;
-    final range = product.drivingRange?.trim() ?? '';
-    final sub = [
-      if (range.isNotEmpty) range,
-      if (product.year != null) '${product.year}',
-    ].join('  ·  ');
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _CarPhoto(url: url, cacheWidth: 240),
-                  if (hasDiscount)
-                    Positioned(top: 10, left: 10, child: _DiscountTag(percent: product.discountPercentage!)),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: _HeartButton(active: product.isFavorite, onTap: onFavorite),
-                  ),
-                  Positioned(left: 8, bottom: 8, right: 8, child: Align(alignment: Alignment.centerLeft, child: _sellerBadge(product))),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _title(product),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.ink, fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: -0.3),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  product.isDealerListing && product.dealerName != null
-                      ? 'Sold by ${product.dealerName}'
-                      : (sub.isEmpty ? (product.brand ?? 'Electric vehicle') : sub),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.muted, fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: 'ETB ',
-                                  style: TextStyle(color: t.accent, fontSize: 10.5, fontWeight: FontWeight.w800),
-                                ),
-                                TextSpan(
-                                  text: formatPrice(price),
-                                  style: TextStyle(color: t.ink, fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-                                ),
-                              ],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (hasDiscount)
-                            Text(
-                              formatPrice(product.price),
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: t.faint,
-                                fontSize: 10.5,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(color: t.control, shape: BoxShape.circle),
-                      child: Icon(Icons.arrow_forward_rounded, size: 16, color: t.onControl),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// One-column "large view" card with a spec strip.
@@ -1504,7 +1869,7 @@ class _SortSheet extends StatelessWidget {
     final t = _Tone(context);
     return Container(
       decoration: BoxDecoration(
-        color: t.bg,
+        color: t.card,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.paddingOf(context).bottom),
@@ -1647,7 +2012,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: t.bg,
+        color: t.card,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).viewInsets.bottom + 24),

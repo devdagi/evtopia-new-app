@@ -31,6 +31,7 @@ class DiagnoseReportModel {
     this.pdfUrl,
     this.pdfName,
     this.createdAt,
+    this.batteryHealth,
   });
 
   final int id;
@@ -41,6 +42,9 @@ class DiagnoseReportModel {
   final String? pdfUrl;
   final String? pdfName;
   final String? createdAt;
+
+  /// Battery state of health in % recorded with this report (null = N/A).
+  final int? batteryHealth;
 
   factory DiagnoseReportModel.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -56,6 +60,7 @@ class DiagnoseReportModel {
       pdfUrl: json['pdf_url'] as String?,
       pdfName: json['pdf_name'] as String?,
       createdAt: json['created_at'] as String?,
+      batteryHealth: VehicleInfo._percent(json['battery_health']),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 
@@ -12,6 +13,30 @@ import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import 'service_request_sheet.dart';
 
+// ─────────────────────────── Design tokens ───────────────────────────
+// Photo-first detail page: full-bleed gallery, a rounded content panel
+// that overlaps it, white cards, one green action. Follows light / dark.
+
+class _Tone {
+  _Tone(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
+
+  final bool isDark;
+
+  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF4F5F7);
+  Color get card => isDark ? const Color(0xFF1A1F24) : Colors.white;
+  Color get soft => isDark ? const Color(0xFF232A31) : const Color(0xFFECEEF1);
+  Color get line => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE8EAED);
+  Color get text => isDark ? const Color(0xFFE8EAED) : const Color(0xFF111316);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9AA2AC);
+  Color get accent => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
+  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+
+  List<BoxShadow> get shadow => isDark
+      ? const []
+      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))];
+}
+
 /// Service detail screen – GET /api/service-details?service_id=X.
 class ServiceDetailScreen extends ConsumerWidget {
   const ServiceDetailScreen({super.key, required this.serviceId});
@@ -20,131 +45,82 @@ class ServiceDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final t = _Tone(context);
     final async = ref.watch(serviceDetailProvider(serviceId));
 
+    Future<void> retry() async {
+      await ForceRefresh.clearImageCaches();
+      ref.invalidate(serviceDetailProvider(serviceId));
+    }
+
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: t.bg,
       body: async.when(
         data: (ServiceDetailModel? service) {
           if (service == null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 48),
-                  const SizedBox(height: 16),
-                  Text('Service not found', style: theme.textTheme.bodyLarge),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () async {
-                      await ForceRefresh.clearImageCaches();
-                      ref.invalidate(serviceDetailProvider(serviceId));
-                    },
-                    child: const Text('Retry'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Back'),
-                  ),
-                ],
-              ),
+            return _StateMessage(
+              icon: Icons.search_off_rounded,
+              title: 'Service not found',
+              message: 'This service may have been removed.',
+              onRetry: retry,
             );
           }
-          return Stack(
-            children: [
-              SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 56),
-                    _ServiceImageSection(
-                      thumbnails: service.thumbnails,
-                      serviceName: service.name,
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: Stack(
+              children: [
+                CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _Gallery(thumbnails: service.thumbnails, serviceName: service.name),
                     ),
-                    const SizedBox(height: 16),
-                    _ServiceInfoCard(service: service),
-                    if (service.description != null && service.description!.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _ServiceDescriptionCard(description: service.description!),
-                    ],
-                    if (service.relatedServices.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _RelatedServicesSection(
-                        relatedServices: service.relatedServices,
-                        onServiceTap: (id) {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (ctx) => ServiceDetailScreen(serviceId: id),
-                            ),
-                          );
-                        },
+                    SliverToBoxAdapter(
+                      child: Transform.translate(
+                        offset: const Offset(0, -28),
+                        child: _HeaderPanel(service: service),
                       ),
-                    ],
-                    const SizedBox(height: 100),
+                    ),
+                    if (service.description != null && service.description!.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: _AboutCard(description: service.description!),
+                      ),
+                    if (service.relatedServices.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: _RelatedServicesSection(
+                          relatedServices: service.relatedServices,
+                          onServiceTap: (id) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (ctx) => ServiceDetailScreen(serviceId: id),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
                   ],
                 ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          colorScheme.surface,
-                          colorScheme.surface.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Material(
-                          color: colorScheme.surfaceContainerHighest,
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(Icons.arrow_back_rounded),
-                            tooltip: 'Back',
-                          ),
-                        ),
-                      ],
-                    ),
+                // Floating back button
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 8,
+                  left: 14,
+                  child: _GlassButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
         loading: () => const SkeletonServiceDetail(),
-        error: (err, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 48),
-              const SizedBox(height: 16),
-              Text('Failed to load service', style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () async {
-                  await ForceRefresh.clearImageCaches();
-                  ref.invalidate(serviceDetailProvider(serviceId));
-                },
-                child: const Text('Retry'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Back'),
-              ),
-            ],
-          ),
+        error: (err, _) => _StateMessage(
+          icon: Icons.cloud_off_rounded,
+          title: 'Failed to load service',
+          message: 'Please check your connection and try again.',
+          onRetry: retry,
         ),
       ),
       bottomNavigationBar: async.whenOrNull(
@@ -154,18 +130,20 @@ class ServiceDetailScreen extends ConsumerWidget {
   }
 }
 
-class _ServiceImageSection extends StatefulWidget {
-  const _ServiceImageSection({required this.thumbnails, required this.serviceName});
+// ─────────────────────────── Gallery ───────────────────────────
+
+class _Gallery extends StatefulWidget {
+  const _Gallery({required this.thumbnails, required this.serviceName});
 
   final List<String> thumbnails;
   final String serviceName;
 
   @override
-  State<_ServiceImageSection> createState() => _ServiceImageSectionState();
+  State<_Gallery> createState() => _GalleryState();
 }
 
-class _ServiceImageSectionState extends State<_ServiceImageSection> {
-  late PageController _pageController;
+class _GalleryState extends State<_Gallery> {
+  late final PageController _pageController;
   int _currentIndex = 0;
 
   @override
@@ -182,52 +160,92 @@ class _ServiceImageSectionState extends State<_ServiceImageSection> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final t = _Tone(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final height = 330 + topPad;
     final thumbnails = widget.thumbnails;
-    if (thumbnails.isEmpty) {
-      return AspectRatio(
-        aspectRatio: 1.2,
-        child: ColoredBox(
-          color: colorScheme.surfaceContainerHighest,
-          child: const Center(child: Icon(Icons.image_not_supported, size: 48)),
-        ),
-      );
-    }
+
+    Widget placeholder(IconData icon) => ColoredBox(
+          color: t.soft,
+          child: Center(child: Icon(icon, size: 52, color: t.faint)),
+        );
+
     return SizedBox(
-      height: 320,
+      height: height,
       child: Stack(
-        alignment: Alignment.center,
+        fit: StackFit.expand,
         children: [
-          PageView.builder(
-            controller: _pageController,
-            onPageChanged: (i) => setState(() => _currentIndex = i),
-            itemCount: thumbnails.length,
-            itemBuilder: (context, i) => _buildImage(thumbnails[i], colorScheme),
+          if (thumbnails.isEmpty)
+            placeholder(Icons.handyman_rounded)
+          else
+            PageView.builder(
+              controller: _pageController,
+              onPageChanged: (i) => setState(() => _currentIndex = i),
+              itemCount: thumbnails.length,
+              itemBuilder: (context, i) {
+                final url = imageUrl(thumbnails[i]);
+                if (url.isEmpty) return placeholder(Icons.image_not_supported_outlined);
+                // Width only: decoding to a fixed width AND height squashes the
+                // photo; BoxFit.cover then crops it at its real proportions.
+                return OptimizedNetworkImage(
+                  url: url,
+                  cacheWidth: width * 1.5,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => placeholder(Icons.broken_image_outlined),
+                );
+              },
+            ),
+          // Top scrim so the back button and status bar stay readable.
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.transparent,
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.35),
+                  ],
+                  stops: const [0, 0.3, 0.7, 1],
+                ),
+              ),
+            ),
           ),
           if (thumbnails.length > 1) ...[
             Positioned(
-              bottom: 16,
+              top: topPad + 14,
+              right: 16,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(30),
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: List.generate(
-                    thumbnails.length,
-                    (i) => AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: _currentIndex == i
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      height: 6,
-                      width: _currentIndex == i ? 24 : 6,
+                child: Text(
+                  '${_currentIndex + 1} / ${thumbnails.length}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 44,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  thumbnails.length,
+                  (i) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    height: 6,
+                    width: _currentIndex == i ? 22 : 6,
+                    decoration: BoxDecoration(
+                      color: _currentIndex == i ? Colors.white : Colors.white.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                 ),
@@ -238,94 +256,90 @@ class _ServiceImageSectionState extends State<_ServiceImageSection> {
       ),
     );
   }
+}
 
-  Widget _buildImage(String path, ColorScheme colorScheme) {
-    final url = imageUrl(path);
-    if (url.isEmpty) {
-      return ColoredBox(
-        color: colorScheme.surfaceContainerHighest,
-        child: const Center(child: Icon(Icons.image_not_supported, size: 48)),
-      );
-    }
-    return OptimizedNetworkImage(
-      url: url,
-      cacheWidth: MediaQuery.sizeOf(context).width,
-      cacheHeight: MediaQuery.sizeOf(context).width * 0.75,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => ColoredBox(
-        color: colorScheme.surfaceContainerHighest,
-        child: const Center(child: Icon(Icons.broken_image_outlined, size: 48)),
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.35),
+        shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.25))),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white, size: 22)),
+        ),
       ),
     );
   }
 }
 
-class _ServiceInfoCard extends StatelessWidget {
-  const _ServiceInfoCard({required this.service});
+// ─────────────────────────── Header panel ───────────────────────────
+
+class _HeaderPanel extends StatelessWidget {
+  const _HeaderPanel({required this.service});
 
   final ServiceDetailModel service;
 
-  static const _primaryGreen = Color(0xFF2E7D32);
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = _Tone(context);
+    final cats = service.categories ?? const <String>[];
+    final duration = (service.duration ?? '').trim();
+    final summary = (service.shortDescription ?? '').trim();
+
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: t.bg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (service.categories != null && service.categories!.isNotEmpty)
+          if (cats.isNotEmpty) ...[
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: service.categories!
-                  .map((c) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: _primaryGreen.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          c,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: _primaryGreen,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ))
-                  .toList(),
+              children: [
+                for (final c in cats)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: t.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      c,
+                      style: TextStyle(color: t.accent, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+              ],
             ),
-          if (service.categories != null && service.categories!.isNotEmpty) const SizedBox(height: 12),
+            const SizedBox(height: 14),
+          ],
           Text(
             service.name,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              height: 1.3,
-            ),
+            style: TextStyle(color: t.text, fontSize: 26, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.6),
           ),
-          if (service.shortDescription != null && service.shortDescription!.isNotEmpty) ...[
-            const SizedBox(height: 12),
+          if (summary.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Text(
-              service.shortDescription!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.5,
-              ),
+              summary,
+              style: TextStyle(color: t.muted, fontSize: 14.5, height: 1.5),
             ),
+          ],
+          if (duration.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _InfoTile(icon: Icons.schedule_rounded, label: 'Duration', value: duration),
           ],
         ],
       ),
@@ -333,42 +347,94 @@ class _ServiceInfoCard extends StatelessWidget {
   }
 }
 
-class _ServiceDescriptionCard extends StatelessWidget {
-  const _ServiceDescriptionCard({required this.description});
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({required this.icon, required this.label, required this.value});
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
+            child: Icon(icon, size: 21, color: t.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(color: t.muted, fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── About ───────────────────────────
+
+class _AboutCard extends StatelessWidget {
+  const _AboutCard({required this.description});
 
   final String description;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = _Tone(context);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: t.card,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Service Details',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'About this service',
+                style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           HtmlWidget(
             description,
-            textStyle: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            textStyle: TextStyle(color: t.text, fontSize: 14.5, height: 1.6),
             onTapUrl: (url) async => launchAllowedUrl(url),
           ),
         ],
@@ -376,6 +442,8 @@ class _ServiceDescriptionCard extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────── Related ───────────────────────────
 
 class _RelatedServicesSection extends StatelessWidget {
   const _RelatedServicesSection({
@@ -386,34 +454,30 @@ class _RelatedServicesSection extends StatelessWidget {
   final List<ServiceModel> relatedServices;
   final void Function(int serviceId) onServiceTap;
 
-  static const _primaryGreen = Color(0xFF2E7D32);
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = _Tone(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 20),
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
           child: Text(
-            'Related Services',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            'You may also need',
+            style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
           ),
         ),
-        const SizedBox(height: 14),
         SizedBox(
-          height: 280,
-          child: ListView.builder(
-            padding: const EdgeInsets.only(left: 20),
+          height: 222,
+          child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             itemCount: relatedServices.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final s = relatedServices[index];
-              return _RelatedServiceCard(
-                service: s,
-                onTap: () => onServiceTap(s.id),
-              );
+              return _RelatedServiceCard(service: s, onTap: () => onServiceTap(s.id));
             },
           ),
         ),
@@ -430,64 +494,63 @@ class _RelatedServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = _Tone(context);
     final thumbUrl = imageUrl(service.thumbnail);
-    return Padding(
-      padding: const EdgeInsets.only(right: 16),
-      child: SizedBox(
-        width: 200,
-        child: Material(
-          color: theme.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (thumbUrl.isNotEmpty)
-                  AspectRatio(
-                    aspectRatio: 1.2,
-                    child: OptimizedNetworkImage(
-                      url: thumbUrl,
-                      cacheWidth: 200,
-                      cacheHeight: 240,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Icon(
-                        Icons.image_not_supported,
-                        size: 48,
-                        color: theme.colorScheme.outline,
+    final fallback = ColoredBox(
+      color: t.soft,
+      child: Center(child: Icon(Icons.handyman_rounded, size: 36, color: t.faint)),
+    );
+
+    return Container(
+      width: 220,
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: thumbUrl.isEmpty
+                    ? fallback
+                    : OptimizedNetworkImage(
+                        url: thumbUrl,
+                        cacheWidth: 220,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => fallback,
                       ),
-                    ),
-                  )
-                else
-                  AspectRatio(
-                    aspectRatio: 1.2,
-                    child: ColoredBox(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      child: Icon(
-                        Icons.image_not_supported,
-                        size: 48,
-                        color: theme.colorScheme.outline,
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
                         service.name,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.text, fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.14), shape: BoxShape.circle),
+                      child: Icon(Icons.arrow_forward_rounded, size: 16, color: t.accent),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -495,45 +558,94 @@ class _RelatedServiceCard extends StatelessWidget {
   }
 }
 
+// ─────────────────────────── Bottom bar ───────────────────────────
+
 class _RequestServiceBar extends StatelessWidget {
   const _RequestServiceBar({required this.service});
 
   final ServiceDetailModel service;
 
-  static const _primaryGreen = Color(0xFF2E7D32);
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 12),
+      decoration: BoxDecoration(
+        color: t.card,
+        border: Border(top: BorderSide(color: t.line)),
+      ),
+      child: SizedBox(
+        height: 56,
+        child: FilledButton.icon(
+          onPressed: () => ServiceRequestSheet.show(
+            context,
+            serviceId: service.id,
+            serviceName: service.name,
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: t.accent,
+            foregroundColor: t.onAccent,
+            padding: EdgeInsets.zero,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+          icon: const Icon(Icons.build_circle_outlined, size: 22),
+          label: const Text('Request Service', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────── Empty / error ───────────────────────────
+
+class _StateMessage extends StatelessWidget {
+  const _StateMessage({required this.icon, required this.title, required this.message, required this.onRetry});
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 12,
-        bottom: MediaQuery.of(context).padding.bottom + 12,
-      ),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
+    final t = _Tone(context);
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(color: t.soft, shape: BoxShape.circle),
+                child: Icon(icon, size: 38, color: t.faint),
+              ),
+              const SizedBox(height: 18),
+              Text(title, style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(message, textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 13.5)),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: onRetry,
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.onAccent,
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(foregroundColor: t.muted),
+                child: const Text('Back'),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: FilledButton(
-        onPressed: () => ServiceRequestSheet.show(
-          context,
-          serviceId: service.id,
-          serviceName: service.name,
         ),
-        style: FilledButton.styleFrom(
-          backgroundColor: _primaryGreen,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: const Text('Request Service'),
       ),
     );
   }
