@@ -45,19 +45,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return null;
   }
 
-  static Widget _profilePhotoPlaceholder(ThemeData theme) {
-    return ColoredBox(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Icon(
-          Icons.person_rounded,
-          size: 60,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-        ),
-      ),
-    );
-  }
-
   @override
   void initState() {
     super.initState();
@@ -198,323 +185,526 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
+  /// Share of the profile fields that are filled in (name, phone, gender, birth date, country).
+  double _completeness() {
+    final checks = [
+      _nameController.text.trim().isNotEmpty,
+      _phoneController.text.trim().isNotEmpty,
+      _genderDropdownValue(_gender) != null,
+      _dateOfBirthController.text.trim().isNotEmpty,
+      (_country ?? '').isNotEmpty,
+    ];
+    return checks.where((c) => c).length / checks.length;
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final t = _Tone(context);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final user = authState.user;
-    final profilePhotoUrl = user?.profilePhoto != null && user!.profilePhoto!.isNotEmpty ? imageUrl(user.profilePhoto) : '';
+    final profilePhotoUrl =
+        user?.profilePhoto != null && user!.profilePhoto!.isNotEmpty ? imageUrl(user.profilePhoto) : '';
+    final displayName = _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : (user?.name ?? '');
+    final completeness = _completeness();
+    final topPad = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(
-        title: Text(
-          'My Profile',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : AuthUiCommon.primaryGreen,
-          ),
-        ),
-        backgroundColor: theme.colorScheme.surface,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => _safeBack(),
-        ),
-      ),
-      body: SafeArea(
-        child: _isInitializing
-            ? const SkeletonEditProfile()
-            : SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      backgroundColor: t.bg,
+      body: Column(
+        children: [
+          // Header
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, topPad + 10, 16, 6),
+            child: Row(
               children: [
-                if (user?.profileIncomplete == true) 
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 24),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AuthUiCommon.primaryGreen.withValues(alpha: 0.1),
-                          theme.colorScheme.primaryContainer.withValues(alpha: 0.05),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AuthUiCommon.primaryGreen.withValues(alpha: 0.15)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('👋', style: TextStyle(fontSize: 24)),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'Welcome to Evtopia!',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'To continue, please complete your profile details below, especially your full name, phone number, and country.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                if (authState.errorMessage != null) _ErrorBanner(message: authState.errorMessage!),
-
-                // Avatar Section
-                Center(
-                  child: Stack(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [AuthUiCommon.primaryGreen, AuthUiCommon.primaryGreen.withValues(alpha: 0.3)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        child: ClipOval(
-                          child: SizedBox(
-                            width: 120,
-                            height: 120,
-                            child: profilePhotoUrl.isNotEmpty
-                                ? OptimizedNetworkImage(
-                                    url: profilePhotoUrl,
-                                    fit: BoxFit.cover,
-                                    width: 120,
-                                    height: 120,
-                                    cacheWidth: 120,
-                                    cacheHeight: 120,
-                                    errorBuilder: (_, __, ___) =>
-                                        _profilePhotoPlaceholder(theme),
-                                  )
-                                : _profilePhotoPlaceholder(theme),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: null, // photo upload disabled
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AuthUiCommon.primaryGreen,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(Icons.camera_alt_rounded, size: 18, color: Colors.white54),
-                          ),
-                        ),
-                      ),
-                    ],
+                Material(
+                  color: t.card,
+                  shape: CircleBorder(side: BorderSide(color: t.line)),
+                  child: InkWell(
+                    onTap: _safeBack,
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back_rounded, size: 21, color: t.text)),
                   ),
                 ),
-                const SizedBox(height: 32),
-
-                // Grouped Form Fields
-                _buildFormSection(
-                  theme,
-                  title: 'IDENTITY',
-                  children: [
-                    _buildField(
-                      label: 'Full Name',
-                      child: TextFormField(
-                        controller: _nameController,
-                        decoration: _inputDecoration(theme, 'Enter your name', Icons.person_outline_rounded),
-                        validator: (v) => Validation.required(v, 'Name'),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildField(
-                      label: 'Gender',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _genderDropdownValue(_gender),
-                        decoration: _inputDecoration(theme, 'Select Gender', Icons.wc_rounded),
-                        items: [
-                          ..._genders.map((g) => DropdownMenuItem(value: g, child: Text(g))),
-                        ],
-                        onChanged: (v) => setState(() => _gender = v),
-                      ),
-                    ),
-                  ],
-                ),
-
-                _buildFormSection(
-                  theme,
-                  title: 'CONTACT INFO',
-                  children: [
-                    _buildField(
-                      label: 'Email Address',
-                      child: TextFormField(
-                        controller: _emailController,
-                        readOnly: true,
-                        decoration: _inputDecoration(theme, 'Email', Icons.email_outlined).copyWith(
-                          fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                        ),
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildField(
-                      label: 'Phone Number',
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 85,
-                            child: TextFormField(
-                              controller: _phoneCodeController,
-                              decoration: _inputDecoration(theme, '+251', null),
-                              keyboardType: TextInputType.phone,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _phoneController,
-                              decoration: _inputDecoration(theme, '912345678', Icons.phone_android_rounded),
-                              keyboardType: TextInputType.phone,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                _buildFormSection(
-                  theme,
-                  title: 'ADDITIONAL DETAILS',
-                  children: [
-                    _buildField(
-                      label: 'Date of Birth',
-                      child: TextFormField(
-                        controller: _dateOfBirthController,
-                        readOnly: true,
-                        decoration: _inputDecoration(theme, 'MM/DD/YYYY', Icons.calendar_month_rounded),
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)),
-                            firstDate: DateTime(1920),
-                            lastDate: DateTime.now(),
-                          );
-                          if (date != null && mounted) {
-                            _dateOfBirthController.text = '${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}/${date.year}';
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildField(
-                      label: 'Country',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _country != null && _country!.isNotEmpty ? _country : null,
-                        decoration: _inputDecoration(theme, 'Select Country', Icons.public_rounded),
-                        items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                        onChanged: (v) => setState(() => _country = v),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: authState.isLoading ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AuthUiCommon.primaryGreen,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 0,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    'My Profile',
+                    style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                   ),
-                  child: authState.isLoading
-                      ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Text('Save Changes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
-                const SizedBox(height: 32),
               ],
             ),
           ),
+          Expanded(
+            child: _isInitializing
+                ? const SkeletonEditProfile()
+                : SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                    child: Form(
+                      key: _formKey,
+                      onChanged: () => setState(() {}),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (user?.profileIncomplete == true)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: t.accent.withValues(alpha: t.isDark ? 0.14 : 0.08),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: t.accent.withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('👋', style: TextStyle(fontSize: 22)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Welcome to Evtopia!',
+                                          style: TextStyle(color: t.text, fontSize: 15.5, fontWeight: FontWeight.w800),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'To continue, please complete your profile details below, especially your full name, phone number, and country.',
+                                          style: TextStyle(color: t.muted, fontSize: 13, height: 1.4),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          if (authState.errorMessage != null) _ErrorBanner(message: authState.errorMessage!),
+
+                          // Identity card
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: t.card,
+                              borderRadius: BorderRadius.circular(26),
+                              border: Border.all(color: t.line),
+                              boxShadow: t.shadow,
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(colors: [t.accent, t.accent.withValues(alpha: 0.3)]),
+                                      ),
+                                      child: ClipOval(
+                                        child: SizedBox(
+                                          width: 74,
+                                          height: 74,
+                                          child: profilePhotoUrl.isNotEmpty
+                                              ? OptimizedNetworkImage(
+                                                  url: profilePhotoUrl,
+                                                  fit: BoxFit.cover,
+                                                  width: 74,
+                                                  height: 74,
+                                                  cacheWidth: 110,
+                                                  errorBuilder: (_, __, ___) => _initialAvatar(t, displayName),
+                                                )
+                                              : _initialAvatar(t, displayName),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            displayName.isNotEmpty ? displayName : 'Your name',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: displayName.isNotEmpty ? t.text : t.faint,
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.3,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            user?.email ?? '',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: t.muted, fontSize: 13),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          if (user != null)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: (user.emailVerified ? t.accent : const Color(0xFFE2A21B))
+                                                    .withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    user.emailVerified
+                                                        ? Icons.verified_rounded
+                                                        : Icons.mark_email_unread_outlined,
+                                                    size: 13,
+                                                    color: user.emailVerified ? t.accent : const Color(0xFFE2A21B),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    user.emailVerified ? 'Verified' : 'Email not verified',
+                                                    style: TextStyle(
+                                                      color: user.emailVerified ? t.accent : const Color(0xFFE2A21B),
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Text('Profile completeness', style: TextStyle(color: t.muted, fontSize: 12.5)),
+                                    const Spacer(),
+                                    Text(
+                                      '${(completeness * 100).round()}%',
+                                      style: TextStyle(
+                                        color: completeness >= 1 ? t.accent : t.text,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 7),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: LinearProgressIndicator(
+                                    value: completeness,
+                                    minHeight: 7,
+                                    backgroundColor: t.field,
+                                    color: completeness >= 1 ? t.accent : const Color(0xFFE2A21B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Personal
+                          _section(
+                            t,
+                            icon: Icons.person_outline_rounded,
+                            title: 'Personal',
+                            children: [
+                              _label(t, 'Full name'),
+                              TextFormField(
+                                controller: _nameController,
+                                textCapitalization: TextCapitalization.words,
+                                style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                                decoration: _inputDecoration(theme, 'Enter your name', Icons.badge_outlined),
+                                validator: (v) => Validation.required(v, 'Name'),
+                              ),
+                              const SizedBox(height: 14),
+                              _label(t, 'Gender'),
+                              Row(
+                                children: [
+                                  for (final g in _genders) ...[
+                                    Expanded(
+                                      child: _GenderChip(
+                                        label: g,
+                                        icon: switch (g) {
+                                          'Male' => Icons.male_rounded,
+                                          'Female' => Icons.female_rounded,
+                                          _ => Icons.person_outline_rounded,
+                                        },
+                                        selected: _genderDropdownValue(_gender) == g,
+                                        onTap: () => setState(() => _gender = g),
+                                      ),
+                                    ),
+                                    if (g != _genders.last) const SizedBox(width: 8),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+
+                          // Contact
+                          _section(
+                            t,
+                            icon: Icons.contact_phone_outlined,
+                            title: 'Contact',
+                            children: [
+                              _label(t, 'Email address'),
+                              TextFormField(
+                                controller: _emailController,
+                                readOnly: true,
+                                style: TextStyle(color: t.muted),
+                                decoration: _inputDecoration(theme, 'Email', Icons.email_outlined).copyWith(
+                                  suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: t.faint),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              _label(t, 'Phone number'),
+                              Row(
+                                children: [
+                                  SizedBox(
+                                    width: 92,
+                                    child: TextFormField(
+                                      controller: _phoneCodeController,
+                                      style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                                      decoration: _inputDecoration(theme, '+251', null),
+                                      keyboardType: TextInputType.phone,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _phoneController,
+                                      style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                                      decoration: _inputDecoration(theme, '912345678', Icons.phone_android_rounded),
+                                      keyboardType: TextInputType.phone,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+
+                          // More about you
+                          _section(
+                            t,
+                            icon: Icons.info_outline_rounded,
+                            title: 'More about you',
+                            children: [
+                              _label(t, 'Date of birth'),
+                              TextFormField(
+                                controller: _dateOfBirthController,
+                                readOnly: true,
+                                style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                                decoration: _inputDecoration(theme, 'MM/DD/YYYY', Icons.cake_outlined).copyWith(
+                                  suffixIcon: Icon(Icons.calendar_month_rounded, size: 19, color: t.muted),
+                                ),
+                                onTap: () async {
+                                  final date = await showDatePicker(
+                                    context: context,
+                                    initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)),
+                                    firstDate: DateTime(1920),
+                                    lastDate: DateTime.now(),
+                                  );
+                                  if (date != null && mounted) {
+                                    _dateOfBirthController.text =
+                                        '${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}/${date.year}';
+                                    setState(() {});
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 14),
+                              _label(t, 'Country'),
+                              DropdownButtonFormField<String>(
+                                initialValue: _country != null && _country!.isNotEmpty ? _country : null,
+                                isExpanded: true,
+                                dropdownColor: t.card,
+                                borderRadius: BorderRadius.circular(16),
+                                menuMaxHeight: 380,
+                                style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 15),
+                                decoration: _inputDecoration(theme, 'Select country', Icons.public_rounded),
+                                items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                                onChanged: (v) => setState(() => _country = v),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _isInitializing
+          ? null
+          : Container(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + MediaQuery.paddingOf(context).bottom),
+              decoration: BoxDecoration(
+                color: t.card,
+                border: Border(top: BorderSide(color: t.line)),
+              ),
+              child: SizedBox(
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: authState.isLoading ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.accent,
+                    foregroundColor: t.onAccent,
+                    disabledBackgroundColor: t.accent.withValues(alpha: 0.5),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  ),
+                  icon: authState.isLoading
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(color: t.onAccent, strokeWidth: 2.4),
+                        )
+                      : const Icon(Icons.check_rounded),
+                  label: Text(
+                    authState.isLoading ? 'Saving…' : 'Save changes',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _initialAvatar(_Tone t, String name) => Container(
+        color: t.accent.withValues(alpha: 0.14),
+        alignment: Alignment.center,
+        child: Text(
+          name.isNotEmpty ? name[0].toUpperCase() : '?',
+          style: TextStyle(color: t.accent, fontSize: 28, fontWeight: FontWeight.w800),
         ),
+      );
+
+  Widget _label(_Tone t, String text) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 7),
+        child: Text(text, style: TextStyle(color: t.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+      );
+
+  Widget _section(_Tone t, {required IconData icon, required String title, required List<Widget> children}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: t.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, size: 18, color: t.accent),
+              ),
+              const SizedBox(width: 10),
+              Text(title, style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
       ),
     );
-  }
-
-  Widget _buildFormSection(ThemeData theme, {required String title, required List<Widget> children}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 12),
-          child: Text(
-            title,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-            ),
-          ),
-        ),
-        ...children,
-        const SizedBox(height: 28),
-      ],
-    );
-  }
-
-  Widget _buildField({required String label, required Widget child}) {
-    return child; // Labels are now hinted or separate as per design
   }
 
   InputDecoration _inputDecoration(ThemeData theme, String hint, IconData? prefixIcon) {
+    final t = _Tone(context);
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c, width: w),
+        );
     return InputDecoration(
       hintText: hint,
-      prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 20) : null,
+      hintStyle: TextStyle(color: t.faint),
+      prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 20, color: t.muted) : null,
       filled: true,
-      fillColor: theme.brightness == Brightness.dark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+      fillColor: t.field,
+      border: border(Colors.transparent),
+      enabledBorder: border(Colors.transparent),
+      focusedBorder: border(t.accent, 1.5),
+      errorBorder: border(const Color(0xFFE5484D)),
+      focusedErrorBorder: border(const Color(0xFFE5484D), 1.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    );
+  }
+}
+
+// ─────────────────────────── Design tokens ───────────────────────────
+
+class _Tone {
+  _Tone(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
+
+  final bool isDark;
+
+  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF4F5F7);
+  Color get card => isDark ? const Color(0xFF1A1F24) : Colors.white;
+  Color get field => isDark ? const Color(0xFF232A31) : const Color(0xFFF1F3F5);
+  Color get line => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE8EAED);
+  Color get text => isDark ? const Color(0xFFE8EAED) : const Color(0xFF111316);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9AA2AC);
+  Color get accent => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
+  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+
+  List<BoxShadow> get shadow => isDark
+      ? const []
+      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))];
+}
+
+class _GenderChip extends StatelessWidget {
+  const _GenderChip({required this.label, required this.icon, required this.selected, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Material(
+      color: selected ? t.accent.withValues(alpha: t.isDark ? 0.2 : 0.12) : t.field,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: selected ? t.accent : Colors.transparent, width: 1.5),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: selected ? t.accent : t.muted),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? t.accent : t.text,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 1.5),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
 }
@@ -525,20 +715,19 @@ class _ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer.withValues(alpha: 0.1),
+        color: const Color(0xFFE5484D).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.2)),
+        border: Border.all(color: const Color(0xFFE5484D).withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline_rounded, color: theme.colorScheme.error, size: 20),
-          const SizedBox(width: 12),
-          Expanded(child: Text(message, style: TextStyle(color: theme.colorScheme.error, fontSize: 13))),
+          const Icon(Icons.error_outline_rounded, color: Color(0xFFE5484D), size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(message, style: const TextStyle(color: Color(0xFFE5484D), fontSize: 13))),
         ],
       ),
     );
