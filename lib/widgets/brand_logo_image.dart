@@ -64,8 +64,9 @@ class BrandLogoImage extends StatelessWidget {
       url: url,
       width: width,
       height: height,
-      cacheWidth: width ?? size,
-      cacheHeight: height ?? size,
+      // Limit the width only, so wide or tall logos keep their shape (setting both
+      // would squash them into a square); 2x keeps them sharp in small tiles.
+      cacheWidth: (width ?? height ?? 64) * 2,
       fit: fit,
       errorBuilder: (_, __, ___) => Icon(
         Icons.electric_car_rounded,

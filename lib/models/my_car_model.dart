@@ -198,12 +198,16 @@ class VehicleInfo {
     this.imageUrl,
     this.batteryHealth,
     this.batteryHealthDate,
+    this.plateNumber,
   });
 
   final int? id;
   final String? make;
   final String? model;
   final String? year;
+
+  /// Plate number, saved by EVTOPIA reception when the car visits the showroom.
+  final String? plateNumber;
   final String? serviceDate;
   final int? brandLogoId;
   final String? logoUrl;
@@ -241,6 +245,9 @@ class VehicleInfo {
       imageUrl: json['image_url'] as String?,
       batteryHealth: _percent(json['battery_health']),
       batteryHealthDate: json['battery_health_date'] as String?,
+      plateNumber: (json['plate_number'] as String?)?.trim().isEmpty == true
+          ? null
+          : json['plate_number'] as String?,
     );
   }
 
@@ -256,6 +263,7 @@ class VehicleInfo {
         if (make != null) 'make': make,
         if (model != null) 'model': model,
         if (year != null) 'year': year,
+        if (plateNumber != null) 'plate_number': plateNumber,
         if (serviceDate != null) 'service_date': serviceDate,
         if (brandLogoId != null) 'brand_logo_id': brandLogoId,
         if (logoUrl != null) 'logo_url': logoUrl,

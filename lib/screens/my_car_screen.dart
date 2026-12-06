@@ -22,6 +22,7 @@ import 'our_service_screen.dart';
 import 'service_request_sheet.dart';
 import 'service_requests_status_screen.dart';
 
+part 'my_car_add_ev.dart';
 part 'my_car_showroom.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
@@ -109,6 +110,9 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
   int _showroomEvery = 15;
   bool _appVisible = true;
   bool _editing = false;
+
+  /// Add / edit flow: 0 brand, 1 model, 2 year.
+  int _addStep = 0;
   bool _saving = false;
   int _selectedVehicleIndex = 0;
   final _formKey = GlobalKey<FormState>();
@@ -246,6 +250,43 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
     _logoPickedManually = vehicle?.brandLogoId != null;
   }
 
+  bool get _canContinue => switch (_addStep) {
+        0 => _makeController.text.trim().isNotEmpty,
+        1 => _modelController.text.trim().isNotEmpty,
+        _ => _makeController.text.trim().isNotEmpty && _modelController.text.trim().isNotEmpty,
+      };
+
+  void _goToStep(int step) {
+    if (step == _addStep || step < 0 || step > 2) return;
+    // Only go forward when every step before it is filled in.
+    if (step > _addStep) {
+      if (_makeController.text.trim().isEmpty) return;
+      if (step > 1 && _modelController.text.trim().isEmpty) return;
+    }
+    FocusScope.of(context).unfocus();
+    HapticFeedback.selectionClick();
+    setState(() => _addStep = step);
+  }
+
+  /// A brand logo was tapped in the form (null = "Other": type the brand).
+  void _pickBrand(BrandLogoModel? logo) {
+    if (logo == null) {
+      setState(() {
+        if (_selectedLogo != null && _makeController.text.trim() == _selectedLogo!.name) {
+          _makeController.text = ''; // start fresh instead of editing the picked brand's name
+        }
+        _selectedLogoId = null;
+        _logoPickedManually = true;
+      });
+      return;
+    }
+    _makeController.text = logo.name; // the listener matches the logo too
+    setState(() {
+      _selectedLogoId = logo.id;
+      _logoPickedManually = true;
+    });
+  }
+
   BrandLogoModel? get _selectedLogo {
     if (_selectedLogoId == null) return null;
     for (final l in _logos) {
@@ -306,6 +347,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       if (mounted) {
         setState(() {
           _editing = false;
+          _addStep = 0;
           _saving = false;
           _logoPickedManually = false;
           _selectedVehicleIndex = 0;
@@ -358,6 +400,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
         setState(() {
           _selectedVehicleIndex = 0;
           _editing = false;
+          _addStep = 0;
         });
         _showSnack('Vehicle removed from your garage', icon: Icons.check_circle_rounded);
       }
@@ -495,6 +538,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       _onAddPage = false;
       _selectedVehicleIndex = -1;
       _editing = true;
+      _addStep = 0;
       _logoPickedManually = false;
       _fillForm(null);
     });
@@ -510,6 +554,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       if (page >= 0 && page < vehicles.length) {
         _selectedVehicleIndex = page;
         _editing = false;
+        _addStep = 0;
         _logoPickedManually = false;
         _fillForm(vehicles[page]);
       }
@@ -579,6 +624,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
     // Sticky "Book a check-up" button while viewing a vehicle.
     final VehicleInfo? viewing = data == null ? null : _activeVehicleOf(data);
     final showBookBar = data != null && viewing != null && !_editing && !_onAddPage;
+    final showSaveBar = data != null && (viewing == null || _editing) && !_onAddPage;
 
     void openTransfer() {
       final myCarData = async.asData?.value;
@@ -593,11 +639,38 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       _openTransferSheet(vehicles, activeVehicle);
     }
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return PopScope(
+      canPop: !(showSaveBar && _addStep > 0),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goToStep(_addStep - 1);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: p.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: p.bg,
-        bottomNavigationBar: showBookBar
+        bottomNavigationBar: showSaveBar
+            ? _SaveBar(
+                step: _addStep,
+                ready: _canContinue,
+                saving: _saving,
+                onBack: _addStep > 0 ? () => _goToStep(_addStep - 1) : null,
+                onNext: () {
+                  if (_addStep < 2) {
+                    _goToStep(_addStep + 1);
+                  } else {
+                    _saveVehicle(data!.vehicles);
+                  }
+                },
+                onCancel: data!.hasVehicle
+                    ? () => setState(() {
+                          _editing = false;
+                          _addStep = 0;
+                          _logoPickedManually = false;
+                          _selectedVehicleIndex = 0;
+                        })
+                    : null,
+              )
+            : showBookBar
             ? _BookBar(
                 onTap: () => ServiceRequestSheet.show(
                   context,
@@ -626,6 +699,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -714,38 +788,33 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
 
           if (showForm) ...[
             SliverToBoxAdapter(
-              child: _StagePreview(
-                title: formTitle,
-                make: _makeController.text.trim(),
-                model: _modelController.text.trim(),
-                year: _yearController.text.trim(),
-                logoUrl: _previewLogoUrl,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                child: _EVPreviewCard(
+                  title: formTitle,
+                  make: _makeController.text.trim(),
+                  model: _modelController.text.trim(),
+                  year: _yearController.text.trim(),
+                  logoUrl: _previewLogoUrl,
+                  step: _addStep,
+                  onStepTap: _goToStep,
+                ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05, curve: Curves.easeOutCubic),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: _EVRegistrationFormCard(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+                child: _EVForm(
+                  key: ValueKey('ev-form-$_selectedVehicleIndex-$_editing'),
                   formKey: _formKey,
                   makeController: _makeController,
                   modelController: _modelController,
                   yearController: _yearController,
                   logos: _logos,
                   selectedLogoId: _selectedLogoId,
-                  onLogoChanged: (id) => setState(() {
-                    _selectedLogoId = id;
-                    _logoPickedManually = true;
-                  }),
-                  onModelChanged: () => setState(() {}),
-                  saving: _saving,
-                  onSave: () => _saveVehicle(vehicles),
-                  onCancel: myCar.hasVehicle
-                      ? () => setState(() {
-                            _editing = false;
-                            _logoPickedManually = false;
-                            _selectedVehicleIndex = 0;
-                          })
-                      : null,
+                  step: _addStep,
+                  onBrandPicked: _pickBrand,
+                  onChanged: () => setState(() {}),
                 ),
               ),
             ),
@@ -787,6 +856,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
                       setState(() {
                         _fillForm(v);
                         _editing = true;
+                        _addStep = 0;
                       });
                     },
                     onDelete: (vehicles.length > 1 && activeVehicle.id != null)
@@ -1458,69 +1528,6 @@ class _PageDots extends StatelessWidget {
 }
 
 /// Stage shown while adding / editing.
-class _StagePreview extends StatelessWidget {
-  const _StagePreview({
-    required this.title,
-    required this.make,
-    required this.model,
-    required this.year,
-    required this.logoUrl,
-  });
-
-  final String title;
-  final String make;
-  final String model;
-  final String year;
-  final String? logoUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _Palette(context);
-    final hasName = make.isNotEmpty || model.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 200,
-          child: _CarSilhouette(
-            logoUrl: imageUrl(logoUrl),
-            caption: '',
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title.toUpperCase(),
-                style: TextStyle(color: p.faint, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.6),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                hasName ? [make, model].where((s) => s.isNotEmpty).join(' ') : 'Your EV',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: hasName ? p.text : p.faint,
-                  fontSize: 30,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                ),
-              ),
-              if (year.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _InfoChip(icon: Icons.calendar_today_rounded, label: year),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 // ─────────────────────────── Name + chips ───────────────────────────
 
 class _CarTitle extends StatelessWidget {
@@ -1569,7 +1576,9 @@ class _CarTitle extends StatelessWidget {
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    if (vehicle.plateNumber != null) _PlateChip(plate: vehicle.plateNumber!),
                     if (year.isNotEmpty) _InfoChip(icon: Icons.calendar_today_rounded, label: year),
                     const _InfoChip(icon: Icons.verified_rounded, label: 'In your garage', accent: true),
                   ],
@@ -2329,308 +2338,6 @@ class _EmptyState extends StatelessWidget {
 }
 
 // ─────────────────────────── Add / edit form ───────────────────────────
-
-class _EVRegistrationFormCard extends StatelessWidget {
-  const _EVRegistrationFormCard({
-    required this.formKey,
-    required this.makeController,
-    required this.modelController,
-    required this.yearController,
-    required this.logos,
-    required this.selectedLogoId,
-    required this.onLogoChanged,
-    required this.onModelChanged,
-    required this.saving,
-    required this.onSave,
-    this.onCancel,
-  });
-
-  final GlobalKey<FormState> formKey;
-  final TextEditingController makeController;
-  final TextEditingController modelController;
-  final TextEditingController yearController;
-  final List<BrandLogoModel> logos;
-  final int? selectedLogoId;
-  final ValueChanged<int?> onLogoChanged;
-  final VoidCallback onModelChanged;
-  final bool saving;
-  final VoidCallback onSave;
-  final VoidCallback? onCancel;
-
-  InputDecoration _fieldDecoration(
-    _Palette p, {
-    required String label,
-    required String hint,
-    required IconData icon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      prefixIcon: Icon(icon, size: 20, color: p.accent),
-      hintStyle: TextStyle(color: p.faint, fontSize: 14),
-      labelStyle: TextStyle(color: p.muted, fontSize: 14, fontWeight: FontWeight.w500),
-      floatingLabelStyle: TextStyle(color: p.accent, fontSize: 13, fontWeight: FontWeight.w700),
-      filled: true,
-      fillColor: p.cardAlt,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: p.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: p.accent, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: p.cs.error.withValues(alpha: 0.6)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: p.cs.error, width: 1.6),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _Palette(context);
-    final yearNow = DateTime.now().year;
-    final inputStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.border),
-        boxShadow: p.shadow,
-      ),
-      child: Form(
-        key: formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextFormField(
-              controller: makeController,
-              style: inputStyle,
-              decoration: _fieldDecoration(p,
-                  label: 'Brand',
-                  hint: 'e.g. BYD, Tesla, Hyundai',
-                  icon: Icons.verified_outlined),
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Please enter the brand'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: modelController,
-              style: inputStyle,
-              decoration: _fieldDecoration(p,
-                  label: 'Model',
-                  hint: 'e.g. Atto 3, Model 3, Ioniq 5',
-                  icon: Icons.directions_car_rounded),
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => onModelChanged(),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Please enter the model' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: yearController,
-              style: inputStyle,
-              decoration: _fieldDecoration(p,
-                  label: 'Year (optional)',
-                  hint: '$yearNow',
-                  icon: Icons.calendar_today_rounded),
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return null;
-                final y = int.tryParse(v.trim());
-                if (y == null || y < 1990 || y > yearNow + 1) {
-                  return 'Enter a year between 1990 and ${yearNow + 1}';
-                }
-                return null;
-              },
-            ),
-
-            if (logos.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Text(
-                    'Brand logo',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Matched from the brand name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: p.faint),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 48,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: logos.length + 1,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    if (i == 0) {
-                      final isSelected = selectedLogoId == null;
-                      return _LogoChoice(
-                        label: 'None',
-                        logoUrl: '',
-                        isSelected: isSelected,
-                        onTap: () => onLogoChanged(null),
-                      );
-                    }
-                    final logo = logos[i - 1];
-                    return _LogoChoice(
-                      label: logo.name,
-                      logoUrl: imageUrl(logo.logoUrl),
-                      isSelected: selectedLogoId == logo.id,
-                      onTap: () => onLogoChanged(logo.id),
-                    );
-                  },
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 22),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton(
-                onPressed: saving ? null : onSave,
-                style: FilledButton.styleFrom(
-                  backgroundColor: p.accent,
-                  foregroundColor: p.onAccent,
-                  disabledBackgroundColor: p.accent.withValues(alpha: 0.5),
-                  disabledForegroundColor: p.onAccent.withValues(alpha: 0.8),
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 0,
-                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                child: saving
-                    ? SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: p.onAccent),
-                      )
-                    : const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.check_rounded, size: 20),
-                          SizedBox(width: 8),
-                          Text('Save EV'),
-                        ],
-                      ),
-              ),
-            ),
-
-            if (onCancel != null) ...[
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: TextButton(
-                  onPressed: saving ? null : onCancel,
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.muted,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: const Text('Cancel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LogoChoice extends StatelessWidget {
-  const _LogoChoice({
-    required this.label,
-    required this.logoUrl,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String logoUrl;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _Palette(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected ? p.accent.withValues(alpha: p.isDark ? 0.18 : 0.1) : p.cardAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected ? p.accent : p.border,
-              width: isSelected ? 1.6 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (logoUrl.isNotEmpty) ...[
-                Container(
-                  width: 30,
-                  height: 30,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: BrandLogoImage(url: logoUrl, width: 24, height: 24, fit: BoxFit.contain),
-                ),
-                const SizedBox(width: 8),
-              ] else if (isSelected) ...[
-                Icon(Icons.check_rounded, size: 16, color: p.accent),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? p.accent : p.text,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 // ─────────────────────────── In-app PDF viewer ───────────────────────────
 
