@@ -1,3 +1,5 @@
+import 'my_car_model.dart';
+
 /// The customer's car at the EVTOPIA showroom (GET /api/my-car/showroom).
 class ShowroomData {
   const ShowroomData({this.active, this.history = const [], this.refreshSeconds = 15});
@@ -55,6 +57,28 @@ class ShowroomItem {
       );
 }
 
+/// The My EV car a visit was for.
+class ShowroomCar {
+  const ShowroomCar({required this.id, required this.name, this.plate, this.logoUrl});
+
+  final int id;
+  final String name;
+  final String? plate;
+  final String? logoUrl;
+
+  static ShowroomCar? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final id = (json['id'] as num?)?.toInt();
+    if (id == null) return null;
+    String? opt(String k) {
+      final v = json[k]?.toString();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    return ShowroomCar(id: id, name: json['name']?.toString() ?? '', plate: opt('plate'), logoUrl: opt('logo_url'));
+  }
+}
+
 class ShowroomVisit {
   const ShowroomVisit({
     required this.id,
@@ -74,7 +98,29 @@ class ShowroomVisit {
     this.checkedInAt,
     this.paidAt,
     this.collectedAt,
+    this.km,
+    this.batteryPercent,
+    this.vehicle,
+    this.reports = const [],
+    this.reportsPending = 0,
+    this.receiptUrl,
   });
+
+  /// Km and battery % when the car arrived.
+  final int? km;
+  final int? batteryPercent;
+
+  /// The My EV car this visit was for.
+  final ShowroomCar? vehicle;
+
+  /// Diagnose reports from this visit that EVTOPIA approved (open as PDF).
+  final List<DiagnoseReportModel> reports;
+
+  /// Reports from this visit still being checked by EVTOPIA.
+  final int reportsPending;
+
+  /// The paid receipt (web page), once paid.
+  final String? receiptUrl;
 
   final int id;
   final String? code;
@@ -108,7 +154,7 @@ class ShowroomVisit {
   }
 
   /// Changes whenever anything the customer sees changes (used to animate updates).
-  String get signature => '$id|$status|$totalLabel|${items.length}';
+  String get signature => '$id|$status|$totalLabel|${items.length}|${reports.length}|$reportsPending';
 
   factory ShowroomVisit.fromJson(Map<String, dynamic> json) {
     final steps = json['steps'];
@@ -140,6 +186,14 @@ class ShowroomVisit {
       checkedInAt: _date(json['checked_in_at']),
       paidAt: _date(json['paid_at']),
       collectedAt: _date(json['collected_at']),
+      km: (json['km'] as num?)?.toInt(),
+      batteryPercent: (json['battery_percent'] as num?)?.toInt(),
+      vehicle: ShowroomCar.fromJson(json['vehicle']),
+      reports: json['reports'] is List
+          ? (json['reports'] as List).whereType<Map<String, dynamic>>().map(DiagnoseReportModel.fromJson).toList()
+          : const [],
+      reportsPending: (json['reports_pending'] as num?)?.toInt() ?? 0,
+      receiptUrl: opt('receipt_url'),
     );
   }
 }

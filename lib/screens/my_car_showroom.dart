@@ -201,7 +201,26 @@ class _ShowroomCardState extends State<_ShowroomCard> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          // ── Details ──
+          InkWell(
+            onTap: () => _openShowroomVisit(context, v),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 14, 14),
+              child: Row(
+                children: [
+                  Icon(Icons.receipt_long_rounded, size: 18, color: p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      v.reports.isNotEmpty ? 'Details, timeline and reports' : 'Visit details and timeline',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.accent),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.accent),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -435,7 +454,10 @@ class _ShowroomHistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = _Palette(context);
     final v = visit;
-    final names = v.items.map((i) => i.name).join(', ');
+    final names = [
+      if (v.reports.isNotEmpty) '${v.reports.length} ${v.reports.length == 1 ? 'report' : 'reports'}',
+      v.items.map((i) => i.name).join(', '),
+    ].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -491,53 +513,428 @@ class _ShowroomHistoryTile extends StatelessWidget {
   }
 }
 
-/// Bill of a past visit, in a bottom sheet.
-void _showShowroomVisit(BuildContext context, ShowroomVisit v) {
-  final p = _Palette(context);
-  showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: p.sheet,
-    isScrollControlled: true,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+// ─────────────────────────── Visit details page ───────────────────────────
+//
+// Opened by tapping a showroom visit: which car, when each step happened, the
+// bill, diagnose reports from the visit, and the receipt. Stays live while the
+// visit is in progress (it reads the same data My EV refreshes).
+
+void _openShowroomVisit(BuildContext context, ShowroomVisit visit) {
+  HapticFeedback.selectionClick();
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => _ShowroomVisitPage(visit: visit)),
+  );
+}
+
+class _ShowroomVisitPage extends ConsumerWidget {
+  const _ShowroomVisitPage({required this.visit});
+
+  final ShowroomVisit visit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = _Palette(context);
+    // The latest copy of this visit (it may move on while the page is open).
+    final data = ref.watch(showroomProvider).valueOrNull;
+    final v = [if (data?.active != null) data!.active!, ...?data?.history]
+            .where((x) => x.id == visit.id)
+            .firstOrNull ??
+        visit;
+    final tone = v.waitingForPayment ? _kAmber : p.accent;
+    final carName = v.vehicle?.name.isNotEmpty == true ? v.vehicle!.name : v.car;
+    final logo = imageUrl(v.vehicle?.logoUrl);
+
+    Widget section(String title, Widget child, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(top: 24),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Showroom visit',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text),
-                    ),
+                    child: Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.text, letterSpacing: -0.2)),
                   ),
-                  _PlateChip(plate: v.plate),
+                  if (trailing != null) trailing,
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  if (v.car.isNotEmpty) v.car,
-                  if (v.checkedInAt != null) 'Checked in ${_when(v.checkedInAt)}',
-                  if (v.collectedAt != null) 'collected ${_when(v.collectedAt)}',
-                ].join(' · '),
-                style: TextStyle(fontSize: 13, color: p.muted, height: 1.4),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(20)),
+                child: child,
               ),
-              const SizedBox(height: 16),
-              _BillLines(visit: v),
-              if (v.code != null) ...[
-                const SizedBox(height: 14),
-                Text('Receipt ${v.code}', style: TextStyle(fontSize: 12, color: p.faint)),
-              ],
+            ],
+          ),
+        );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: p.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: p.bg,
+        bottomNavigationBar: v.receiptUrl == null
+            ? null
+            : Container(
+                decoration: BoxDecoration(color: p.bg, border: Border(top: BorderSide(color: p.border))),
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.paddingOf(context).bottom),
+                child: SizedBox(
+                  height: 54,
+                  child: FilledButton.icon(
+                    onPressed: () => openLinkInApp(context, v.receiptUrl!, title: 'Receipt ${v.code ?? ''}'.trim()),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: p.accent,
+                      foregroundColor: p.onAccent,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                    icon: const Icon(Icons.receipt_long_rounded),
+                    label: const Text('View receipt'),
+                  ),
+                ),
+              ),
+        body: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              // ── Top bar ──
+              Row(
+                children: [
+                  _SquareButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Showroom visit', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                        if (v.code != null) Text(v.code!, style: TextStyle(fontSize: 13, color: p.muted, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // ── Car and status ──
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: tone.withValues(alpha: p.isDark ? 0.4 : 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          padding: EdgeInsets.all(logo.isEmpty ? 0 : 9),
+                          decoration: BoxDecoration(
+                            color: logo.isEmpty ? p.accent.withValues(alpha: 0.14) : Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: logo.isEmpty
+                              ? Icon(Icons.electric_car_rounded, color: p.accent, size: 28)
+                              : BrandLogoImage(url: logo, width: 38, height: 38, fit: BoxFit.contain),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(carName.isEmpty ? 'Your EV' : carName,
+                                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: p.text, letterSpacing: -0.3)),
+                              const SizedBox(height: 6),
+                              Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                                _PlateChip(plate: v.plate),
+                                if (v.color != null) Text(v.color!, style: TextStyle(fontSize: 13, color: p.muted)),
+                              ]),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        _LiveDot(color: tone, live: !v.collected),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(v.headline, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.text)),
+                        ),
+                      ],
+                    ),
+                    if (!v.collected) ...[
+                      const SizedBox(height: 4),
+                      Text(v.message, style: TextStyle(fontSize: 13.5, color: p.muted, height: 1.4)),
+                    ],
+                    if (v.vehicle != null) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Icon(Icons.verified_rounded, size: 16, color: p.accent),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text('Saved in your My EV garage',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.accent)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // ── On arrival ──
+              if (v.km != null || v.batteryPercent != null)
+                section(
+                  'When it arrived',
+                  Row(
+                    children: [
+                      if (v.batteryPercent != null)
+                        Expanded(child: _Fact(icon: Icons.battery_charging_full_rounded, label: 'Battery', value: '${v.batteryPercent}%')),
+                      if (v.km != null)
+                        Expanded(child: _Fact(icon: Icons.speed_rounded, label: 'Odometer', value: '${_thousands(v.km!)} km')),
+                    ],
+                  ),
+                ),
+
+              // ── Timeline ──
+              section(
+                'Timeline',
+                Column(
+                  children: [
+                    for (var i = 0; i < v.steps.length; i++)
+                      _TimelineRow(
+                        step: v.steps[i],
+                        current: !v.collected && i == v.currentStep,
+                        last: i == v.steps.length - 1,
+                        tone: tone,
+                        caption: v.steps[i].done ? _whenFull(v.steps[i].at) : (!v.collected && i == v.currentStep ? _nowCaption(v) : ''),
+                      ),
+                  ],
+                ),
+              ),
+
+              // ── Diagnose reports ──
+              if (v.reports.isNotEmpty || v.reportsPending > 0)
+                section(
+                  'Diagnose reports',
+                  Column(
+                    children: [
+                      for (final r in v.reports)
+                        _VisitReportTile(
+                          report: r,
+                          onTap: () => _openVisitPdf(context, r.pdfUrl, r.title),
+                        ),
+                      if (v.reportsPending > 0)
+                        Padding(
+                          padding: EdgeInsets.only(top: v.reports.isEmpty ? 0 : 8),
+                          child: Row(
+                            children: [
+                              Icon(Icons.hourglass_top_rounded, size: 18, color: _kAmber),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  v.reportsPending == 1
+                                      ? 'A report from this visit is being checked by EVTOPIA. You will get a notification when it is ready.'
+                                      : '${v.reportsPending} reports from this visit are being checked by EVTOPIA. You will get a notification when they are ready.',
+                                  style: TextStyle(fontSize: 13.5, color: p.muted, height: 1.4),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+              // ── Bill ──
+              if (v.items.isNotEmpty)
+                section(
+                  v.paid || v.collected ? 'Bill (paid)' : 'Bill',
+                  _BillLines(visit: v),
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+/// "Dec 4, 2026 · 9:41 AM"
+String _whenFull(DateTime? t) => t == null ? '' : '${_monthDayYear(t.toIso8601String())} · ${_clock(t)}';
+
+void _openVisitPdf(BuildContext context, String? url, String? title) {
+  if (url == null || url.trim().isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This report PDF is not available yet.')));
+    return;
+  }
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => _InAppReportViewerScreen(url: url, title: title?.trim().isNotEmpty == true ? title! : 'Diagnostic Report'),
     ),
   );
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.label, required this.value});
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, size: 20, color: p.accent),
+        ),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
+            Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
+    required this.step,
+    required this.current,
+    required this.last,
+    required this.tone,
+    required this.caption,
+  });
+
+  final ShowroomStep step;
+  final bool current;
+  final bool last;
+  final Color tone;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 26,
+            child: Column(
+              children: [
+                _StepDot(done: step.done, current: current, tone: tone),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 3,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: step.done ? tone : p.cardAlt,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    step.label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: step.done || current ? FontWeight.w800 : FontWeight.w600,
+                      color: step.done || current ? p.text : p.faint,
+                    ),
+                  ),
+                  if (caption.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(caption, style: TextStyle(fontSize: 12.5, color: current && !step.done ? tone : p.muted)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitReportTile extends StatelessWidget {
+  const _VisitReportTile({required this.report, required this.onTap});
+
+  final DiagnoseReportModel report;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette(context);
+    final title = report.title?.trim().isNotEmpty == true ? report.title!.trim() : 'Diagnose report';
+    final meta = [
+      if (report.batteryHealth != null) 'Battery ${report.batteryHealth}%',
+      _monthDayYear(report.diagnoseDate),
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: p.cardAlt,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [_kGreen500, _kGreen700], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.text)),
+                      if (meta.isNotEmpty) Text(meta, style: TextStyle(fontSize: 12.5, color: p.muted)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: p.faint),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -999,7 +999,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
                   final v = showroom.history[i];
                   return _ShowroomHistoryTile(
                     visit: v,
-                    onTap: () => _showShowroomVisit(ctx, v),
+                    onTap: () => _openShowroomVisit(ctx, v),
                   );
                 },
               ),
