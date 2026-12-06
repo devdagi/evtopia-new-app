@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/constants/api_constants.dart';
+import '../core/navigation/notification_router.dart';
 import '../core/network/api_client.dart';
 import '../firebase_options.dart';
 
@@ -62,6 +63,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       ),
       iOS: DarwinNotificationDetails(),
     ),
+    payload: d['type']?.toString(),
   );
 }
 
@@ -94,12 +96,23 @@ class FcmService {
       await _setupLocalNotifications();
 
       FirebaseMessaging.onMessage.listen((message) async {
+        if (NotificationRouter.isShowroom(message.data['type']?.toString())) {
+          NotificationRouter.notifyShowroomUpdate(); // My EV reloads if it is open
+        }
         await _showForegroundNotification(message);
       });
 
-      FirebaseMessaging.onMessageOpenedApp.listen((message) async {
-        await _showForegroundNotification(message);
+      // Tapped a push while the app was in the background.
+      FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        NotificationRouter.openFromNotification(message.data['type']?.toString());
       });
+
+      // Tapped a push that started the app.
+      unawaited(_messaging.getInitialMessage().then((message) {
+        if (message != null) {
+          NotificationRouter.openFromNotification(message.data['type']?.toString());
+        }
+      }).catchError((_) {}));
 
       _messaging.onTokenRefresh.listen((_) async {
         await syncTokenWithBackend();
@@ -147,7 +160,20 @@ class FcmService {
     const settings =
         InitializationSettings(android: androidInit, iOS: iosInit);
 
-    await _localNotifications.initialize(settings);
+    // Tapping one of our own (local) notifications.
+    await _localNotifications.initialize(
+      settings,
+      onDidReceiveNotificationResponse: (response) =>
+          NotificationRouter.openFromNotification(response.payload),
+    );
+    try {
+      final launch = await _localNotifications.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        NotificationRouter.openFromNotification(launch!.notificationResponse?.payload);
+      }
+    } catch (_) {
+      // not available on this platform
+    }
 
     final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
@@ -195,6 +221,7 @@ class FcmService {
         ),
         iOS: DarwinNotificationDetails(),
       ),
+      payload: dataStr('type'),
     );
   }
 

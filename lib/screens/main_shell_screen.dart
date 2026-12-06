@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../providers/notification_provider.dart';
+import '../core/navigation/notification_router.dart';
 import '../services/fcm_service.dart';
 import 'blogs_screen.dart';
 import 'home_tab_screen.dart';
@@ -73,6 +74,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   int _currentIndex = 0;
   /// Lazy tabs: only build screens after user has visited that tab (reduces initial jank).
   final Set<int> _visitedTabs = {0};
+  bool _homeCounted = false;
 
   @override
   void initState() {
@@ -80,11 +82,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
     mainTabRequestNotifier.addListener(_onTabRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(FcmService.instance.syncPendingToken());
+      // Open a page a notification tap asked for before the app was ready.
+      if (mounted) {
+        _homeCounted = true;
+        NotificationRouter.homeReady();
+      }
     });
   }
 
   @override
   void dispose() {
+    if (_homeCounted) NotificationRouter.homeGone();
     mainTabRequestNotifier.removeListener(_onTabRequest);
     super.dispose();
   }

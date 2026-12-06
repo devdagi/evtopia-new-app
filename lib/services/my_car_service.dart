@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../core/constants/api_constants.dart';
 import '../core/network/api_client.dart';
 import '../models/my_car_model.dart';
+import '../models/showroom_visit_model.dart';
 import '../utils/api_error.dart';
 import '../utils/force_refresh.dart';
 
@@ -28,6 +29,19 @@ class MyCarService {
       return MyCarModel.fromJson(payload);
     }
     throw Exception('Failed to load My Car');
+  }
+
+  /// The customer's car at the EVTOPIA showroom: the visit in progress and past visits.
+  Future<ShowroomData> fetchShowroom() async {
+    final response = await _api.dio.get<Map<String, dynamic>>(
+      ApiConstants.myShowroomPath,
+      queryParameters: ForceRefresh.queryParams(forceRefresh: true),
+      options: ForceRefresh.dioOptions(forceRefresh: true),
+    );
+    if (response.statusCode == 200 && response.data != null) {
+      return ShowroomData.fromJson(_payload(response.data!));
+    }
+    throw Exception('Failed to load showroom visits');
   }
 
   Future<List<BrandLogoModel>> fetchBrandLogos({bool forceRefresh = false}) async {

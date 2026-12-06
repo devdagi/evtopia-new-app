@@ -134,7 +134,7 @@ class _NotificationDetailScreenState
                     ),
                   ),
                 ),
-              if (n.type == 'diagnose_report') ...[
+              if (n.type == 'diagnose_report' || n.type == 'showroom_visit') ...[
                 if (hasUrl) const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
@@ -142,7 +142,7 @@ class _NotificationDetailScreenState
                     onPressed: () =>
                         Navigator.of(context).pushNamed('/my-car'),
                     icon: const Icon(Icons.electric_car_rounded, size: 20),
-                    label: const Text('Open My Car'),
+                    label: Text(n.type == 'showroom_visit' ? 'See my car\'s progress' : 'Open My Car'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),

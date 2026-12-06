@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,7 +7,9 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
+import '../core/navigation/notification_router.dart';
 import '../models/my_car_model.dart';
+import '../models/showroom_visit_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
@@ -17,6 +21,8 @@ import '../widgets/brand_logo_image.dart';
 import 'our_service_screen.dart';
 import 'service_request_sheet.dart';
 import 'service_requests_status_screen.dart';
+
+part 'my_car_showroom.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
 const _kGreen700 = Color(0xFF1B5E20);
@@ -97,7 +103,11 @@ class MyCarScreen extends ConsumerStatefulWidget {
   ConsumerState<MyCarScreen> createState() => _MyCarScreenState();
 }
 
-class _MyCarScreenState extends ConsumerState<MyCarScreen> {
+class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingObserver {
+  /// Checks the showroom again every few seconds while the car is there.
+  Timer? _showroomTimer;
+  int _showroomEvery = 15;
+  bool _appVisible = true;
   bool _editing = false;
   bool _saving = false;
   int _selectedVehicleIndex = 0;
@@ -124,10 +134,46 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
     _modelController = TextEditingController();
     _yearController = TextEditingController();
     _makeController.addListener(_onBrandChanged);
+    WidgetsBinding.instance.addObserver(this);
+    NotificationRouter.myEvOpen = true;
+    NotificationRouter.showroomUpdates.addListener(_reloadShowroom);
+  }
+
+  void _reloadShowroom() {
+    if (mounted) ref.invalidate(showroomProvider);
+  }
+
+  /// Keep checking while a visit is in progress and the app is on screen.
+  void _syncShowroomTimer(ShowroomData? data) {
+    final live = _appVisible && data?.active != null;
+    final every = data?.refreshSeconds ?? 15;
+    if (!live) {
+      _showroomTimer?.cancel();
+      _showroomTimer = null;
+      return;
+    }
+    if (_showroomTimer != null && every == _showroomEvery) return;
+    _showroomTimer?.cancel();
+    _showroomEvery = every;
+    _showroomTimer = Timer.periodic(Duration(seconds: every), (_) => _reloadShowroom());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appVisible = state == AppLifecycleState.resumed;
+    if (_appVisible) {
+      _reloadShowroom(); // back in the app: show the latest at once
+    } else {
+      _syncShowroomTimer(null);
+    }
   }
 
   @override
   void dispose() {
+    _showroomTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    NotificationRouter.myEvOpen = false;
+    NotificationRouter.showroomUpdates.removeListener(_reloadShowroom);
     _makeController.removeListener(_onBrandChanged);
     _makeController.dispose();
     _modelController.dispose();
@@ -487,6 +533,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
   Future<void> _refreshAll() async {
     await ForceRefresh.clearImageCaches();
     ref.invalidate(myCarProvider);
+    ref.invalidate(showroomProvider);
   }
 
   VehicleInfo? _activeVehicleOf(MyCarModel myCar) {
@@ -502,6 +549,16 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(myCarProvider);
+    ref.listen<AsyncValue<ShowroomData>>(showroomProvider, (prev, next) {
+      final data = next.valueOrNull;
+      if (data == null) return;
+      _syncShowroomTimer(data);
+      final before = prev?.valueOrNull?.active;
+      final now = data.active;
+      if (before != null && now != null && before.id == now.id && before.status != now.status) {
+        HapticFeedback.mediumImpact(); // the car moved to the next step
+      }
+    });
     final p = _Palette(context);
     final data = async.asData?.value;
     final vehicleCount = data?.vehicles.length ?? 0;
@@ -575,6 +632,8 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
 
   Widget _buildContent(BuildContext context, _Palette p, MyCarModel myCar) {
     _syncLogos(myCar.brandLogos);
+    final showroom = ref.watch(showroomProvider).valueOrNull ?? ShowroomData.empty;
+    final showroomVisit = showroom.active;
     final vehicles = myCar.vehicles;
     final VehicleInfo? activeVehicle = _activeVehicleOf(myCar);
 
@@ -612,12 +671,34 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
       onRefresh: () async {
         await ForceRefresh.clearImageCaches();
         ref.invalidate(myCarProvider);
-        await ref.read(myCarProvider.future);
+        ref.invalidate(showroomProvider);
+        await Future.wait([
+          ref.read(myCarProvider.future),
+          ref.read(showroomProvider.future),
+        ]);
       },
       child: CustomScrollView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: [
+          // ── Car at the EVTOPIA showroom (live) ──
+          SliverToBoxAdapter(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: showroomVisit == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                      child: _ShowroomCard(key: ValueKey(showroomVisit.id), visit: showroomVisit)
+                          .animate()
+                          .fadeIn(duration: 350.ms)
+                          .slideY(begin: -0.06, curve: Curves.easeOutCubic),
+                    ),
+            ),
+          ),
+
           if (myCar.pendingTransfer != null)
             SliverToBoxAdapter(
               child: Padding(
@@ -826,6 +907,33 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> {
                 ),
               ],
             ],
+          ],
+
+          // ── Past showroom visits ──
+          if (showroom.history.isNotEmpty && !_editing) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 32, 20, 14),
+                child: _SectionHeader(
+                  title: 'Showroom visits',
+                  subtitle: 'Services and bills from your visits to EVTOPIA.',
+                  count: showroom.history.length,
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverList.builder(
+                itemCount: showroom.history.length,
+                itemBuilder: (ctx, i) {
+                  final v = showroom.history[i];
+                  return _ShowroomHistoryTile(
+                    visit: v,
+                    onTap: () => _showShowroomVisit(ctx, v),
+                  );
+                },
+              ),
+            ),
           ],
 
           const SliverToBoxAdapter(child: SizedBox(height: 32)),

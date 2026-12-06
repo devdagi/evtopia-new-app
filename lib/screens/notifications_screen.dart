@@ -120,7 +120,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                             notification: n,
                             onTap: () {
                               Navigator.of(context).pushNamed(
-                                '/notification-detail',
+                                n.type == 'showroom_visit'
+                                    ? '/my-car'
+                                    : '/notification-detail',
                                 arguments: n,
                               );
                             },
