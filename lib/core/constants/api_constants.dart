@@ -26,6 +26,9 @@ class ApiConstants {
   static const String serviceDetailsPath = '/api/service-details';
   static const String blogsPath = '/api/mobile_blogs';
   static const String blogDetailsPath = '/api/blog-details';
+  /// Blog + Knowledge Center as one set of articles, by category.
+  static const String articlesPath = '/api/articles';
+  static const String articleCategoriesPath = '/api/article-categories';
   static const String latestEvsPath = '/api/latest-evs';
   static const String latestProductsPath = '/api/latest-products';
   static const String serviceRequestsPath = '/api/service-requests';

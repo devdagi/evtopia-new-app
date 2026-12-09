@@ -118,7 +118,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   static const List<_NavItem> _tabs = [
     _NavItem(label: 'Home', icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
     _NavItem(label: "EV's", icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
-    _NavItem(label: 'Insight', icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
+    _NavItem(label: 'Articles', icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
     _NavItem(label: 'Profile', icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
 

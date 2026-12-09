@@ -100,3 +100,26 @@ class PostPdf {
     );
   }
 }
+
+/// Article category (blog and knowledge are one set of articles). Backend: GET /api/article-categories.
+class ArticleCategory {
+  const ArticleCategory({required this.id, required this.name, required this.slug, this.description, this.count = 0});
+
+  final int id;
+  final String name;
+  final String slug;
+  final String? description;
+  final int count;
+
+  factory ArticleCategory.fromJson(Map<String, dynamic> json) {
+    final id = PostModel._int(json['id']);
+    final slug = json['slug']?.toString();
+    return ArticleCategory(
+      id: id,
+      name: json['name']?.toString() ?? '',
+      slug: (slug == null || slug.isEmpty) ? '$id' : slug,
+      description: json['description']?.toString(),
+      count: PostModel._int(json['count']),
+    );
+  }
+}

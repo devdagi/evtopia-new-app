@@ -126,10 +126,33 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
   bool _loading = false;
   static const int _perPage = 10;
 
+  /// Current filter: category slug (null = all articles) and search words.
+  String? _category;
+  String _search = '';
+  /// Bumped on every filter change so a late answer for an old filter is ignored.
+  int _gen = 0;
+
   int get total => _total;
   bool get hasMore => _hasMore;
+  String? get category => _category;
+  String get search => _search;
+
+  /// Show one category (slug) or all (null), optionally searched. Reloads from page 1.
+  Future<void> setFilter({String? category, String? search}) async {
+    final nextSearch = (search ?? _search).trim();
+    if (category == _category && nextSearch == _search) return;
+    _category = category;
+    _search = nextSearch;
+    _gen++;
+    _page = 0;
+    _hasMore = true;
+    _loading = false;
+    state = const AsyncValue.loading();
+    await loadMore();
+  }
 
   Future<void> refresh() async {
+    _gen++;
     _page = 0;
     _hasMore = true;
     _loading = false;
@@ -145,12 +168,16 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
     if (isInitial && state is! AsyncLoading) {
       state = const AsyncValue.loading();
     }
+    final gen = _gen;
     try {
-      final res = await _service.getBlogs(
+      final res = await _service.getArticles(
         page: _page + 1,
         perPage: _perPage,
+        category: _category,
+        search: _search,
         forceRefresh: forceRefresh,
       );
+      if (gen != _gen) return; // the filter changed while this page was loading
       if (res == null) {
         if (isInitial) {
           state = AsyncValue.error(
@@ -176,10 +203,16 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
         state = AsyncValue.data(current);
       }
     } finally {
-      _loading = false;
+      if (gen == _gen) _loading = false;
     }
   }
 }
+
+/// Article categories with counts (blog and knowledge in one).
+final articleCategoriesProvider = FutureProvider<List<ArticleCategory>>((ref) async {
+  invalidateOnReconnect(ref);
+  return ref.watch(homeServiceProvider).getArticleCategories(forceRefresh: true);
+});
 
 final blogsListProvider = StateNotifierProvider<BlogsNotifier, AsyncValue<List<PostModel>>>((ref) {
   final notifier = BlogsNotifier(ref.watch(homeServiceProvider));

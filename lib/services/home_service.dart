@@ -170,6 +170,68 @@ class HomeService {
     }
   }
 
+  /// GET /api/articles - blog and knowledge in one, optional category (slug) and search.
+  /// Backend: { data: { total, posts, ... } }.
+  Future<PostsResponse?> getArticles({
+    int page = 1,
+    int perPage = 10,
+    String? category,
+    String? search,
+    bool forceRefresh = false,
+  }) async {
+    try {
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        ApiConstants.articlesPath,
+        queryParameters: ForceRefresh.queryParams(
+          forceRefresh: forceRefresh,
+          base: {
+            'page': page,
+            'per_page': perPage,
+            if (category != null && category.isNotEmpty) 'category': category,
+            if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          },
+        ),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
+      if (response.statusCode != 200 || response.data == null) return null;
+      final data = response.data!['data'];
+      if (data is! Map<String, dynamic>) return null;
+      final list = data['posts'];
+      final total = data['total'] as int? ?? 0;
+      final posts = list is List
+          ? list.whereType<Map<String, dynamic>>().map(PostModel.fromJson).toList()
+          : <PostModel>[];
+      return PostsResponse(total: total, posts: posts);
+    } on DioException catch (e) {
+      // Server not updated yet: fall back to the older list (no filters).
+      if (e.response?.statusCode == 404 && (category == null || category.isEmpty) && (search == null || search.trim().isEmpty)) {
+        return getBlogs(page: page, perPage: perPage, forceRefresh: forceRefresh);
+      }
+      return null;
+    }
+  }
+
+  /// GET /api/article-categories. Backend: { data: { categories: [{ id, name, slug, description, count }] } }.
+  Future<List<ArticleCategory>> getArticleCategories({bool forceRefresh = false}) async {
+    try {
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        ApiConstants.articleCategoriesPath,
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh, base: const {}),
+        options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
+      );
+      final data = response.data?['data'];
+      final list = data is Map ? data['categories'] : null;
+      if (list is! List) return const [];
+      return list
+          .whereType<Map>()
+          .map((m) => ArticleCategory.fromJson(Map<String, dynamic>.from(m)))
+          .where((c) => c.name.isNotEmpty)
+          .toList();
+    } on DioException catch (_) {
+      return const [];
+    }
+  }
+
   /// GET /api/blog-details?post_id=X. Backend: { data: { post, related_posts } }.
   /// Returns null only when the post is genuinely missing (404).
   /// Network/parse failures throw so Riverpod can show Retry instead of caching null.
@@ -182,7 +244,7 @@ class HomeService {
         ApiConstants.blogDetailsPath,
         queryParameters: ForceRefresh.queryParams(
           forceRefresh: forceRefresh,
-          base: {'post_id': postId},
+          base: {'post_id': postId, 'all': 1},
         ),
         options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );

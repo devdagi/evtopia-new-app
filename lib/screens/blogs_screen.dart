@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -57,9 +59,8 @@ class BlogsScreen extends ConsumerStatefulWidget {
 
 class _BlogsScreenState extends ConsumerState<BlogsScreen> {
   final ScrollController _scrollController = ScrollController();
-
-  /// Category filter for the loaded articles (null = All). UI only.
-  String? _category;
+  final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -69,8 +70,33 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Blog and knowledge are one set of articles: chips pick a category on the server.
+  void _pickCategory(String? slug) {
+    ref.read(blogsListProvider.notifier).setFilter(category: slug);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 450), () {
+      ref.read(blogsListProvider.notifier).setFilter(category: ref.read(blogsListProvider.notifier).category, search: value);
+    });
+    setState(() {});
+  }
+
+  void _clearSearch() {
+    _searchCtrl.clear();
+    _searchDebounce?.cancel();
+    ref.read(blogsListProvider.notifier).setFilter(category: ref.read(blogsListProvider.notifier).category, search: '');
+    setState(() {});
   }
 
   void _onScroll() {
@@ -83,26 +109,23 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(blogDetailProvider);
+    ref.invalidate(articleCategoriesProvider);
     await ForceRefresh.clearImageCaches();
     await ref.read(blogsListProvider.notifier).refresh();
-  }
-
-  List<String> _categoriesOf(List<PostModel> posts) {
-    final seen = <String>{};
-    final out = <String>[];
-    for (final p in posts) {
-      for (final c in p.categories) {
-        final name = c.trim();
-        if (name.isNotEmpty && seen.add(name.toLowerCase())) out.add(name);
-      }
-    }
-    return out;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
     final async = ref.watch(blogsListProvider);
+    final notifier = ref.read(blogsListProvider.notifier);
+    final selected = notifier.category;
+    final searching = notifier.search.isNotEmpty;
+    final cats = ref.watch(articleCategoriesProvider).valueOrNull ?? const <ArticleCategory>[];
+    ArticleCategory? selectedCat;
+    for (final c in cats) {
+      if (c.slug == selected) selectedCat = c;
+    }
     final topPad = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -143,7 +166,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                   stretchModes: const [StretchMode.zoomBackground, StretchMode.fadeTitle],
                   centerTitle: true,
                   title: Text(
-                    'Knowledge & Insights',
+                    'Articles',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
@@ -180,57 +203,84 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                 ),
               ),
 
+              // Search across all articles
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: _onSearchChanged,
+                    textInputAction: TextInputAction.search,
+                    style: TextStyle(color: t.text, fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: 'Search articles',
+                      hintStyle: TextStyle(color: t.faint),
+                      prefixIcon: Icon(Icons.search_rounded, color: t.faint),
+                      suffixIcon: _searchCtrl.text.isEmpty
+                          ? null
+                          : IconButton(icon: Icon(Icons.close_rounded, color: t.faint), onPressed: _clearSearch),
+                      filled: true,
+                      fillColor: t.card,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: t.line)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: t.line)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: t.accent, width: 1.5)),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Categories from the server, with how many articles each has
+              if (cats.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 54,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                      children: [
+                        _CategoryChip(label: 'All', selected: selected == null, onTap: () => _pickCategory(null)),
+                        for (final c in cats)
+                          _CategoryChip(label: '${c.name}  ${c.count}', selected: selected == c.slug, onTap: () => _pickCategory(c.slug)),
+                      ],
+                    ),
+                  ),
+                ),
+
+              if (selectedCat != null && (selectedCat.description ?? '').isNotEmpty && !searching)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                    child: Text(selectedCat.description!, style: TextStyle(color: t.faint, fontSize: 13.5, height: 1.35)),
+                  ),
+                ),
+
               ...async.when<List<Widget>>(
                 data: (posts) {
                   if (posts.isEmpty) {
                     return [
-                      const SliverFillRemaining(hasScrollBody: false, child: _EmptyState()),
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: searching || selected != null
+                            ? const _EmptyState(message: 'No articles found')
+                            : const _EmptyState(),
+                      ),
                     ];
                   }
-                  final cats = _categoriesOf(posts);
-                  final visible = _category == null
-                      ? posts
-                      : posts
-                          .where((p) => p.categories.any((c) => c.trim().toLowerCase() == _category!.toLowerCase()))
-                          .toList();
-                  final featured = visible.isNotEmpty ? visible.first : null;
-                  final rest = visible.length > 1 ? visible.sublist(1) : const <PostModel>[];
-                  final notifier = ref.read(blogsListProvider.notifier);
+                  final visible = posts;
+                  final featured = (visible.isNotEmpty && !searching) ? visible.first : null;
+                  final rest = searching ? visible : (visible.length > 1 ? visible.sublist(1) : const <PostModel>[]);
 
                   return [
-                    // Category chips
-                    if (cats.length > 1)
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 54,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                            children: [
-                              _CategoryChip(
-                                label: 'All',
-                                selected: _category == null,
-                                onTap: () => setState(() => _category = null),
-                              ),
-                              for (final c in cats)
-                                _CategoryChip(
-                                  label: c,
-                                  selected: _category == c,
-                                  onTap: () => setState(() => _category = c),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                    if (featured == null)
+                    if (featured == null && rest.isEmpty)
                       const SliverToBoxAdapter(
                         child: Padding(
                           padding: EdgeInsets.all(32),
-                          child: _EmptyState(message: 'No articles in this category yet'),
+                          child: _EmptyState(message: 'No articles found'),
                         ),
                       )
                     else ...[
+                      if (featured != null)
                       // Featured story
                       SliverToBoxAdapter(
                         child: Padding(
@@ -242,12 +292,12 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                         ),
                       ),
 
-                      if (rest.isNotEmpty)
+                      if (rest.isNotEmpty || searching)
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
                             child: Text(
-                              'Latest articles',
+                              searching ? '${notifier.total} result${notifier.total == 1 ? '' : 's'}' : (selectedCat?.name ?? 'Latest articles'),
                               style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                             ),
                           ),
