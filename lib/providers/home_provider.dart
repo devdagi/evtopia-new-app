@@ -112,6 +112,8 @@ final blogDetailProvider = FutureProvider.family<BlogDetailModel?, int>((ref, po
   invalidateOnReconnect(ref);
   // Always bypass HTTP/image stale reads when (re)loading a post.
   final lang = ref.watch(articleLanguageProvider);
+  // Signing in or out changes what a paid article shows.
+  ref.watch(authProvider.select((a) => a.user?.id));
   return ref.watch(homeServiceProvider).getBlogDetails(postId, lang: lang, forceRefresh: true);
 });
 

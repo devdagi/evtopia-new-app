@@ -8,6 +8,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import '../models/post_model.dart';
 import '../providers/home_provider.dart';
 import '../widgets/article_language_toggle.dart';
+import '../widgets/article_paywall.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/safe_url.dart';
@@ -273,6 +274,10 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                               // Article body
                               if (hasBody)
                                 _ArticleBody(html: post.description!).animate().fadeIn(delay: 260.ms),
+
+                              // Paid article: price, where to pay and the receipt form.
+                              if (post.locked)
+                                ArticlePaywall(key: ValueKey('paywall-${post.id}'), post: post, purchase: detail.purchase),
 
                               // Attachments (PDFs / videos)
                               if ((post.pdfs?.isNotEmpty ?? false) || (post.videoLinks?.isNotEmpty ?? false))

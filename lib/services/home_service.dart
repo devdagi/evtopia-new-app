@@ -234,6 +234,61 @@ class HomeService {
     }
   }
 
+  /// GET /api/article-payment-methods: where readers send money for paid articles.
+  Future<List<ArticlePaymentAccount>> getArticlePaymentAccounts() async {
+    try {
+      final response = await _api.dio.get<Map<String, dynamic>>(ApiConstants.articlePaymentMethodsPath);
+      final data = response.data?['data'];
+      final list = data is Map ? data['accounts'] : null;
+      if (list is! List) return const [];
+      return list
+          .whereType<Map>()
+          .map((m) => ArticlePaymentAccount.fromJson(Map<String, dynamic>.from(m)))
+          .where((a) => a.id > 0)
+          .toList();
+    } on DioException catch (_) {
+      return const [];
+    }
+  }
+
+  /// POST /api/articles/{id}/purchase with the receipt. Throws [ArticlePurchaseException] with a readable message.
+  Future<ArticlePurchaseInfo> submitArticlePurchase({
+    required int postId,
+    required int accountId,
+    required String reference,
+    required String receiptPath,
+  }) async {
+    try {
+      final form = FormData.fromMap({
+        'payment_account_id': accountId,
+        'reference': reference,
+        'receipt': await MultipartFile.fromFile(receiptPath),
+      });
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        ApiConstants.articlePurchasePath(postId),
+        data: form,
+      );
+      final info = ArticlePurchaseInfo.fromJson((response.data?['data'] as Map?)?['purchase']);
+      return info ?? ArticlePurchaseInfo(status: 'pending', reference: reference);
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      String? message;
+      if (body is Map) {
+        final errors = body['errors'];
+        if (errors is Map && errors.isNotEmpty) {
+          final first = errors.values.first;
+          message = first is List && first.isNotEmpty ? first.first.toString() : first.toString();
+        }
+        message ??= body['message']?.toString();
+      }
+      if (e.response?.statusCode == 401) message = 'Please sign in again to send the payment.';
+      throw ArticlePurchaseException(
+        message ?? 'Could not send the payment. Check your connection and try again.',
+        alreadyPending: e.response?.statusCode == 409,
+      );
+    }
+  }
+
   /// GET /api/blog-details?post_id=X. Backend: { data: { post, related_posts } }.
   /// Returns null only when the post is genuinely missing (404).
   /// Network/parse failures throw so Riverpod can show Retry instead of caching null.
@@ -273,7 +328,11 @@ class HomeService {
           }
         }
       }
-      return BlogDetailModel(post: post, relatedPosts: related);
+      return BlogDetailModel(
+        post: post,
+        relatedPosts: related,
+        purchase: ArticlePurchaseInfo.fromJson(data['purchase']),
+      );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
       rethrow;
@@ -575,9 +634,11 @@ class PostsResponse {
 }
 
 class BlogDetailModel {
-  const BlogDetailModel({required this.post, this.relatedPosts = const []});
+  const BlogDetailModel({required this.post, this.relatedPosts = const [], this.purchase});
   final PostModel post;
   final List<PostModel> relatedPosts;
+  /// Paid article: the reader's latest payment, if any.
+  final ArticlePurchaseInfo? purchase;
 }
 
 class ProductsResponse {
@@ -590,4 +651,12 @@ class ShopsResponse {
   const ShopsResponse({required this.total, required this.shops});
   final int total;
   final List<ShopModel> shops;
+}
+
+class ArticlePurchaseException implements Exception {
+  ArticlePurchaseException(this.message, {this.alreadyPending = false});
+  final String message;
+  final bool alreadyPending;
+  @override
+  String toString() => message;
 }
