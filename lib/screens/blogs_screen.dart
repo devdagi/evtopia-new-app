@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/post_model.dart';
 import '../providers/home_provider.dart';
+import '../widgets/article_language_toggle.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
@@ -156,6 +157,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                     : null,
                 automaticallyImplyLeading: false,
                 actions: [
+                  const Center(child: ArticleLanguageToggle()),
                   IconButton(
                     icon: const Icon(Icons.refresh_rounded, color: Colors.white),
                     onPressed: _refresh,

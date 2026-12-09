@@ -7,6 +7,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 
 import '../models/post_model.dart';
 import '../providers/home_provider.dart';
+import '../widgets/article_language_toggle.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/safe_url.dart';
@@ -127,6 +128,10 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                       ),
                       leadingWidth: 60,
                       actions: [
+                        if (post.hasAmharic) ...[
+                          const Center(child: ArticleLanguageToggle()),
+                          const SizedBox(width: 8),
+                        ],
                         _GlassButton(icon: Icons.refresh_rounded, tooltip: 'Refresh', onTap: _reload),
                         const SizedBox(width: 12),
                       ],

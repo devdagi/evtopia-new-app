@@ -13,6 +13,8 @@ class PostModel {
     this.pdfs,
     this.videoLinks,
     this.images,
+    this.language = 'en',
+    this.languages = const ['en'],
   });
 
   final int id;
@@ -27,6 +29,10 @@ class PostModel {
   final List<PostPdf>? pdfs;
   final List<String>? videoLinks;
   final List<String>? images;
+  /// Language this copy is in ('en' or 'am') and which versions exist.
+  final String language;
+  final List<String> languages;
+  bool get hasAmharic => languages.contains('am');
 
   static int _int(dynamic v) =>
       v is int ? v : (v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0);
@@ -81,6 +87,10 @@ class PostModel {
       pdfs: pdfs,
       videoLinks: videoLinks,
       images: images,
+      language: _str(json['language']) ?? 'en',
+      languages: json['languages'] is List
+          ? (json['languages'] as List).map((e) => e.toString()).toList()
+          : const ['en'],
     );
   }
 }

@@ -177,6 +177,7 @@ class HomeService {
     int perPage = 10,
     String? category,
     String? search,
+    String? lang,
     bool forceRefresh = false,
   }) async {
     try {
@@ -189,6 +190,7 @@ class HomeService {
             'per_page': perPage,
             if (category != null && category.isNotEmpty) 'category': category,
             if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+            if (lang != null) 'lang': lang,
           },
         ),
         options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
@@ -212,11 +214,11 @@ class HomeService {
   }
 
   /// GET /api/article-categories. Backend: { data: { categories: [{ id, name, slug, description, count }] } }.
-  Future<List<ArticleCategory>> getArticleCategories({bool forceRefresh = false}) async {
+  Future<List<ArticleCategory>> getArticleCategories({String? lang, bool forceRefresh = false}) async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>(
         ApiConstants.articleCategoriesPath,
-        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh, base: const {}),
+        queryParameters: ForceRefresh.queryParams(forceRefresh: forceRefresh, base: {if (lang != null) 'lang': lang}),
         options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );
       final data = response.data?['data'];
@@ -237,6 +239,7 @@ class HomeService {
   /// Network/parse failures throw so Riverpod can show Retry instead of caching null.
   Future<BlogDetailModel?> getBlogDetails(
     int postId, {
+    String? lang,
     bool forceRefresh = false,
   }) async {
     try {
@@ -244,7 +247,7 @@ class HomeService {
         ApiConstants.blogDetailsPath,
         queryParameters: ForceRefresh.queryParams(
           forceRefresh: forceRefresh,
-          base: {'post_id': postId, 'all': 1},
+          base: {'post_id': postId, 'all': 1, if (lang != null) 'lang': lang},
         ),
         options: ForceRefresh.dioOptions(forceRefresh: forceRefresh),
       );

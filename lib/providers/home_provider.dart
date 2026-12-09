@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'article_language_provider.dart';
 import 'auth_provider.dart';
 import 'connectivity_provider.dart';
 import '../models/contact_us_model.dart';
@@ -110,12 +111,15 @@ final contactUsProvider = FutureProvider<ContactUsModel?>((ref) async {
 final blogDetailProvider = FutureProvider.family<BlogDetailModel?, int>((ref, postId) async {
   invalidateOnReconnect(ref);
   // Always bypass HTTP/image stale reads when (re)loading a post.
-  return ref.watch(homeServiceProvider).getBlogDetails(postId, forceRefresh: true);
+  final lang = ref.watch(articleLanguageProvider);
+  return ref.watch(homeServiceProvider).getBlogDetails(postId, lang: lang, forceRefresh: true);
 });
 
 /// Paginated blogs list for Blogs screen. Loads page 1 then loadMore() for next pages.
 class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
-  BlogsNotifier(this._service) : super(const AsyncValue.data([])) {
+  BlogsNotifier(this._service, {String lang = 'en'})
+      : _lang = lang,
+        super(const AsyncValue.data([])) {
     loadMore();
   }
 
@@ -131,6 +135,8 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
   String _search = '';
   /// Bumped on every filter change so a late answer for an old filter is ignored.
   int _gen = 0;
+  /// Article language: 'en' or 'am'.
+  String _lang;
 
   int get total => _total;
   bool get hasMore => _hasMore;
@@ -143,6 +149,18 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
     if (category == _category && nextSearch == _search) return;
     _category = category;
     _search = nextSearch;
+    _gen++;
+    _page = 0;
+    _hasMore = true;
+    _loading = false;
+    state = const AsyncValue.loading();
+    await loadMore();
+  }
+
+  /// Reload in another language, keeping the category and search.
+  Future<void> setLanguage(String lang) async {
+    if (lang == _lang) return;
+    _lang = lang;
     _gen++;
     _page = 0;
     _hasMore = true;
@@ -175,6 +193,7 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
         perPage: _perPage,
         category: _category,
         search: _search,
+        lang: _lang,
         forceRefresh: forceRefresh,
       );
       if (gen != _gen) return; // the filter changed while this page was loading
@@ -211,11 +230,13 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
 /// Article categories with counts (blog and knowledge in one).
 final articleCategoriesProvider = FutureProvider<List<ArticleCategory>>((ref) async {
   invalidateOnReconnect(ref);
-  return ref.watch(homeServiceProvider).getArticleCategories(forceRefresh: true);
+  final lang = ref.watch(articleLanguageProvider);
+  return ref.watch(homeServiceProvider).getArticleCategories(lang: lang, forceRefresh: true);
 });
 
 final blogsListProvider = StateNotifierProvider<BlogsNotifier, AsyncValue<List<PostModel>>>((ref) {
-  final notifier = BlogsNotifier(ref.watch(homeServiceProvider));
+  final notifier = BlogsNotifier(ref.watch(homeServiceProvider), lang: ref.read(articleLanguageProvider));
+  ref.listen<String>(articleLanguageProvider, (previous, next) => notifier.setLanguage(next));
   ref.listen<bool>(connectivityProvider, (previous, next) {
     if (previous == false && next == true) {
       notifier.refresh();
