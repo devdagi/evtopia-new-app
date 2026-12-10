@@ -234,59 +234,56 @@ class HomeService {
     }
   }
 
-  /// GET /api/article-payment-methods: where readers send money for paid articles.
-  Future<List<ArticlePaymentAccount>> getArticlePaymentAccounts() async {
+  /// POST /api/articles/{id}/purchase: starts a Chapa checkout. Throws [ArticlePurchaseException] with a readable message.
+  Future<ArticleCheckout> startArticleCheckout(int postId) async {
     try {
-      final response = await _api.dio.get<Map<String, dynamic>>(ApiConstants.articlePaymentMethodsPath);
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        ApiConstants.articlePurchasePath(postId),
+        data: {'source': 'app'},
+      );
       final data = response.data?['data'];
-      final list = data is Map ? data['accounts'] : null;
-      if (list is! List) return const [];
-      return list
-          .whereType<Map>()
-          .map((m) => ArticlePaymentAccount.fromJson(Map<String, dynamic>.from(m)))
-          .where((a) => a.id > 0)
-          .toList();
-    } on DioException catch (_) {
-      return const [];
+      final url = data is Map ? data['checkout_url']?.toString() : null;
+      final txRef = data is Map ? data['tx_ref']?.toString() : null;
+      if (url == null || url.isEmpty || txRef == null || txRef.isEmpty) {
+        throw ArticlePurchaseException('Could not open Chapa. Please try again.');
+      }
+      return ArticleCheckout(checkoutUrl: url, txRef: txRef);
+    } on DioException catch (e) {
+      throw _purchaseError(e, 'Could not open Chapa. Check your connection and try again.');
     }
   }
 
-  /// POST /api/articles/{id}/purchase with the receipt. Throws [ArticlePurchaseException] with a readable message.
-  Future<ArticlePurchaseInfo> submitArticlePurchase({
-    required int postId,
-    required int accountId,
-    required String reference,
-    required String receiptPath,
-  }) async {
+  /// POST /api/article-payments/{txRef}/verify: asks the server to confirm the payment with Chapa.
+  /// Returns true when the article is unlocked.
+  Future<({bool unlocked, ArticlePurchaseInfo? purchase})> verifyArticlePayment(String txRef) async {
     try {
-      final form = FormData.fromMap({
-        'payment_account_id': accountId,
-        'reference': reference,
-        'receipt': await MultipartFile.fromFile(receiptPath),
-      });
-      final response = await _api.dio.post<Map<String, dynamic>>(
-        ApiConstants.articlePurchasePath(postId),
-        data: form,
+      final response = await _api.dio.post<Map<String, dynamic>>(ApiConstants.articlePaymentVerifyPath(txRef));
+      final data = response.data?['data'];
+      return (
+        unlocked: data is Map && data['unlocked'] == true,
+        purchase: data is Map ? ArticlePurchaseInfo.fromJson(data['purchase']) : null,
       );
-      final info = ArticlePurchaseInfo.fromJson((response.data?['data'] as Map?)?['purchase']);
-      return info ?? ArticlePurchaseInfo(status: 'pending', reference: reference);
     } on DioException catch (e) {
-      final body = e.response?.data;
-      String? message;
-      if (body is Map) {
-        final errors = body['errors'];
-        if (errors is Map && errors.isNotEmpty) {
-          final first = errors.values.first;
-          message = first is List && first.isNotEmpty ? first.first.toString() : first.toString();
-        }
-        message ??= body['message']?.toString();
-      }
-      if (e.response?.statusCode == 401) message = 'Please sign in again to send the payment.';
-      throw ArticlePurchaseException(
-        message ?? 'Could not send the payment. Check your connection and try again.',
-        alreadyPending: e.response?.statusCode == 409,
-      );
+      throw _purchaseError(e, 'Could not check the payment. Please try again.');
     }
+  }
+
+  ArticlePurchaseException _purchaseError(DioException e, String fallback) {
+    final body = e.response?.data;
+    String? message;
+    if (body is Map) {
+      final errors = body['errors'];
+      if (errors is Map && errors.isNotEmpty) {
+        final first = errors.values.first;
+        message = first is List && first.isNotEmpty ? first.first.toString() : first.toString();
+      }
+      message ??= body['message']?.toString();
+    }
+    if (e.response?.statusCode == 401) message = 'Please sign in again to pay.';
+    return ArticlePurchaseException(
+      message ?? fallback,
+      alreadyUnlocked: e.response?.statusCode == 409,
+    );
   }
 
   /// GET /api/blog-details?post_id=X. Backend: { data: { post, related_posts } }.
@@ -654,9 +651,9 @@ class ShopsResponse {
 }
 
 class ArticlePurchaseException implements Exception {
-  ArticlePurchaseException(this.message, {this.alreadyPending = false});
+  ArticlePurchaseException(this.message, {this.alreadyUnlocked = false});
   final String message;
-  final bool alreadyPending;
+  final bool alreadyUnlocked;
   @override
   String toString() => message;
 }

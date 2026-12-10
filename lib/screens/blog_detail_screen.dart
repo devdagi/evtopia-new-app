@@ -275,7 +275,7 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                               if (hasBody)
                                 _ArticleBody(html: post.description!).animate().fadeIn(delay: 260.ms),
 
-                              // Paid article: price, where to pay and the receipt form.
+                              // Paid article: price and the Chapa pay button.
                               if (post.locked)
                                 ArticlePaywall(key: ValueKey('paywall-${post.id}'), post: post, purchase: detail.purchase),
 

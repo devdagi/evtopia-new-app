@@ -29,9 +29,11 @@ class ApiConstants {
   /// Blog + Knowledge Center as one set of articles, by category.
   static const String articlesPath = '/api/articles';
   static const String articleCategoriesPath = '/api/article-categories';
-  // Paid articles: where to pay, and sending a receipt.
-  static const String articlePaymentMethodsPath = '/api/article-payment-methods';
+  // Paid articles: start a Chapa checkout, then confirm it after the reader pays.
   static String articlePurchasePath(int postId) => '/api/articles/$postId/purchase';
+  static String articlePaymentVerifyPath(String txRef) => '/api/article-payments/${Uri.encodeComponent(txRef)}/verify';
+  /// Chapa sends the reader here after paying; the in-app checkout closes when it sees this path.
+  static const String articlePaymentReturnPath = '/article-payments/chapa/return';
   static const String latestEvsPath = '/api/latest-evs';
   static const String latestProductsPath = '/api/latest-products';
   static const String serviceRequestsPath = '/api/service-requests';

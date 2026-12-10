@@ -144,18 +144,19 @@ class ArticleCategory {
   }
 }
 
-/// A reader's payment for a paid article (from blog-details "purchase").
+/// A reader's Chapa payment for a paid article (from blog-details "purchase").
 class ArticlePurchaseInfo {
-  const ArticlePurchaseInfo({required this.status, this.note, this.reference, this.amount, this.createdAt});
+  const ArticlePurchaseInfo({required this.status, this.txRef, this.amount, this.createdAt, this.paidAt});
 
-  final String status; // pending | approved | rejected
-  final String? note;
-  final String? reference;
+  final String status; // pending | paid | failed
+  final String? txRef;
   final String? amount;
   final String? createdAt;
+  final String? paidAt;
 
   bool get isPending => status == 'pending';
-  bool get isRejected => status == 'rejected';
+  bool get isPaid => status == 'paid';
+  bool get isFailed => status == 'failed';
 
   static ArticlePurchaseInfo? fromJson(dynamic json) {
     if (json is! Map) return null;
@@ -163,41 +164,17 @@ class ArticlePurchaseInfo {
     if (status == null || status.isEmpty) return null;
     return ArticlePurchaseInfo(
       status: status,
-      note: json['note']?.toString(),
-      reference: json['reference']?.toString(),
+      txRef: json['tx_ref']?.toString(),
       amount: json['amount']?.toString(),
       createdAt: json['created_at']?.toString(),
+      paidAt: json['paid_at']?.toString(),
     );
   }
 }
 
-/// Where to send money for a paid article (telebirr number or bank account).
-class ArticlePaymentAccount {
-  const ArticlePaymentAccount({
-    required this.id,
-    required this.method,
-    required this.methodLabel,
-    required this.provider,
-    required this.accountName,
-    required this.accountNumber,
-    this.instructions,
-  });
-
-  final int id;
-  final String method;
-  final String methodLabel;
-  final String provider;
-  final String accountName;
-  final String accountNumber;
-  final String? instructions;
-
-  factory ArticlePaymentAccount.fromJson(Map<String, dynamic> json) => ArticlePaymentAccount(
-        id: json['id'] is int ? json['id'] as int : int.tryParse('${json['id']}') ?? 0,
-        method: '${json['method'] ?? ''}',
-        methodLabel: '${json['method_label'] ?? json['method'] ?? ''}',
-        provider: '${json['provider'] ?? ''}',
-        accountName: '${json['account_name'] ?? ''}',
-        accountNumber: '${json['account_number'] ?? ''}',
-        instructions: json['instructions']?.toString(),
-      );
+/// A Chapa checkout started for a paid article.
+class ArticleCheckout {
+  const ArticleCheckout({required this.checkoutUrl, required this.txRef});
+  final String checkoutUrl;
+  final String txRef;
 }
