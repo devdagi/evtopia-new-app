@@ -194,6 +194,20 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                                 ).animate().fadeIn(delay: 80.ms),
                               if (post.categories.isNotEmpty) const SizedBox(height: 16),
 
+                              // Paid article marker above the title
+                              if (post.isPaid) ...[
+                                Row(children: [
+                                  const Icon(Icons.star_rounded, size: 17, color: Color(0xFFF59E0B)),
+                                  const SizedBox(width: 4),
+                                  Text('Paid article', style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+                                  if (!post.locked) ...[
+                                    Text('  ·  ', style: TextStyle(color: t.faint, fontSize: 13)),
+                                    Text('Unlocked', style: TextStyle(color: t.accent, fontSize: 13, fontWeight: FontWeight.w600)),
+                                  ],
+                                ]).animate().fadeIn(delay: 90.ms),
+                                const SizedBox(height: 8),
+                              ],
+
                               // Title
                               Text(
                                 post.title,
@@ -273,7 +287,21 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
 
                               // Article body
                               if (hasBody)
-                                _ArticleBody(html: post.description!).animate().fadeIn(delay: 260.ms),
+                                (post.locked
+                                        // A locked article fades out into the paywall.
+                                        ? ShaderMask(
+                                            blendMode: BlendMode.dstIn,
+                                            shaderCallback: (rect) => LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: const [Colors.black, Colors.black, Colors.transparent],
+                                              stops: [0, rect.height <= 0 ? 0.6 : (1 - 170 / rect.height).clamp(0.0, 1.0), 1],
+                                            ).createShader(rect),
+                                            child: _ArticleBody(html: post.description!),
+                                          )
+                                        : _ArticleBody(html: post.description!))
+                                    .animate()
+                                    .fadeIn(delay: 260.ms),
 
                               // Paid article: price and the Chapa pay button.
                               if (post.locked)
