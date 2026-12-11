@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../core/navigation/notification_router.dart';
 import '../models/showroom_visit_model.dart';
@@ -89,9 +90,12 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
       alignment: Alignment.topCenter,
       child: visit == null
           ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: _ProgressCard(visit: visit),
+          : _SlideDown(
+              key: ValueKey(visit.id),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _ProgressCard(visit: visit),
+              ),
             ),
     );
   }
@@ -116,10 +120,30 @@ class _Stage {
   }
 }
 
-class _ProgressCard extends StatelessWidget {
+class _ProgressCard extends StatefulWidget {
   const _ProgressCard({required this.visit});
 
   final ShowroomVisit visit;
+
+  @override
+  State<_ProgressCard> createState() => _ProgressCardState();
+}
+
+class _ProgressCardState extends State<_ProgressCard> {
+  /// The services section is slid down (open).
+  bool _open = false;
+
+  ShowroomVisit get visit => widget.visit;
+
+  void _toggle() {
+    HapticFeedback.selectionClick();
+    setState(() => _open = !_open);
+  }
+
+  void _openMyEv() {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).pushNamed('/my-car');
+  }
 
   /// "Just now", "25 min", "1 h 20 min", "2 days".
   static String _since(DateTime? t) {
@@ -154,12 +178,9 @@ class _ProgressCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '${visit.headline}. $carName $plate. ${stage.cta}',
+      label: '${visit.headline}. $carName $plate. ${_open ? 'Hide' : 'Show'} services',
       child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          Navigator.of(context).pushNamed('/my-car');
-        },
+        onTap: _toggle,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 400),
           curve: Curves.easeOutCubic,
@@ -189,8 +210,9 @@ class _ProgressCard extends StatelessWidget {
                 child: Icon(stage.icon, size: 96, color: Colors.white.withValues(alpha: 0.07)),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // ── Where: EVTOPIA showroom + visit code ──
@@ -303,22 +325,63 @@ class _ProgressCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                stage.cta,
-                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: stage.colors.first),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(Icons.arrow_forward_rounded, size: 16, color: stage.colors.first),
-                            ],
+                        GestureDetector(
+                          onTap: _openMyEv,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  stage.cta,
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: stage.colors.first),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(Icons.arrow_forward_rounded, size: 16, color: stage.colors.first),
+                              ],
+                            ),
                           ),
                         ),
                       ],
+                    ),
+
+                    // ── Services: slides down when opened ──
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _open
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: _ServicesPanel(visit: visit, tone: stage.colors.first),
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+
+                    // ── Handle: show / hide services ──
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _open
+                                ? 'Hide services'
+                                : visit.items.isEmpty
+                                    ? 'Service details'
+                                    : 'View services (${visit.items.length})',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.9)),
+                          ),
+                          const SizedBox(width: 2),
+                          AnimatedRotation(
+                            turns: _open ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                            child: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Colors.white.withValues(alpha: 0.9)),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -326,6 +389,181 @@ class _ProgressCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Slides the card down from under the greeting when the car arrives at the showroom.
+class _SlideDown extends StatefulWidget {
+  const _SlideDown({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SlideDown> createState() => _SlideDownState();
+}
+
+class _SlideDownState extends State<_SlideDown> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..forward();
+  late final Animation<double> _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: SizeTransition(
+        sizeFactor: _curve,
+        alignment: Alignment.bottomCenter, // the card's bottom shows first, as if sliding down
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, -0.35), end: Offset.zero).animate(_curve),
+          child: FadeTransition(opacity: _curve, child: widget.child),
+        ),
+      ),
+    );
+  }
+}
+
+/// The car's services, bill and arrival details, each row sliding down in turn.
+class _ServicesPanel extends StatelessWidget {
+  const _ServicesPanel({required this.visit, required this.tone});
+
+  final ShowroomVisit visit;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF0F172A);
+    const muted = Color(0xFF64748B);
+    const line = Color(0xFFE2E8F0);
+    final rows = <Widget>[];
+
+    final facts = <(IconData, String)>[
+      if (visit.checkedInAt != null) (Icons.login_rounded, 'In ${DateFormat('h:mm a').format(visit.checkedInAt!.toLocal())}'),
+      if (visit.km != null) (Icons.speed_rounded, '${NumberFormat.decimalPattern().format(visit.km)} km'),
+      if (visit.batteryPercent != null) (Icons.battery_charging_full_rounded, '${visit.batteryPercent}%'),
+    ];
+    if (facts.isNotEmpty) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          children: [
+            for (final f in facts)
+              Expanded(
+                child: Container(
+                  margin: EdgeInsets.only(right: f == facts.last ? 0 : 6),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(color: tone.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+                  child: Column(
+                    children: [
+                      Icon(f.$1, size: 16, color: tone),
+                      const SizedBox(height: 3),
+                      Text(f.$2, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: ink)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ));
+    }
+
+    rows.add(const Padding(
+      padding: EdgeInsets.only(bottom: 6),
+      child: Text('SERVICES', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
+    ));
+    if (visit.items.isEmpty) {
+      rows.add(const Padding(
+        padding: EdgeInsets.symmetric(vertical: 6),
+        child: Text('The team will add the services here as they work on your car.', style: TextStyle(fontSize: 12.5, color: muted, height: 1.35)),
+      ));
+    } else {
+      for (final item in visit.items) {
+        rows.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(color: tone.withValues(alpha: 0.1), shape: BoxShape.circle),
+                child: Icon(Icons.build_rounded, size: 13, color: tone),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink)),
+              ),
+              const SizedBox(width: 8),
+              Text(item.priceLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink)),
+            ],
+          ),
+        ));
+      }
+      rows.add(const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Divider(height: 1, color: line)));
+      if (visit.discountLabel != null) {
+        rows.add(_money('Subtotal', visit.subtotalLabel, muted));
+        rows.add(_money('Discount', '− ${visit.discountLabel}', muted));
+      }
+      rows.add(Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Row(
+          children: [
+            Text(visit.inService ? 'Total so far' : 'Total', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: ink)),
+            const Spacer(),
+            Text(visit.totalLabel, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: tone)),
+          ],
+        ),
+      ));
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rows.length; i++) _Drop(index: i, child: rows[i]),
+        ],
+      ),
+    );
+  }
+
+  static Widget _money(String label, String value, Color color) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Text(label, style: TextStyle(fontSize: 12.5, color: color)),
+            const Spacer(),
+            Text(value, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
+          ],
+        ),
+      );
+}
+
+/// One row of the services panel dropping into place, a little after the row above it.
+class _Drop extends StatelessWidget {
+  const _Drop({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 320 + 55 * index.clamp(0, 8)),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (_, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, -12 * (1 - v)), child: c),
       ),
     );
   }
