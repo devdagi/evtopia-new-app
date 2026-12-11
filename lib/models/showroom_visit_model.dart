@@ -104,7 +104,11 @@ class ShowroomVisit {
     this.reports = const [],
     this.reportsPending = 0,
     this.receiptUrl,
+    this.imageUrl,
   });
+
+  /// Photo of the car (the one My EV shows), or null.
+  final String? imageUrl;
 
   /// Km and battery % when the car arrived.
   final int? km;
@@ -194,6 +198,7 @@ class ShowroomVisit {
           : const [],
       reportsPending: (json['reports_pending'] as num?)?.toInt() ?? 0,
       receiptUrl: opt('receipt_url'),
+      imageUrl: opt('image_url'),
     );
   }
 }

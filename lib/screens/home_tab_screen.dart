@@ -129,6 +129,8 @@ class _Content extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final user = ref.watch(authProvider).user;
+    // While the customer's car is at the showroom, its live card takes the greeting's place.
+    final atShowroom = user != null && ref.watch(showroomProvider).valueOrNull?.active != null;
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -228,6 +230,7 @@ class _Content extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    if (!atShowroom) ...[
                     const SizedBox(height: 16),
                     // Greeting
                     Row(
@@ -256,6 +259,7 @@ class _Content extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    ],
                     // Live progress while the customer's car is at the EVTOPIA showroom.
                     if (user != null) const HomeShowroomCard(),
                   ],
