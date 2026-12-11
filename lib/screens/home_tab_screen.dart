@@ -264,7 +264,7 @@ class _Content extends ConsumerWidget {
               ),
             ),
           ),
-              if (user != null) const HomeShowroomCard(cover: true),
+              if (user != null) const HomeShowroomCard(),
             ],
           ),
         ),
