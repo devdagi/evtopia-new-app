@@ -290,12 +290,12 @@ class ShowroomPanelButton extends ConsumerWidget {
     final show = visit != null && closedFor == _stepKey(visit);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = visit == null
-        ? const Color(0xFF16A05A)
+        ? const Color(0xFF10B981)
         : visit.waitingForPayment
-            ? const Color(0xFFE2A21B)
+            ? const Color(0xFFF59E0B)
             : visit.paid
-                ? const Color(0xFF1E88C8)
-                : const Color(0xFF16A05A);
+                ? const Color(0xFF0EA5E9)
+                : const Color(0xFF10B981);
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 320),

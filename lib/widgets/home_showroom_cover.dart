@@ -2,7 +2,7 @@ part of 'home_showroom_card.dart';
 
 // ─────────────────── The panel that covers the top of Home ───────────────────
 //
-// Dark, premium panel with one accent color per step (lime in service, amber
+// Midnight-navy panel with one accent color per step (emerald in service, amber
 // ready to pay, sky blue paid): a progress ring with the key number, an icon
 // timeline, glass stat tiles, a strong action button and a details section
 // that slides down inside it. Swipe up on the handle (or tap X) to close.
@@ -18,16 +18,16 @@ class _Look {
 
   static _Look of(ShowroomVisit v) {
     if (v.waitingForPayment) {
-      return const _Look(Color(0xFFFFC94D), Color(0xFFFF9F1C), 'See bill', Icons.payments_rounded);
+      return const _Look(Color(0xFFFBBF24), Color(0xFFF59E0B), 'See bill', Icons.payments_rounded);
     }
     if (v.paid) {
-      return const _Look(Color(0xFF7DD3FC), Color(0xFF2E9BFF), 'View receipt', Icons.key_rounded);
+      return const _Look(Color(0xFF38BDF8), Color(0xFF0EA5E9), 'View receipt', Icons.key_rounded);
     }
-    return const _Look(Color(0xFFB8F36B), Color(0xFF22C55E), 'Track progress', Icons.electric_car_rounded);
+    return const _Look(Color(0xFF34D399), Color(0xFF10B981), 'Track progress', Icons.electric_car_rounded);
   }
 }
 
-const _kInk = Color(0xFF0A0F0D);
+const _kInk = Color(0xFF0A0F1E);
 
 class _CoverPanel extends StatefulWidget {
   const _CoverPanel({required this.visit, required this.onClose});
@@ -120,7 +120,7 @@ class _CoverPanelState extends State<_CoverPanel> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF07110C), Color(0xFF0F2119), Color(0xFF0A0F0D)],
+          colors: [Color(0xFF0A0F1E), Color(0xFF131C36), Color(0xFF0B1022)],
         ),
       ),
       child: Stack(
