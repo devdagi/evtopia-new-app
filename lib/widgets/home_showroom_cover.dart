@@ -4,7 +4,7 @@ part of 'home_showroom_card.dart';
 //
 // Dark, premium panel with one accent color per step (lime in service, amber
 // ready to pay, sky blue paid): a progress ring with the key number, an icon
-// timeline, glass stat tiles, a strong action button and a details section
+// timeline, a strong action button and a details section
 // that slides down inside it. Swipe up on the handle (or tap X) to close.
 
 /// Accent and wording for each step.
@@ -85,33 +85,6 @@ class _CoverPanelState extends State<_CoverPanel> {
     } else {
       ringCenter = _RingText(value: _short(v.checkedInAt), label: 'in service');
     }
-
-    final tiles = <Widget>[
-      _Tile(
-          icon: Icons.build_rounded,
-          value: v.items.isEmpty ? '—' : '${v.items.length}',
-          label: v.items.length == 1 ? 'Service' : 'Services',
-          accent: look.accent),
-      if (v.inService)
-        _Tile(
-          icon: Icons.login_rounded,
-          value: v.checkedInAt == null ? '—' : DateFormat('h:mm').format(v.checkedInAt!.toLocal()),
-          unit: v.checkedInAt == null ? null : DateFormat('a').format(v.checkedInAt!.toLocal()),
-          label: 'Checked in',
-          accent: look.accent,
-        )
-      else
-        _Tile(
-            icon: Icons.receipt_long_rounded,
-            value: v.totalLabel.replaceAll(RegExp(r'\s*ETB'), ''),
-            unit: 'ETB',
-            label: 'Total',
-            accent: look.accent),
-      if (v.batteryPercent != null)
-        _Tile(icon: Icons.battery_charging_full_rounded, value: '${v.batteryPercent}', unit: '%', label: 'Battery in', accent: look.accent)
-      else if (v.reports.isNotEmpty || v.reportsPending > 0)
-        _Tile(icon: Icons.description_rounded, value: v.reports.isNotEmpty ? 'Ready' : 'Soon', label: 'Report', accent: look.accent),
-    ];
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -201,21 +174,6 @@ class _CoverPanelState extends State<_CoverPanel> {
                 if (v.steps.isNotEmpty)
                   _Enter(on: true, order: 2, child: _Timeline(steps: v.steps, current: v.currentStep, accent: look.accent)),
                 const SizedBox(height: 18),
-
-                // ── Stat tiles ──
-                _Enter(
-                  on: true,
-                  order: 3,
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < tiles.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(child: tiles[i]),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
 
                 // ── Message + actions ──
                 _Enter(
@@ -633,45 +591,6 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
             ],
           ),
           child: c,
-        ),
-      );
-}
-
-/// Glass stat tile: icon, big value, label.
-class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.value, required this.label, required this.accent, this.unit});
-
-  final IconData icon;
-  final String value;
-  final String? unit;
-  final String label;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) => _Glass(
-        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 16, color: accent),
-            const SizedBox(height: 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                      text: value,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.4)),
-                  if (unit != null)
-                    TextSpan(text: ' $unit', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white60)),
-                ]),
-                maxLines: 1,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white54)),
-          ],
         ),
       );
 }
