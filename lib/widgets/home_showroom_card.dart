@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../core/navigation/notification_router.dart';
 import '../models/showroom_visit_model.dart';
 import '../providers/my_car_provider.dart';
+import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
 
 /// Live progress of the customer's car at the EVTOPIA showroom, shown under
@@ -15,7 +16,11 @@ import '../utils/image_url.dart';
 /// paid → collected). Hidden when no car is at the showroom. Tapping opens My EV,
 /// which has the full visit (services, bill, diagnose reports).
 class HomeShowroomCard extends ConsumerStatefulWidget {
-  const HomeShowroomCard({super.key});
+  const HomeShowroomCard({super.key, this.cover = false});
+
+  /// Full-width panel that slides down from the top of the screen and covers the
+  /// whole Home header (logo, bell, greeting) while the car is at the showroom.
+  final bool cover;
 
   @override
   ConsumerState<HomeShowroomCard> createState() => _HomeShowroomCardState();
@@ -84,6 +89,21 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
     });
 
     final visit = ref.watch(showroomProvider).valueOrNull?.active;
+    if (widget.cover) {
+      if (visit == null) return const SizedBox.shrink();
+      // Light status bar icons over the colored panel.
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: _SlideDown(
+          key: ValueKey(visit.id),
+          // Grows from the top edge with its bottom showing first, so it reads as sliding
+          // down from above the screen while the page below moves down with it.
+          from: 0,
+          duration: const Duration(milliseconds: 700),
+          child: SizedBox(width: double.infinity, child: _ProgressCard(visit: visit, cover: true)),
+        ),
+      );
+    }
     return AnimatedSize(
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
@@ -121,9 +141,12 @@ class _Stage {
 }
 
 class _ProgressCard extends StatefulWidget {
-  const _ProgressCard({required this.visit});
+  const _ProgressCard({required this.visit, this.cover = false});
 
   final ShowroomVisit visit;
+
+  /// Edge to edge from the top of the screen (under the status bar), rounded only at the bottom.
+  final bool cover;
 
   @override
   State<_ProgressCard> createState() => _ProgressCardState();
@@ -186,7 +209,7 @@ class _ProgressCardState extends State<_ProgressCard> {
           curve: Curves.easeOutCubic,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: widget.cover ? const BorderRadius.vertical(bottom: Radius.circular(30)) : BorderRadius.circular(24),
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: stage.colors),
             boxShadow: [
               BoxShadow(color: stage.colors.last.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6)),
@@ -210,7 +233,9 @@ class _ProgressCardState extends State<_ProgressCard> {
                 child: Icon(stage.icon, size: 96, color: Colors.white.withValues(alpha: 0.07)),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                padding: widget.cover
+                    ? EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, 14)
+                    : const EdgeInsets.fromLTRB(16, 14, 16, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -244,6 +269,11 @@ class _ProgressCardState extends State<_ProgressCard> {
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.3),
                             ),
                           ),
+                        // The header's bell is covered, so the panel carries its own.
+                        if (widget.cover) ...[
+                          const SizedBox(width: 8),
+                          const _Bell(),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -396,16 +426,20 @@ class _ProgressCardState extends State<_ProgressCard> {
 
 /// Slides the card down from under the greeting when the car arrives at the showroom.
 class _SlideDown extends StatefulWidget {
-  const _SlideDown({super.key, required this.child});
+  const _SlideDown({super.key, required this.child, this.from = -0.35, this.duration = const Duration(milliseconds: 650)});
 
   final Widget child;
+  final Duration duration;
+
+  /// Where it starts, as a share of its own height above its place (-1 = fully above).
+  final double from;
 
   @override
   State<_SlideDown> createState() => _SlideDownState();
 }
 
 class _SlideDownState extends State<_SlideDown> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..forward();
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)..forward();
   late final Animation<double> _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
   @override
@@ -421,7 +455,7 @@ class _SlideDownState extends State<_SlideDown> with SingleTickerProviderStateMi
         sizeFactor: _curve,
         alignment: Alignment.bottomCenter, // the card's bottom shows first, as if sliding down
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, -0.35), end: Offset.zero).animate(_curve),
+          position: Tween<Offset>(begin: Offset(0, widget.from), end: Offset.zero).animate(_curve),
           child: FadeTransition(opacity: _curve, child: widget.child),
         ),
       ),
@@ -564,6 +598,34 @@ class _Drop extends StatelessWidget {
       builder: (_, v, c) => Opacity(
         opacity: v,
         child: Transform.translate(offset: Offset(0, -12 * (1 - v)), child: c),
+      ),
+    );
+  }
+}
+
+/// Notifications button for the covering panel (white, glass), with the unread count.
+class _Bell extends ConsumerWidget {
+  const _Bell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(notificationProvider).unreadCount;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        Navigator.of(context).pushNamed('/notifications');
+      },
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
+        child: Badge(
+          isLabelVisible: unread > 0,
+          label: Text('${unread > 99 ? 99 : unread}'),
+          backgroundColor: const Color(0xFFE53935),
+          offset: const Offset(4, -4),
+          child: const Center(child: Icon(Icons.notifications_none_rounded, color: Colors.white, size: 20)),
+        ),
       ),
     );
   }

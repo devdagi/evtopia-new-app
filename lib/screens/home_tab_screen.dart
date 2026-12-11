@@ -133,9 +133,12 @@ class _Content extends ConsumerWidget {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
-        // App Bar & Welcoming Header
+        // App Bar & Welcoming Header. While the customer's car is at the EVTOPIA showroom,
+        // its live panel slides down from the top of the screen and covers all of it.
         SliverToBoxAdapter(
-          child: Container(
+          child: Stack(
+            children: [
+          Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -256,12 +259,13 @@ class _Content extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    // Live progress while the customer's car is at the EVTOPIA showroom.
-                    if (user != null) const HomeShowroomCard(),
                   ],
                 ),
               ),
             ),
+          ),
+              if (user != null) const HomeShowroomCard(cover: true),
+            ],
           ),
         ),
 
