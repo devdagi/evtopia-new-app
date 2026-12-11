@@ -771,9 +771,6 @@ String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+
 /// "Dec 4, 2026 · 9:41 AM"
 String _whenFull(DateTime? t) => t == null ? '' : '${_monthDayYear(t.toIso8601String())} · ${_clock(t)}';
 
-/// Opens a diagnose report PDF in the app's report viewer (used from Home too).
-void openDiagnoseReportPdf(BuildContext context, String? url, String? title) => _openVisitPdf(context, url, title);
-
 void _openVisitPdf(BuildContext context, String? url, String? title) {
   if (url == null || url.trim().isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This report PDF is not available yet.')));

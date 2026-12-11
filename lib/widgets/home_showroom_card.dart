@@ -5,10 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/navigation/notification_router.dart';
-import '../models/my_car_model.dart';
 import '../models/showroom_visit_model.dart';
 import '../providers/my_car_provider.dart';
-import '../screens/my_car_screen.dart';
 import '../utils/image_url.dart';
 
 /// Live progress of the customer's car at the EVTOPIA showroom, shown under
@@ -142,13 +140,16 @@ class _ProgressCard extends StatelessWidget {
     final carName = visit.vehicle?.name.isNotEmpty == true ? visit.vehicle!.name : visit.car;
     final plate = visit.vehicle?.plate?.isNotEmpty == true ? visit.vehicle!.plate! : visit.plate;
     final logo = imageUrl(visit.vehicle?.logoUrl);
-    final photo = imageUrl(visit.imageUrl);
     final since = _since(visit.checkedInAt);
 
     final chips = <Widget>[
       if (visit.inService && since.isNotEmpty) _Chip(Icons.schedule_rounded, since == 'Just now' ? 'Checked in just now' : '$since in service'),
       if (visit.items.isNotEmpty) _Chip(Icons.build_rounded, visit.items.length == 1 ? '1 service' : '${visit.items.length} services'),
       if (!visit.inService && visit.totalLabel.isNotEmpty) _Chip(Icons.receipt_long_rounded, visit.totalLabel),
+      if (visit.reports.isNotEmpty)
+        const _Chip(Icons.description_rounded, 'Report ready')
+      else if (visit.reportsPending > 0)
+        const _Chip(Icons.hourglass_top_rounded, 'Report coming'),
     ];
 
     return Semantics(
@@ -182,16 +183,14 @@ class _ProgressCard extends StatelessWidget {
                   decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.08)),
                 ),
               ),
-              if (photo.isEmpty)
-                Positioned(
-                  right: -6,
-                  bottom: 54,
-                  child: Icon(stage.icon, size: 96, color: Colors.white.withValues(alpha: 0.07)),
-                ),
+              Positioned(
+                right: -6,
+                bottom: 54,
+                child: Icon(stage.icon, size: 96, color: Colors.white.withValues(alpha: 0.07)),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // ── Where: EVTOPIA showroom + visit code ──
@@ -227,15 +226,58 @@ class _ProgressCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── Car and status: the My EV car photo as the banner, or the brand logo ──
-                    _CarHeader(
-                      headline: visit.headline,
-                      carName: carName,
-                      plate: plate,
-                      photo: photo,
-                      logo: logo,
-                      icon: stage.icon,
-                      tone: stage.colors.first,
+                    // ── Car and status ──
+                    Row(
+                      children: [
+                        Container(
+                          width: 50,
+                          height: 50,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 3))],
+                          ),
+                          child: logo.isEmpty
+                              ? Icon(stage.icon, color: stage.colors.first, size: 26)
+                              : Image.network(
+                                  logo,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => Icon(stage.icon, color: stage.colors.first, size: 26),
+                                ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: Text(
+                                  visit.headline,
+                                  key: ValueKey(visit.headline),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                [carName, plate].where((s) => s.trim().isNotEmpty).join('  ·  '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.82)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
 
@@ -245,12 +287,6 @@ class _ProgressCard extends StatelessWidget {
                     if (chips.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Wrap(spacing: 6, runSpacing: 6, children: chips),
-                    ],
-
-                    // ── Diagnose report from this visit ──
-                    if (visit.reports.isNotEmpty || visit.reportsPending > 0) ...[
-                      const SizedBox(height: 12),
-                      _ReportRow(visit: visit, tone: stage.colors.first),
                     ],
                     const SizedBox(height: 14),
 
@@ -295,230 +331,7 @@ class _ProgressCard extends StatelessWidget {
   }
 }
 
-/// Headline and car, with the car's photo on the right (or its brand logo on the left).
-class _CarHeader extends StatelessWidget {
-  const _CarHeader({
-    required this.headline,
-    required this.carName,
-    required this.plate,
-    required this.photo,
-    required this.logo,
-    required this.icon,
-    required this.tone,
-  });
-
-  final String headline;
-  final String carName;
-  final String plate;
-  final String photo;
-  final String logo;
-  final IconData icon;
-  final Color tone;
-
-  Widget _logoTile(double size) => Container(
-        width: size,
-        height: size,
-        padding: EdgeInsets.all(size * 0.16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(size * 0.32),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 3))],
-        ),
-        child: logo.isEmpty
-            ? Icon(icon, color: tone, size: size * 0.52)
-            : Image.network(logo, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(icon, color: tone, size: size * 0.52)),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final title = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      child: Text(
-        headline,
-        key: ValueKey(headline),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 18, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.2),
-      ),
-    );
-    final subtitle = [carName, plate].where((x) => x.trim().isNotEmpty).join('  ·  ');
-    final sub = Text(
-      subtitle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.82)),
-    );
-
-    if (photo.isNotEmpty) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _logoTile(26),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        carName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.9)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                title,
-                if (plate.trim().isNotEmpty) ...[
-                  const SizedBox(height: 7),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                    ),
-                    child: Text(
-                      plate,
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.6),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          // The car itself, a little larger than its box so it reads as the banner.
-          SizedBox(
-            width: 150,
-            height: 100,
-            child: Transform.scale(
-              scale: 1.3,
-              alignment: Alignment.centerRight,
-              child: Image.network(
-                photo,
-                fit: BoxFit.contain,
-                alignment: Alignment.centerRight,
-                errorBuilder: (_, __, ___) => Align(alignment: Alignment.centerRight, child: _logoTile(50)),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      children: [
-        _logoTile(50),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [title, const SizedBox(height: 3), sub],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The diagnose report from this visit: open it once EVTOPIA approved it, or "being checked".
-class _ReportRow extends StatelessWidget {
-  const _ReportRow({required this.visit, required this.tone});
-
-  final ShowroomVisit visit;
-  final Color tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final DiagnoseReportModel? report = visit.reports.isNotEmpty ? visit.reports.first : null;
-    final ready = report != null;
-    final title = ready
-        ? (visit.reports.length > 1 ? '${visit.reports.length} diagnose reports ready' : 'Diagnose report ready')
-        : 'Diagnose report uploaded';
-    final sub = ready
-        ? [
-            if (report.batteryHealth != null) 'Battery ${report.batteryHealth}%',
-            'Tap to open the PDF',
-          ].join(' · ')
-        : 'EVTOPIA is checking it. You will be notified.';
-
-    final row = Container(
-      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: ready ? 0.96 : 0.16),
-        borderRadius: BorderRadius.circular(16),
-        border: ready ? null : Border.all(color: Colors.white.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: ready ? tone.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              ready ? Icons.picture_as_pdf_rounded : Icons.hourglass_top_rounded,
-              size: 19,
-              color: ready ? tone : Colors.white,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ready ? const Color(0xFF0F172A) : Colors.white),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: ready ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (ready) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(99)),
-              child: const Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
-            ),
-          ],
-        ],
-      ),
-    );
-
-    if (!ready) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        openDiagnoseReportPdf(context, report.pdfUrl, report.title);
-      },
-      child: row,
-    );
-  }
-}
-
-/// Small glass chip: time in service, services, total.
+/// Small glass chip: time in service, services, total, report.
 class _Chip extends StatelessWidget {
   const _Chip(this.icon, this.label);
 
