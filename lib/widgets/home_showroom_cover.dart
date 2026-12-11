@@ -185,7 +185,7 @@ class _CoverPanelState extends State<_CoverPanel> {
                             ),
                             if (plate.trim().isNotEmpty) ...[
                               const SizedBox(height: 12),
-                              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _Plate(plate: plate)),
+                              _Plate(plate: plate),
                             ],
                           ],
                         ),
@@ -385,133 +385,38 @@ class _PressState extends State<_Press> {
       );
 }
 
-/// Number plate, drawn like a real Ethiopian plate: flag strip with ET, the code
-/// number in its own box, the region above the number, an embossed white face
-/// and two screws. A plate it cannot split ("ABC 123") is shown whole.
+/// Number plate.
 class _Plate extends StatelessWidget {
   const _Plate({required this.plate});
 
   final String plate;
 
-  /// "AA 3 B95786" → (AA, 3, B95786); "AA-3-B95786" and "AA3B95786" too.
-  static (String?, String?, String) _parts(String raw) {
-    final p = raw.trim().toUpperCase();
-    final m = RegExp(r'^([A-Z]{2,3})[\s\-]*([0-9])[\s\-]+([A-Z0-9][A-Z0-9\s\-]*)$').firstMatch(p) ??
-        RegExp(r'^([A-Z]{2,3})[\s\-]*([0-9])([A-Z][A-Z0-9]*)$').firstMatch(p);
-    if (m == null) return (null, null, p);
-    return (m.group(1), m.group(2), m.group(3)!.replaceAll(RegExp(r'[\s\-]+'), ''));
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final (region, code, number) = _parts(plate);
-    const face = TextStyle(
-      fontSize: 15,
-      height: 1,
-      fontWeight: FontWeight.w900,
-      color: _kInk,
-      letterSpacing: 1.6,
-      fontFeatures: [FontFeature.tabularFigures()],
-    );
-
-    Widget screw() => Container(
-          width: 4,
-          height: 4,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [Color(0xFFCBD5E1), Color(0xFF64748B)]),
-          ),
-        );
-
-    return Semantics(
-      label: 'Plate $plate',
-      child: Container(
-        padding: const EdgeInsets.all(2),
+  Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF1F2937), // plate frame
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4)),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(7),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+              decoration: const BoxDecoration(
+                color: Color(0xFF1D4ED8),
+                borderRadius: BorderRadius.horizontal(left: Radius.circular(7)),
+              ),
+              child: const Text('ET', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.white)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              child: Text(plate.toUpperCase(),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: _kInk, letterSpacing: 1.1)),
+            ),
           ],
         ),
-        child: Container(
-          height: 34,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(7),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.white, Color(0xFFE9EDF2)],
-            ),
-            border: Border.all(color: const Color(0xFFCBD5E1), width: 0.8),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Flag strip: green, yellow, red, with ET.
-              Container(
-                width: 20,
-                color: const Color(0xFF1E3A8A),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(1.5),
-                      child: const SizedBox(
-                        width: 12,
-                        height: 9,
-                        child: Column(
-                          children: [
-                            Expanded(child: ColoredBox(color: Color(0xFF078930), child: SizedBox.expand())),
-                            Expanded(child: ColoredBox(color: Color(0xFFFCDD09), child: SizedBox.expand())),
-                            Expanded(child: ColoredBox(color: Color(0xFFDA121A), child: SizedBox.expand())),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    const Text('ET', style: TextStyle(fontSize: 7.5, height: 1, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.4)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              screw(),
-              const SizedBox(width: 6),
-              if (code != null) ...[
-                // Code number in its own box.
-                Container(
-                  width: 22,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _kInk,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(code, style: const TextStyle(fontSize: 14, height: 1, fontWeight: FontWeight.w900, color: Colors.white)),
-                ),
-                const SizedBox(width: 7),
-              ],
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (region != null) ...[
-                    Text(region, style: const TextStyle(fontSize: 7.5, height: 1, fontWeight: FontWeight.w900, color: Color(0xFF475569), letterSpacing: 1.2)),
-                    const SizedBox(height: 2),
-                  ],
-                  Text(number, style: face),
-                ],
-              ),
-              const SizedBox(width: 6),
-              screw(),
-              const SizedBox(width: 6),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+      );
 }
 
 class _RingText extends StatelessWidget {
