@@ -134,13 +134,12 @@ class _CoverPanelState extends State<_CoverPanel> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Top line: live pill · code · close ──
+                // ── Top line: code · close ──
                 _Enter(
                   on: true,
                   order: 0,
                   child: Row(
                     children: [
-                      _LivePill(live: v.inService, accent: look.accent),
                       const Spacer(),
                       if (v.code != null)
                         _Glass(
@@ -383,29 +382,6 @@ class _PressState extends State<_Press> {
         onTapUp: (_) => setState(() => _down = false),
         onTap: widget.onTap,
         child: AnimatedScale(scale: _down ? 0.96 : 1, duration: const Duration(milliseconds: 120), child: widget.child),
-      );
-}
-
-class _LivePill extends StatelessWidget {
-  const _LivePill({required this.live, required this.accent});
-
-  final bool live;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) => _Glass(
-        radius: 99,
-        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (live) _LiveDot(color: accent) else Icon(Icons.storefront_rounded, size: 12, color: accent),
-            const SizedBox(width: 7),
-            Text(live ? 'LIVE' : 'EVTOPIA',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1.3, color: accent)),
-            const Text('  ·  Showroom', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white70)),
-          ],
-        ),
       );
 }
 
