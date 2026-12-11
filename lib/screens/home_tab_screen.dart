@@ -8,12 +8,14 @@ import '../models/product_model.dart';
 import '../models/service_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/home_provider.dart';
+import '../providers/my_car_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/catalog_navigation.dart';
 import '../widgets/auth_required.dart';
 import '../widgets/dealer_badge.dart';
+import '../widgets/home_showroom_card.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
@@ -47,6 +49,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
       onRefresh: () async {
         await ForceRefresh.clearImageCaches();
         ref.invalidate(homeDataProvider);
+        if (user != null) ref.invalidate(showroomProvider);
         ref.invalidate(productsProvider);
         ref.invalidate(latestProductsProvider);
         ref.invalidate(topLikedProductsProvider);
@@ -253,6 +256,8 @@ class _Content extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    // Live progress while the customer's car is at the EVTOPIA showroom.
+                    if (user != null) const HomeShowroomCard(),
                   ],
                 ),
               ),
