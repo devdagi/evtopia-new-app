@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 import '../core/navigation/notification_router.dart';
 import '../models/showroom_visit_model.dart';
 import '../providers/my_car_provider.dart';
-import '../providers/notification_provider.dart';
 import '../utils/image_url.dart';
 
 /// Live progress of the customer's car at the EVTOPIA showroom, shown under
@@ -31,6 +30,31 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
   int _every = 0;
   bool _visible = true;
 
+  /// The visit step the customer closed the panel on (id|status). The panel comes back
+  /// when the car moves to another step, or when the app is opened again.
+  String? _closedFor;
+
+  /// The X was tapped: the panel is sliding up.
+  bool _closing = false;
+
+  /// The app went to the background since the panel was closed.
+  bool _wentAway = false;
+
+  static String _stepKey(ShowroomVisit v) => '${v.id}|${v.status}';
+
+  void _close() {
+    HapticFeedback.lightImpact();
+    setState(() => _closing = true);
+  }
+
+  void _closed(ShowroomVisit v) {
+    if (!mounted) return;
+    setState(() {
+      _closing = false;
+      _closedFor = _stepKey(v);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +74,14 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _visible = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _wentAway = true;
+    }
     if (_visible) {
+      if (_wentAway && _closedFor != null) {
+        setState(() => _closedFor = null); // opened the app again: show the panel again
+      }
+      _wentAway = false;
       _reload();
     } else {
       _sync(null);
@@ -90,18 +121,21 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
 
     final visit = ref.watch(showroomProvider).valueOrNull?.active;
     if (widget.cover) {
-      if (visit == null) return const SizedBox.shrink();
+      if (visit == null || _closedFor == _stepKey(visit)) return const SizedBox.shrink();
       // Light status bar icons over the colored panel.
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: _SlideDown(
-          key: ValueKey(visit.id),
+          // A new step (ready, paid…) slides the panel down again.
+          key: ValueKey(_stepKey(visit)),
+          closing: _closing,
+          onClosed: () => _closed(visit),
           // Grows from the top edge with its bottom showing first, so it reads as sliding
           // down from above the screen while the page below moves down with it.
           from: 0,
           fade: false,
           duration: const Duration(milliseconds: 850),
-          child: SizedBox(width: double.infinity, child: _ProgressCard(visit: visit, cover: true)),
+          child: SizedBox(width: double.infinity, child: _ProgressCard(visit: visit, cover: true, onClose: _close)),
         ),
       );
     }
@@ -142,9 +176,12 @@ class _Stage {
 }
 
 class _ProgressCard extends StatefulWidget {
-  const _ProgressCard({required this.visit, this.cover = false});
+  const _ProgressCard({required this.visit, this.cover = false, this.onClose});
 
   final ShowroomVisit visit;
+
+  /// The X on the covering panel.
+  final VoidCallback? onClose;
 
   /// Edge to edge from the top of the screen (under the status bar), rounded only at the bottom.
   final bool cover;
@@ -273,10 +310,10 @@ class _ProgressCardState extends State<_ProgressCard> {
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.3),
                             ),
                           ),
-                        // The header's bell is covered, so the panel carries its own.
-                        if (widget.cover) ...[
+                        // Close: slides the panel up until the next step or the app is opened again.
+                        if (widget.cover && widget.onClose != null) ...[
                           const SizedBox(width: 8),
-                          const _Bell(),
+                          _CloseButton(onTap: widget.onClose!),
                         ],
                       ],
                     ),
@@ -447,7 +484,13 @@ class _SlideDown extends StatefulWidget {
     this.from = -0.35,
     this.fade = true,
     this.duration = const Duration(milliseconds: 650),
+    this.closing = false,
+    this.onClosed,
   });
+
+  /// Slide back up (reverse), then call [onClosed].
+  final bool closing;
+  final VoidCallback? onClosed;
 
   final Widget child;
   final Duration duration;
@@ -464,7 +507,18 @@ class _SlideDown extends StatefulWidget {
 
 class _SlideDownState extends State<_SlideDown> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)..forward();
-  late final Animation<double> _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutQuart);
+  late final Animation<double> _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutQuart, reverseCurve: Curves.easeInCubic);
+
+  @override
+  void didUpdateWidget(covariant _SlideDown old) {
+    super.didUpdateWidget(old);
+    if (widget.closing && !old.closing) {
+      _c.reverseDuration = const Duration(milliseconds: 450);
+      _c.reverse().whenComplete(() {
+        if (mounted && _c.isDismissed) widget.onClosed?.call();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -654,28 +708,25 @@ class _Enter extends StatelessWidget {
   }
 }
 
-/// Notifications button for the covering panel (white, glass), with the unread count.
-class _Bell extends ConsumerWidget {
-  const _Bell();
+/// The X on the covering panel (white, glass).
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final unread = ref.watch(notificationProvider).unreadCount;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        Navigator.of(context).pushNamed('/notifications');
-      },
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
-        child: Badge(
-          isLabelVisible: unread > 0,
-          label: Text('${unread > 99 ? 99 : unread}'),
-          backgroundColor: const Color(0xFFE53935),
-          offset: const Offset(4, -4),
-          child: const Center(child: Icon(Icons.notifications_none_rounded, color: Colors.white, size: 20)),
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Close',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
+          child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
         ),
       ),
     );
