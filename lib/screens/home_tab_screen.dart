@@ -184,6 +184,8 @@ class _Content extends ConsumerWidget {
                           ),
                         ),
                         const Spacer(),
+                        // Brings the showroom panel back after it was closed with X.
+                        if (user != null) const ShowroomPanelButton(),
                         Consumer(
                           builder: (context, ref, _) {
                             final unreadCount = ref.watch(notificationProvider).unreadCount;

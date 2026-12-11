@@ -12,6 +12,12 @@ import '../providers/my_car_provider.dart';
 
 part 'home_showroom_cover.dart';
 
+/// The visit step (id|status) the customer closed the showroom panel on, or null when it is
+/// open. Shared by the panel and the service button next to the bell on Home.
+final showroomPanelClosedProvider = StateProvider<String?>((ref) => null);
+
+String _stepKey(ShowroomVisit v) => '${v.id}|${v.status}';
+
 /// Live progress of the customer's car at the EVTOPIA showroom (checked in → ready →
 /// paid → collected). While a visit is in progress, a panel slides down from the top of
 /// Home and covers its header; X (or a swipe up) slides it away until the next step or
@@ -28,17 +34,11 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
   int _every = 0;
   bool _visible = true;
 
-  /// The visit step the customer closed the panel on (id|status). The panel comes back
-  /// when the car moves to another step, or when the app is opened again.
-  String? _closedFor;
-
   /// The X was tapped: the panel is sliding up.
   bool _closing = false;
 
   /// The app went to the background since the panel was closed.
   bool _wentAway = false;
-
-  static String _stepKey(ShowroomVisit v) => '${v.id}|${v.status}';
 
   void _close() {
     HapticFeedback.lightImpact();
@@ -47,10 +47,10 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
 
   void _closed(ShowroomVisit v) {
     if (!mounted) return;
-    setState(() {
-      _closing = false;
-      _closedFor = _stepKey(v);
-    });
+    setState(() => _closing = false);
+    // The panel comes back when the car moves to another step, when the app is opened
+    // again, or from the service button next to the bell.
+    ref.read(showroomPanelClosedProvider.notifier).state = _stepKey(v);
   }
 
   @override
@@ -76,8 +76,8 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
       _wentAway = true;
     }
     if (_visible) {
-      if (_wentAway && _closedFor != null) {
-        setState(() => _closedFor = null); // opened the app again: show the panel again
+      if (_wentAway && ref.read(showroomPanelClosedProvider) != null) {
+        ref.read(showroomPanelClosedProvider.notifier).state = null; // opened the app again: show it again
       }
       _wentAway = false;
       _reload();
@@ -118,7 +118,8 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
     });
 
     final visit = ref.watch(showroomProvider).valueOrNull?.active;
-    if (visit == null || _closedFor == _stepKey(visit)) return const SizedBox.shrink();
+    final closedFor = ref.watch(showroomPanelClosedProvider);
+    if (visit == null || closedFor == _stepKey(visit)) return const SizedBox.shrink();
     // Light status bar icons over the colored panel.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -272,6 +273,90 @@ class _CloseButton extends StatelessWidget {
           decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
           child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
         ),
+      ),
+    );
+  }
+}
+
+/// Round button next to the bell on Home, shown only while the showroom panel is closed
+/// and a car is at the showroom. It pops in, and tapping it slides the panel back down.
+class ShowroomPanelButton extends ConsumerWidget {
+  const ShowroomPanelButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final visit = ref.watch(showroomProvider).valueOrNull?.active;
+    final closedFor = ref.watch(showroomPanelClosedProvider);
+    final show = visit != null && closedFor == _stepKey(visit);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = visit == null
+        ? const Color(0xFF16A05A)
+        : visit.waitingForPayment
+            ? const Color(0xFFE2A21B)
+            : visit.paid
+                ? const Color(0xFF1E88C8)
+                : const Color(0xFF16A05A);
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 380),
+        switchInCurve: Curves.easeOutBack,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: a, child: child),
+        ),
+        child: !show
+            ? const SizedBox(key: ValueKey('none'))
+            : Padding(
+                key: const ValueKey('button'),
+                padding: const EdgeInsets.only(right: 10),
+                child: Semantics(
+                  button: true,
+                  label: 'Show your car at the showroom',
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref.read(showroomPanelClosedProvider.notifier).state = null; // slides the panel down
+                    },
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: accent.withValues(alpha: 0.35), width: 1.5),
+                        boxShadow: [
+                          if (!isDark) BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+                        ],
+                      ),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Center(child: Icon(Icons.car_repair_rounded, color: accent, size: 24)),
+                          // Live dot: the car is at the showroom right now.
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                              ),
+                              alignment: Alignment.center,
+                              child: _LiveDot(color: accent),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }
