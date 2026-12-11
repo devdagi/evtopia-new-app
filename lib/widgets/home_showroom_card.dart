@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/navigation/notification_router.dart';
 import '../models/showroom_visit_model.dart';
 import '../providers/my_car_provider.dart';
+import '../utils/image_url.dart';
 
 /// Live progress of the customer's car at the EVTOPIA showroom, shown under
 /// "Welcome back" on Home while a visit is in progress (checked in → ready →
@@ -96,108 +97,231 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
   }
 }
 
+/// The look of each stage: in service (green), ready to pay (amber), paid (blue).
+class _Stage {
+  const _Stage(this.colors, this.icon, this.cta);
+
+  final List<Color> colors;
+  final IconData icon;
+  final String cta;
+
+  static _Stage of(ShowroomVisit v) {
+    if (v.waitingForPayment) {
+      return const _Stage([Color(0xFFB45309), Color(0xFFE2A21B)], Icons.payments_rounded, 'See bill');
+    }
+    if (v.paid) {
+      return const _Stage([Color(0xFF0B4F7A), Color(0xFF1E88C8)], Icons.key_rounded, 'View receipt');
+    }
+    return const _Stage([Color(0xFF075E33), Color(0xFF16A05A)], Icons.electric_car_rounded, 'Track progress');
+  }
+}
+
 class _ProgressCard extends StatelessWidget {
   const _ProgressCard({required this.visit});
 
   final ShowroomVisit visit;
 
-  static const _green = Color(0xFF16A05A);
-  static const _amber = Color(0xFFE2A21B);
-
-  IconData get _icon {
-    if (visit.waitingForPayment) return Icons.payments_rounded;
-    if (visit.paid) return Icons.key_rounded;
-    return Icons.build_circle_rounded;
+  /// "Just now", "25 min", "1 h 20 min", "2 days".
+  static String _since(DateTime? t) {
+    if (t == null) return '';
+    final d = DateTime.now().difference(t.toLocal());
+    if (d.inMinutes < 1) return 'Just now';
+    if (d.inMinutes < 60) return '${d.inMinutes} min';
+    if (d.inHours < 24) {
+      final m = d.inMinutes % 60;
+      return m == 0 ? '${d.inHours} h' : '${d.inHours} h $m min';
+    }
+    return d.inDays == 1 ? '1 day' : '${d.inDays} days';
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tone = visit.waitingForPayment ? _amber : _green;
-    final text = isDark ? Colors.white : const Color(0xFF0F172A);
-    final muted = isDark ? Colors.white70 : const Color(0xFF64748B);
+    final stage = _Stage.of(visit);
     final carName = visit.vehicle?.name.isNotEmpty == true ? visit.vehicle!.name : visit.car;
     final plate = visit.vehicle?.plate?.isNotEmpty == true ? visit.vehicle!.plate! : visit.plate;
-    final steps = visit.steps;
-    final current = visit.currentStep;
+    final logo = imageUrl(visit.vehicle?.logoUrl);
+    final since = _since(visit.checkedInAt);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+    final chips = <Widget>[
+      if (visit.inService && since.isNotEmpty) _Chip(Icons.schedule_rounded, since == 'Just now' ? 'Checked in just now' : '$since in service'),
+      if (visit.items.isNotEmpty) _Chip(Icons.build_rounded, visit.items.length == 1 ? '1 service' : '${visit.items.length} services'),
+      if (!visit.inService && visit.totalLabel.isNotEmpty) _Chip(Icons.receipt_long_rounded, visit.totalLabel),
+      if (visit.reports.isNotEmpty)
+        const _Chip(Icons.description_rounded, 'Report ready')
+      else if (visit.reportsPending > 0)
+        const _Chip(Icons.hourglass_top_rounded, 'Report coming'),
+    ];
+
+    return Semantics(
+      button: true,
+      label: '${visit.headline}. $carName $plate. ${stage.cta}',
+      child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.of(context).pushNamed('/my-car');
         },
-        child: Ink(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.easeOutCubic,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                tone.withValues(alpha: isDark ? 0.22 : 0.12),
-                tone.withValues(alpha: isDark ? 0.10 : 0.04),
-              ],
-            ),
-            border: Border.all(color: tone.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: stage.colors),
+            boxShadow: [
+              BoxShadow(color: stage.colors.last.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6)),
+            ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Stack(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(_icon, color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              // Soft decoration in the corner.
+              Positioned(
+                right: -28,
+                top: -28,
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.08)),
+                ),
+              ),
+              Positioned(
+                right: -6,
+                bottom: 54,
+                child: Icon(stage.icon, size: 96, color: Colors.white.withValues(alpha: 0.07)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── Where: EVTOPIA showroom + visit code ──
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            if (visit.inService) ...[
-                              _LiveDot(color: tone),
-                              const SizedBox(width: 6),
-                            ],
-                            Flexible(
-                              child: Text(
-                                visit.headline,
+                        if (visit.inService) ...[
+                          const _LiveDot(color: Colors.white),
+                          const SizedBox(width: 7),
+                        ],
+                        Text(
+                          visit.inService ? 'LIVE · EVTOPIA SHOWROOM' : 'EVTOPIA SHOWROOM',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (visit.code != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              visit.code!,
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.3),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // ── Car and status ──
+                    Row(
+                      children: [
+                        Container(
+                          width: 50,
+                          height: 50,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 3))],
+                          ),
+                          child: logo.isEmpty
+                              ? Icon(stage.icon, color: stage.colors.first, size: 26)
+                              : Image.network(
+                                  logo,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => Icon(stage.icon, color: stage.colors.first, size: 26),
+                                ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: Text(
+                                  visit.headline,
+                                  key: ValueKey(visit.headline),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                [carName, plate].where((s) => s.trim().isNotEmpty).join('  ·  '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: text),
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.82)),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          [carName, plate].where((s) => s.trim().isNotEmpty).join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: muted),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: muted),
-                ],
-              ),
-              if (steps.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                _Steps(steps: steps, current: current, tone: tone, muted: muted, text: text, isDark: isDark),
-              ],
-              const SizedBox(height: 10),
-              Text(
-                visit.message,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, height: 1.35, color: muted),
+                    const SizedBox(height: 16),
+
+                    // ── Progress ──
+                    if (visit.steps.isNotEmpty) _Steps(steps: visit.steps, current: visit.currentStep),
+
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 6, runSpacing: 6, children: chips),
+                    ],
+                    const SizedBox(height: 14),
+
+                    // ── Message + action ──
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            visit.message,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, height: 1.35, color: Colors.white.withValues(alpha: 0.85)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                stage.cta,
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: stage.colors.first),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(Icons.arrow_forward_rounded, size: 16, color: stage.colors.first),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -207,89 +331,143 @@ class _ProgressCard extends StatelessWidget {
   }
 }
 
-/// Checked in ── Ready ── Paid ── Collected, with the done steps filled in.
-class _Steps extends StatelessWidget {
-  const _Steps({
-    required this.steps,
-    required this.current,
-    required this.tone,
-    required this.muted,
-    required this.text,
-    required this.isDark,
-  });
+/// Small glass chip: time in service, services, total, report.
+class _Chip extends StatelessWidget {
+  const _Chip(this.icon, this.label);
 
-  final List<ShowroomStep> steps;
-  final int current;
-  final Color tone;
-  final Color muted;
-  final Color text;
-  final bool isDark;
+  final IconData icon;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final track = isDark ? Colors.white24 : const Color(0xFFE2E8F0);
-    final children = <Widget>[];
-    for (var i = 0; i < steps.length; i++) {
-      final s = steps[i];
-      final isCurrent = !s.done && i == current;
-      children.add(
-        Expanded(
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(height: 3, color: i == 0 ? Colors.transparent : (s.done || isCurrent ? tone : track)),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: s.done ? tone : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                      border: Border.all(color: s.done || isCurrent ? tone : track, width: 2),
-                    ),
-                    child: s.done
-                        ? const Icon(Icons.check_rounded, size: 12, color: Colors.white)
-                        : isCurrent
-                            ? Center(
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
-                                ),
-                              )
-                            : null,
-                  ),
-                  Expanded(
-                    child: Container(
-                      height: 3,
-                      color: i == steps.length - 1
-                          ? Colors.transparent
-                          : (steps[i + 1].done || (i + 1 == current) ? tone : track),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                s.label,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Checked in ▬ Ready ▬ Paid ▬ Collected: a segmented bar with the current step glowing.
+class _Steps extends StatelessWidget {
+  const _Steps({required this.steps, required this.current});
+
+  final List<ShowroomStep> steps;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0) const SizedBox(width: 5),
+          Expanded(child: _Segment(step: steps[i], isCurrent: !steps[i].done && i == current)),
+        ],
+      ],
+    );
+  }
+}
+
+class _Segment extends StatelessWidget {
+  const _Segment({required this.step, required this.isCurrent});
+
+  final ShowroomStep step;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: SizedBox(
+        height: 6,
+        width: double.infinity,
+        child: step.done
+            ? const ColoredBox(color: Colors.white)
+            : isCurrent
+                ? const _Working()
+                : ColoredBox(color: Colors.white.withValues(alpha: 0.22)),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bar,
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            if (step.done) ...[
+              const Icon(Icons.check_circle_rounded, size: 12, color: Colors.white),
+              const SizedBox(width: 3),
+            ],
+            Flexible(
+              child: Text(
+                step.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: s.done || isCurrent ? FontWeight.w700 : FontWeight.w500,
-                  color: s.done || isCurrent ? text : muted,
+                  fontWeight: step.done || isCurrent ? FontWeight.w800 : FontWeight.w600,
+                  color: Colors.white.withValues(alpha: step.done || isCurrent ? 1 : 0.6),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
-    }
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+      ],
+    );
+  }
+}
+
+/// The current step's bar: a light that keeps sliding across, so it looks in progress.
+class _Working extends StatefulWidget {
+  const _Working();
+
+  @override
+  State<_Working> createState() => _WorkingState();
+}
+
+class _WorkingState extends State<_Working> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) {
+        final x = -1.0 + 3.0 * _c.value;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment(x - 1, 0),
+              end: Alignment(x + 1, 0),
+              colors: [
+                Colors.white.withValues(alpha: 0.35),
+                Colors.white,
+                Colors.white.withValues(alpha: 0.35),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
