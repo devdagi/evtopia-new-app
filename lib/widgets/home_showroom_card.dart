@@ -99,7 +99,8 @@ class _HomeShowroomCardState extends ConsumerState<HomeShowroomCard> with Widget
           // Grows from the top edge with its bottom showing first, so it reads as sliding
           // down from above the screen while the page below moves down with it.
           from: 0,
-          duration: const Duration(milliseconds: 700),
+          fade: false,
+          duration: const Duration(milliseconds: 850),
           child: SizedBox(width: double.infinity, child: _ProgressCard(visit: visit, cover: true)),
         ),
       );
@@ -241,7 +242,10 @@ class _ProgressCardState extends State<_ProgressCard> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // ── Where: EVTOPIA showroom + visit code ──
-                    Row(
+                    _Enter(
+                      on: widget.cover,
+                      order: 0,
+                      child: Row(
                       children: [
                         if (visit.inService) ...[
                           const _LiveDot(color: Colors.white),
@@ -276,10 +280,14 @@ class _ProgressCardState extends State<_ProgressCard> {
                         ],
                       ],
                     ),
+                    ),
                     const SizedBox(height: 12),
 
                     // ── Car and status ──
-                    Row(
+                    _Enter(
+                      on: widget.cover,
+                      order: 1,
+                      child: Row(
                       children: [
                         Container(
                           width: 50,
@@ -331,19 +339,24 @@ class _ProgressCardState extends State<_ProgressCard> {
                         ),
                       ],
                     ),
+                    ),
                     const SizedBox(height: 16),
 
                     // ── Progress ──
-                    if (visit.steps.isNotEmpty) _Steps(steps: visit.steps, current: visit.currentStep),
+                    if (visit.steps.isNotEmpty)
+                      _Enter(on: widget.cover, order: 2, child: _Steps(steps: visit.steps, current: visit.currentStep)),
 
                     if (chips.isNotEmpty) ...[
                       const SizedBox(height: 14),
-                      Wrap(spacing: 6, runSpacing: 6, children: chips),
+                      _Enter(on: widget.cover, order: 3, child: Wrap(spacing: 6, runSpacing: 6, children: chips)),
                     ],
                     const SizedBox(height: 14),
 
                     // ── Message + action ──
-                    Row(
+                    _Enter(
+                      on: widget.cover,
+                      order: 4,
+                      child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
@@ -374,6 +387,8 @@ class _ProgressCardState extends State<_ProgressCard> {
                           ),
                         ),
                       ],
+                    ),
+
                     ),
 
                     // ── Services: slides down when opened ──
@@ -426,10 +441,19 @@ class _ProgressCardState extends State<_ProgressCard> {
 
 /// Slides the card down from under the greeting when the car arrives at the showroom.
 class _SlideDown extends StatefulWidget {
-  const _SlideDown({super.key, required this.child, this.from = -0.35, this.duration = const Duration(milliseconds: 650)});
+  const _SlideDown({
+    super.key,
+    required this.child,
+    this.from = -0.35,
+    this.fade = true,
+    this.duration = const Duration(milliseconds: 650),
+  });
 
   final Widget child;
   final Duration duration;
+
+  /// Fade in while sliding (off for the covering panel: it slides down solid).
+  final bool fade;
 
   /// Where it starts, as a share of its own height above its place (-1 = fully above).
   final double from;
@@ -440,7 +464,7 @@ class _SlideDown extends StatefulWidget {
 
 class _SlideDownState extends State<_SlideDown> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)..forward();
-  late final Animation<double> _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  late final Animation<double> _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutQuart);
 
   @override
   void dispose() {
@@ -456,7 +480,7 @@ class _SlideDownState extends State<_SlideDown> with SingleTickerProviderStateMi
         alignment: Alignment.bottomCenter, // the card's bottom shows first, as if sliding down
         child: SlideTransition(
           position: Tween<Offset>(begin: Offset(0, widget.from), end: Offset.zero).animate(_curve),
-          child: FadeTransition(opacity: _curve, child: widget.child),
+          child: widget.fade ? FadeTransition(opacity: _curve, child: widget.child) : widget.child,
         ),
       ),
     );
@@ -598,6 +622,33 @@ class _Drop extends StatelessWidget {
       builder: (_, v, c) => Opacity(
         opacity: v,
         child: Transform.translate(offset: Offset(0, -12 * (1 - v)), child: c),
+      ),
+    );
+  }
+}
+
+/// One part of the covering panel dropping into place after the panel slides down,
+/// each a little after the one above, with a small bounce. Plain child when [on] is false.
+class _Enter extends StatelessWidget {
+  const _Enter({required this.on, required this.order, required this.child});
+
+  final bool on;
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final start = (0.22 + 0.1 * order).clamp(0.0, 0.8);
+    final end = (start + 0.42).clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1250),
+      curve: Interval(start, end, curve: Curves.easeOutBack),
+      child: child,
+      builder: (_, v, c) => Opacity(
+        opacity: v.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, -26 * (1 - v)), child: c),
       ),
     );
   }
