@@ -220,7 +220,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                             ),
                             const SizedBox(height: 46),
                             Text(
-                              selectedCat?.name ?? 'Articles',
+                              selectedCat?.name ?? 'Knowledge Hub',
                               style: const TextStyle(color: Colors.white, fontSize: 40, height: 1.05, fontWeight: FontWeight.w400, letterSpacing: -1.4),
                             ),
                             const SizedBox(height: 8),
