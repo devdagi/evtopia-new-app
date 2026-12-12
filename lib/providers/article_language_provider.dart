@@ -1,14 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _articleLanguageKey = 'article_language';
 
-/// Language articles are shown in: 'en' (English) or 'am' (Amharic).
+/// Language articles are shown in: 'am' (Amharic, the default) or 'en' (English).
 /// Articles without an Amharic version are shown in their original text.
 /// The choice is remembered on the phone.
 class ArticleLanguageNotifier extends StateNotifier<String> {
-  ArticleLanguageNotifier() : super('en') {
+  ArticleLanguageNotifier() : super('am') {
     _load();
   }
 
@@ -18,13 +17,10 @@ class ArticleLanguageNotifier extends StateNotifier<String> {
       final saved = prefs.getString(_articleLanguageKey);
       if (saved != null && (saved == 'am' || saved == 'en')) {
         if (saved != state) state = saved;
-        return;
       }
-      // First time: follow the phone's language.
-      final phone = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
-      if (phone == 'am') state = 'am';
+      // Nothing saved yet: stay on Amharic.
     } catch (_) {
-      // Keep English.
+      // Keep Amharic.
     }
   }
 

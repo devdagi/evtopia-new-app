@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/post_model.dart';
+import '../providers/article_language_provider.dart';
 import '../providers/home_provider.dart';
 import '../widgets/article_language_toggle.dart';
 import '../utils/force_refresh.dart';
@@ -48,11 +49,11 @@ int? _readMinutes(PostModel post) {
   return (words / 200).ceil();
 }
 
-/// Date, reading time and language, shown with dots between them.
+/// Date, reading time and a second category, shown with dots between them.
 List<String> _metaParts(PostModel post) => [
       if ((post.createdAt ?? '').isNotEmpty) post.createdAt!,
       if (_readMinutes(post) != null) '${_readMinutes(post)} min read',
-      if (post.categories.length > 1) post.categories[1] else post.language == 'am' ? 'Amharic' : 'English',
+      if (post.categories.length > 1) post.categories[1],
     ];
 
 /// Coloured round badge for a category, like a company logo.
@@ -228,15 +229,6 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                               children: [
                                 Text('Last update ', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 14)),
                                 Text(_ago(_updatedAt), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-                                const Spacer(),
-                                if (notifier.total > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: Text(
-                                      '${notifier.total} article${notifier.total == 1 ? '' : 's'}',
-                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14, fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
                               ],
                             ),
                           ],
@@ -477,7 +469,7 @@ class _RoundIcon extends StatelessWidget {
 
 /// Article card: category badge like a company logo, a big light title,
 /// details with dots, and a soft pill (photo + extras) next to a dark Read button.
-class _ArticleCard extends StatelessWidget {
+class _ArticleCard extends ConsumerWidget {
   const _ArticleCard({required this.post, required this.onTap, this.featured = false});
 
   final PostModel post;
@@ -485,14 +477,14 @@ class _ArticleCard extends StatelessWidget {
   final bool featured;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final amharic = ref.watch(articleLanguageProvider) == 'am';
     final t = _Tone(context);
     final category = post.categories.isNotEmpty ? post.categories.first : 'EVTOPIA Knowledge';
     final badge = _categoryBadge(category);
     final meta = _metaParts(post);
     final width = MediaQuery.sizeOf(context).width;
     final banner = imageUrl(post.banner);
-    final bilingual = post.languages.length > 1;
 
     // What else the article has, for the pill.
     final videos = post.videoLinks?.length ?? 0;
@@ -520,7 +512,7 @@ class _ArticleCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Category like a company line, plus price / language badges
+                // Category like a company line
                 Row(
                   children: [
                     Container(
@@ -538,8 +530,6 @@ class _ArticleCard extends StatelessWidget {
                         style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2),
                       ),
                     ),
-                    // Price is shown only on the article page, not on the card.
-                    if (bilingual) const _Tag(label: 'EN · አማ'),
                   ],
                 ),
                 // Big photo only when ticked in admin ("Show the big image in the app").
@@ -616,7 +606,7 @@ class _ArticleCard extends StatelessWidget {
                               ],
                               Flexible(
                                 child: Text(
-                                  pillText.isEmpty ? 'Read the full story' : pillText,
+                                  pillText.isEmpty ? (amharic ? 'ሙሉውን ያንብቡ' : 'Read the full story') : pillText,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w500),
@@ -635,7 +625,7 @@ class _ArticleCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Read', style: TextStyle(color: t.onInk, fontSize: 15, fontWeight: FontWeight.w600)),
+                          Text(amharic ? 'ያንብቡ' : 'Read', style: TextStyle(color: t.onInk, fontSize: 15, fontWeight: FontWeight.w600)),
                           const SizedBox(width: 6),
                           Icon(Icons.north_east_rounded, size: 17, color: t.onInk),
                         ],
@@ -647,29 +637,6 @@ class _ArticleCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    final fg = t.text;
-    return Container(
-      margin: const EdgeInsets.only(left: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(20)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
-        ],
       ),
     );
   }
