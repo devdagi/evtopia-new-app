@@ -3,13 +3,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/article_language_provider.dart';
 
-/// EN / አማ switch for articles, sized for the dark photo headers.
+/// EN / አማ switch for articles. [onLight] styles it for a light header
+/// (the default suits the dark photo headers).
 class ArticleLanguageToggle extends ConsumerWidget {
-  const ArticleLanguageToggle({super.key});
+  const ArticleLanguageToggle({super.key, this.onLight = false});
+
+  final bool onLight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(articleLanguageProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final light = onLight && !isDark;
+    final pillOn = light ? const Color(0xFF22272A) : Colors.white;
+    final textOn = light ? Colors.white : const Color(0xFF0E1A14);
+    final textOff = light ? const Color(0xFF22272A) : Colors.white;
     Widget option(String code, String label) {
       final selected = lang == code;
       return Semantics(
@@ -27,7 +35,7 @@ class ArticleLanguageToggle extends ConsumerWidget {
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? Colors.white : Colors.transparent,
+              color: selected ? pillOn : Colors.transparent,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
@@ -35,7 +43,7 @@ class ArticleLanguageToggle extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: selected ? const Color(0xFF0E1A14) : Colors.white,
+                color: selected ? textOn : textOff,
               ),
             ),
           ),
@@ -46,9 +54,9 @@ class ArticleLanguageToggle extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.28),
+        color: light ? Colors.white : Colors.black.withValues(alpha: 0.28),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+        border: Border.all(color: light ? const Color(0xFFE6E8EB) : Colors.white.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

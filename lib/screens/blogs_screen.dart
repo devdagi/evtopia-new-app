@@ -30,11 +30,14 @@ class _Tone {
   Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
   Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9AA2AC);
   Color get accent => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
+  /// Dark "Read" button (charcoal on light, white on dark).
+  Color get ink => isDark ? Colors.white : const Color(0xFF22272A);
+  Color get onInk => isDark ? const Color(0xFF111316) : Colors.white;
   Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
 
   List<BoxShadow> get shadow => isDark
       ? const []
-      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))];
+      : [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 24, offset: const Offset(0, 10))];
 }
 
 /// Rough reading time (about 200 words a minute); null for very short text.
@@ -45,10 +48,34 @@ int? _readMinutes(PostModel post) {
   return (words / 200).ceil();
 }
 
-String _meta(PostModel post) => [
+/// Date, reading time and language, shown with dots between them.
+List<String> _metaParts(PostModel post) => [
       if ((post.createdAt ?? '').isNotEmpty) post.createdAt!,
       if (_readMinutes(post) != null) '${_readMinutes(post)} min read',
-    ].join('  ·  ');
+      if (post.categories.length > 1) post.categories[1] else post.language == 'am' ? 'Amharic' : 'English',
+    ];
+
+/// Coloured round badge for a category, like a company logo.
+({IconData icon, Color bg, Color fg}) _categoryBadge(String? name) {
+  final n = (name ?? '').toLowerCase();
+  if (n.contains('battery')) return (icon: Icons.battery_charging_full_rounded, bg: const Color(0xFFFFD02F), fg: const Color(0xFF1B1B1B));
+  if (n.contains('charg')) return (icon: Icons.ev_station_rounded, bg: const Color(0xFF2AA6F5), fg: Colors.white);
+  if (n.contains('buy') || n.contains('price') || n.contains('market')) return (icon: Icons.shopping_bag_rounded, bg: const Color(0xFF16A05A), fg: Colors.white);
+  if (n.contains('tech')) return (icon: Icons.memory_rounded, bg: const Color(0xFF7C5CFF), fg: Colors.white);
+  if (n.contains('news')) return (icon: Icons.newspaper_rounded, bg: const Color(0xFFFF6B3D), fg: Colors.white);
+  if (n.contains('maint') || n.contains('service') || n.contains('repair')) return (icon: Icons.build_rounded, bg: const Color(0xFF22272A), fg: Colors.white);
+  if (n.contains('safe')) return (icon: Icons.shield_rounded, bg: const Color(0xFFE5484D), fg: Colors.white);
+  return (icon: Icons.auto_stories_rounded, bg: const Color(0xFF16A05A), fg: Colors.white);
+}
+
+String _ago(DateTime? at) {
+  if (at == null) return '…';
+  final d = DateTime.now().difference(at);
+  if (d.inSeconds < 10) return 'just now';
+  if (d.inMinutes < 1) return '${d.inSeconds}s ago';
+  if (d.inHours < 1) return '${d.inMinutes}m ago';
+  return '${d.inHours}h ago';
+}
 
 /// Lists all blogs (paginated).
 class BlogsScreen extends ConsumerStatefulWidget {
@@ -62,15 +89,22 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _searchDebounce;
+  Timer? _clock;
+  DateTime? _updatedAt;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    // Keeps "Last update … ago" current.
+    _clock = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _clock?.cancel();
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
     _scrollController.dispose();
@@ -119,6 +153,10 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
   Widget build(BuildContext context) {
     final t = _Tone(context);
     final async = ref.watch(blogsListProvider);
+    ref.listen<AsyncValue<List<PostModel>>>(blogsListProvider, (_, next) {
+      if (next is AsyncData) setState(() => _updatedAt = DateTime.now());
+    });
+    if (_updatedAt == null && async is AsyncData && async.valueOrNull?.isNotEmpty == true) _updatedAt = DateTime.now();
     final notifier = ref.read(blogsListProvider.notifier);
     final selected = notifier.category;
     final searching = notifier.search.isNotEmpty;
@@ -130,75 +168,57 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
     final topPad = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: t.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: t.bg,
         body: RefreshIndicator(
           onRefresh: _refresh,
           color: t.accent,
-          edgeOffset: topPad + kToolbarHeight,
+          edgeOffset: topPad,
           child: CustomScrollView(
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             slivers: [
-              // ── Header (original photo banner) ──
-              SliverAppBar(
-                expandedHeight: 160.0,
-                floating: false,
-                pinned: true,
-                stretch: true,
-                backgroundColor: Colors.transparent,
-                elevation: 0,
-                leading: Navigator.canPop(context)
-                    ? IconButton(
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      )
-                    : null,
-                automaticallyImplyLeading: false,
-                actions: [
-                  const Center(child: ArticleLanguageToggle()),
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                    onPressed: _refresh,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                flexibleSpace: FlexibleSpaceBar(
-                  stretchModes: const [StretchMode.zoomBackground, StretchMode.fadeTitle],
-                  centerTitle: true,
-                  title: Text(
-                    'Articles',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 20,
-                      letterSpacing: -0.5,
-                      shadows: [
-                        Shadow(color: Colors.black.withValues(alpha: 0.2), offset: const Offset(0, 2), blurRadius: 4),
-                      ],
-                    ),
-                  ),
-                  background: Stack(
-                    fit: StackFit.expand,
+              // ── Header: big light title, last update, language and refresh ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, topPad + 8, 12, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset(
-                        'assets/images/blog.png',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.center,
-                        filterQuality: FilterQuality.medium,
+                      Row(
+                        children: [
+                          if (Navigator.canPop(context))
+                            _RoundIcon(
+                              icon: Icons.arrow_back_ios_new_rounded,
+                              onTap: () => Navigator.of(context).maybePop(),
+                            ),
+                          const Spacer(),
+                          const ArticleLanguageToggle(onLight: true),
+                          const SizedBox(width: 8),
+                          _RoundIcon(icon: Icons.refresh_rounded, onTap: _refresh),
+                        ],
                       ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              Colors.black.withValues(alpha: 0.65),
-                              Colors.black.withValues(alpha: 0.20),
-                            ],
-                          ),
-                        ),
+                      const SizedBox(height: 14),
+                      Text(
+                        selectedCat?.name ?? 'Articles',
+                        style: TextStyle(color: t.text, fontSize: 40, height: 1.05, fontWeight: FontWeight.w400, letterSpacing: -1.4),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Text('Last update ', style: TextStyle(color: t.faint, fontSize: 14)),
+                          Text(_ago(_updatedAt), style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                          const Spacer(),
+                          if (notifier.total > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Text(
+                                '${notifier.total} article${notifier.total == 1 ? '' : 's'}',
+                                style: TextStyle(color: t.muted, fontSize: 14, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -208,7 +228,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
               // Search across all articles
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
                   child: TextField(
                     controller: _searchCtrl,
                     onChanged: _onSearchChanged,
@@ -223,10 +243,10 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                           : IconButton(icon: Icon(Icons.close_rounded, color: t.faint), onPressed: _clearSearch),
                       filled: true,
                       fillColor: t.card,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: t.line)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: t.line)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: t.accent, width: 1.5)),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: t.line)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: t.line)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: t.ink, width: 1.2)),
                     ),
                   ),
                 ),
@@ -236,10 +256,10 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
               if (cats.isNotEmpty)
                 SliverToBoxAdapter(
                   child: SizedBox(
-                    height: 54,
+                    height: 62,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                       children: [
                         _CategoryChip(label: 'All', selected: selected == null, onTap: () => _pickCategory(null)),
                         for (final c in cats)
@@ -287,7 +307,8 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                          child: _FeaturedCard(
+                          child: _ArticleCard(
+                            featured: true,
                             post: featured,
                             onTap: () => Navigator.of(context).pushNamed('/blog-detail', arguments: featured.id),
                           ).animate().fadeIn(duration: 350.ms).slideY(begin: 0.04, curve: Curves.easeOutCubic),
@@ -297,10 +318,10 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                       if (rest.isNotEmpty || searching)
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
+                            padding: const EdgeInsets.fromLTRB(22, 28, 20, 14),
                             child: Text(
-                              searching ? '${notifier.total} result${notifier.total == 1 ? '' : 's'}' : (selectedCat?.name ?? 'Latest articles'),
-                              style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                              searching ? '${notifier.total} result${notifier.total == 1 ? '' : 's'}' : 'Latest',
+                              style: TextStyle(color: t.text, fontSize: 26, fontWeight: FontWeight.w400, letterSpacing: -0.8),
                             ),
                           ),
                         ),
@@ -309,9 +330,9 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         sliver: SliverList.separated(
                           itemCount: rest.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 16),
+                          separatorBuilder: (_, __) => const SizedBox(height: 14),
                           itemBuilder: (context, i) => RepaintBoundary(
-                            child: _ArticleRow(
+                            child: _ArticleCard(
                               post: rest[i],
                               onTap: () => Navigator.of(context).pushNamed('/blog-detail', arguments: rest[i].id),
                             ),
@@ -358,19 +379,19 @@ class _CategoryChip extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Material(
-        color: selected ? t.accent : t.card,
-        shape: StadiumBorder(side: BorderSide(color: selected ? t.accent : t.line)),
+        color: selected ? t.ink : t.card,
+        shape: StadiumBorder(side: BorderSide(color: selected ? t.ink : t.line)),
         child: InkWell(
           onTap: onTap,
           customBorder: const StadiumBorder(),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Center(
               child: Text(
                 label,
                 style: TextStyle(
-                  color: selected ? t.onAccent : t.text,
-                  fontSize: 13,
+                  color: selected ? t.onInk : t.text,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -410,112 +431,194 @@ class _Cover extends StatelessWidget {
   }
 }
 
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.post, required this.onTap});
+class _RoundIcon extends StatelessWidget {
+  const _RoundIcon({required this.icon, required this.onTap});
 
-  final PostModel post;
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final category = post.categories.isNotEmpty ? post.categories.first : null;
-    final meta = _meta(post);
+    return Material(
+      color: t.card,
+      shape: CircleBorder(side: BorderSide(color: t.line)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 19, color: t.text)),
+      ),
+    );
+  }
+}
+
+/// Article card: category badge like a company logo, a big light title,
+/// details with dots, and a soft pill (photo + extras) next to a dark Read button.
+class _ArticleCard extends StatelessWidget {
+  const _ArticleCard({required this.post, required this.onTap, this.featured = false});
+
+  final PostModel post;
+  final VoidCallback onTap;
+  final bool featured;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final category = post.categories.isNotEmpty ? post.categories.first : 'EVTOPIA Knowledge';
+    final badge = _categoryBadge(category);
+    final meta = _metaParts(post);
     final width = MediaQuery.sizeOf(context).width;
+    final banner = imageUrl(post.banner);
+    final bilingual = post.languages.length > 1;
+    final price = (post.price ?? '').trim().replaceFirst(RegExp(r'\.0+$'), '');
+
+    // What else the article has, for the pill.
+    final videos = post.videoLinks?.length ?? 0;
+    final pdfs = post.pdfs?.length ?? 0;
+    final extras = [
+      if (videos > 0) '$videos video${videos == 1 ? '' : 's'}',
+      if (pdfs > 0) '$pdfs PDF${pdfs == 1 ? '' : 's'}',
+    ];
+    final pillText = extras.isNotEmpty ? extras.join(' + ') : (post.shortDescription ?? '').trim();
+    final thumbs = <String>[
+      if (banner.isNotEmpty) banner,
+      for (final i in post.images ?? const <String>[]) imageUrl(i),
+    ].where((u) => u.isNotEmpty).take(3).toList();
 
     return Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), boxShadow: t.shadow),
+      decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(32), boxShadow: t.shadow),
       child: Material(
-        borderRadius: BorderRadius.circular(26),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(32),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: AspectRatio(
-            aspectRatio: 4 / 3.6,
-            child: Stack(
-              fit: StackFit.expand,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Cover(url: imageUrl(post.banner), cacheWidth: width, iconSize: 56),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black.withValues(alpha: 0.88)],
-                      stops: const [0.25, 1],
+                // Category like a company line, plus price / language badges
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(color: badge.bg, shape: BoxShape.circle),
+                      child: Icon(badge.icon, size: 16, color: badge.fg),
                     ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2),
+                      ),
+                    ),
+                    if (post.isPaid) _Tag(icon: Icons.lock_rounded, label: price.isEmpty ? 'Premium' : 'ETB $price'),
+                    if (bilingual && !post.isPaid) const _Tag(label: 'EN · አማ'),
+                  ],
+                ),
+                if (featured && banner.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: AspectRatio(aspectRatio: 16 / 9, child: _Cover(url: banner, cacheWidth: width, iconSize: 48)),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Text(
+                  post.title,
+                  maxLines: featured ? 4 : 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: featured ? 31 : 27,
+                    height: 1.1,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: -0.9,
                   ),
                 ),
-                Positioned(
-                  top: 14,
-                  left: 14,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.auto_awesome_rounded, size: 13, color: Color(0xFF16A05A)),
-                        SizedBox(width: 4),
-                        Text(
-                          'Featured',
-                          style: TextStyle(color: Color(0xFF111316), fontSize: 11.5, fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ),
+                const SizedBox(height: 10),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (var i = 0; i < meta.length; i++) ...[
+                      if (i > 0) Container(width: 4, height: 4, decoration: BoxDecoration(color: t.faint, shape: BoxShape.circle)),
+                      Text(meta[i], style: TextStyle(color: t.faint, fontSize: 14, fontWeight: FontWeight.w500)),
+                    ],
+                  ],
                 ),
-                Positioned(
-                  left: 18,
-                  right: 18,
-                  bottom: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (category != null)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(8)),
-                          child: Text(
-                            category,
-                            style: TextStyle(color: t.onAccent, fontSize: 11, fontWeight: FontWeight.w800),
+                const SizedBox(height: 16),
+                Divider(height: 1, thickness: 1, color: t.line),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: EdgeInsets.fromLTRB(thumbs.isEmpty ? 14 : 5, 5, 14, 5),
+                          decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(30)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (thumbs.isNotEmpty) ...[
+                                SizedBox(
+                                  width: 34.0 + (thumbs.length - 1) * 20,
+                                  height: 34,
+                                  child: Stack(
+                                    children: [
+                                      for (var i = 0; i < thumbs.length; i++)
+                                        Positioned(
+                                          left: i * 20.0,
+                                          child: Container(
+                                            width: 34,
+                                            height: 34,
+                                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t.soft, width: 2)),
+                                            child: ClipOval(child: _Cover(url: thumbs[i], cacheWidth: 80, iconSize: 14)),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              if (extras.isNotEmpty) ...[
+                                Icon(videos > 0 ? Icons.play_circle_fill_rounded : Icons.picture_as_pdf_rounded, size: 16, color: t.muted),
+                                const SizedBox(width: 5),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  pillText.isEmpty ? 'Read the full story' : pillText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      Text(
-                        post.title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                        ),
                       ),
-                      if ((post.shortDescription ?? '').trim().isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          post.shortDescription!.trim(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5, height: 1.4),
-                        ),
-                      ],
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Icon(Icons.schedule_rounded, size: 13, color: Colors.white.withValues(alpha: 0.7)),
-                            const SizedBox(width: 5),
-                            Text(meta, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(30)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Read', style: TextStyle(color: t.onInk, fontSize: 15, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 6),
+                          Icon(Icons.north_east_rounded, size: 17, color: t.onInk),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -526,126 +629,26 @@ class _FeaturedCard extends StatelessWidget {
   }
 }
 
-class _ArticleRow extends StatelessWidget {
-  const _ArticleRow({required this.post, required this.onTap});
+class _Tag extends StatelessWidget {
+  const _Tag({required this.label, this.icon});
 
-  final PostModel post;
-  final VoidCallback onTap;
+  final String label;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final category = post.categories.isNotEmpty ? post.categories.first : null;
-    final meta = _meta(post);
-    final summary = (post.shortDescription ?? '').trim();
-    final width = MediaQuery.sizeOf(context).width;
-
+    final fg = t.text;
     return Container(
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: t.line),
-        boxShadow: t.shadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Big photo with category tag
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _Cover(url: imageUrl(post.banner), cacheWidth: width, iconSize: 44),
-                        if (category != null)
-                          Positioned(
-                            top: 10,
-                            left: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.94),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                category.toUpperCase(),
-                                style: const TextStyle(
-                                  color: Color(0xFF16A05A),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 14, 6, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        post.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: t.text,
-                          fontSize: 18,
-                          height: 1.25,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      if (summary.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          summary,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.45),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(Icons.schedule_rounded, size: 14, color: t.faint),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              meta.isEmpty ? 'EVTOPIA Knowledge Hub' : meta,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: t.faint, fontSize: 12, fontWeight: FontWeight.w500),
-                            ),
-                          ),
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.14), shape: BoxShape.circle),
-                            child: Icon(Icons.arrow_forward_rounded, size: 17, color: t.accent),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+          Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+        ],
       ),
     );
   }
