@@ -168,7 +168,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
     final topPad = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: t.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: t.bg,
         body: RefreshIndicator(
@@ -179,46 +179,68 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             slivers: [
-              // ── Header: big light title, last update, language and refresh ──
+              // ── Header: the Articles photo behind the big title, last update, language and refresh ──
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, topPad + 8, 12, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                  child: Stack(
                     children: [
-                      Row(
-                        children: [
-                          if (Navigator.canPop(context))
-                            _RoundIcon(
-                              icon: Icons.arrow_back_ios_new_rounded,
-                              onTap: () => Navigator.of(context).maybePop(),
-                            ),
-                          const Spacer(),
-                          const ArticleLanguageToggle(onLight: true),
-                          const SizedBox(width: 8),
-                          _RoundIcon(icon: Icons.refresh_rounded, onTap: _refresh),
-                        ],
+                      Positioned.fill(
+                        child: Image.asset('assets/images/blog.png', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        selectedCat?.name ?? 'Articles',
-                        style: TextStyle(color: t.text, fontSize: 40, height: 1.05, fontWeight: FontWeight.w400, letterSpacing: -1.4),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Text('Last update ', style: TextStyle(color: t.faint, fontSize: 14)),
-                          Text(_ago(_updatedAt), style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                          const Spacer(),
-                          if (notifier.total > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Text(
-                                '${notifier.total} article${notifier.total == 1 ? '' : 's'}',
-                                style: TextStyle(color: t.muted, fontSize: 14, fontWeight: FontWeight.w600),
-                              ),
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.black.withValues(alpha: 0.35), Colors.black.withValues(alpha: 0.78)],
                             ),
-                        ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(20, topPad + 8, 12, 22),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                if (Navigator.canPop(context))
+                                  _RoundIcon(
+                                    icon: Icons.arrow_back_ios_new_rounded,
+                                    onTap: () => Navigator.of(context).maybePop(),
+                                    onPhoto: true,
+                                  ),
+                                const Spacer(),
+                                const ArticleLanguageToggle(),
+                                const SizedBox(width: 8),
+                                _RoundIcon(icon: Icons.refresh_rounded, onTap: _refresh, onPhoto: true),
+                              ],
+                            ),
+                            const SizedBox(height: 46),
+                            Text(
+                              selectedCat?.name ?? 'Articles',
+                              style: const TextStyle(color: Colors.white, fontSize: 40, height: 1.05, fontWeight: FontWeight.w400, letterSpacing: -1.4),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Text('Last update ', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 14)),
+                                Text(_ago(_updatedAt), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                                const Spacer(),
+                                if (notifier.total > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Text(
+                                      '${notifier.total} article${notifier.total == 1 ? '' : 's'}',
+                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -432,21 +454,22 @@ class _Cover extends StatelessWidget {
 }
 
 class _RoundIcon extends StatelessWidget {
-  const _RoundIcon({required this.icon, required this.onTap});
+  const _RoundIcon({required this.icon, required this.onTap, this.onPhoto = false});
 
   final IconData icon;
   final VoidCallback onTap;
+  final bool onPhoto;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
     return Material(
-      color: t.card,
-      shape: CircleBorder(side: BorderSide(color: t.line)),
+      color: onPhoto ? Colors.black.withValues(alpha: 0.28) : t.card,
+      shape: CircleBorder(side: BorderSide(color: onPhoto ? Colors.white.withValues(alpha: 0.35) : t.line)),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 19, color: t.text)),
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 19, color: onPhoto ? Colors.white : t.text)),
       ),
     );
   }
@@ -520,7 +543,8 @@ class _ArticleCard extends StatelessWidget {
                     if (bilingual && !post.isPaid) const _Tag(label: 'EN · አማ'),
                   ],
                 ),
-                if (featured && banner.isNotEmpty) ...[
+                // Big photo only when ticked in admin ("Show the big image in the app").
+                if (post.showBigImage && banner.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(22),

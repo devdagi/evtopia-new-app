@@ -18,7 +18,11 @@ class PostModel {
     this.price,
     this.locked = false,
     this.languages = const ['en'],
+    this.showBigImage = false,
   });
+
+  /// Ticked in admin: the article card shows the big photo.
+  final bool showBigImage;
 
   final int id;
   final String title;
@@ -98,6 +102,7 @@ class PostModel {
       isPaid: json['is_paid'] == true,
       price: _str(json['price']),
       locked: json['locked'] == true,
+      showBigImage: json['show_big_image'] == true || json['show_big_image'] == 1,
       languages: json['languages'] is List
           ? (json['languages'] as List).map((e) => e.toString()).toList()
           : const ['en'],
