@@ -493,7 +493,6 @@ class _ArticleCard extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final banner = imageUrl(post.banner);
     final bilingual = post.languages.length > 1;
-    final price = (post.price ?? '').trim().replaceFirst(RegExp(r'\.0+$'), '');
 
     // What else the article has, for the pill.
     final videos = post.videoLinks?.length ?? 0;
@@ -539,8 +538,8 @@ class _ArticleCard extends StatelessWidget {
                         style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2),
                       ),
                     ),
-                    if (post.isPaid) _Tag(icon: Icons.lock_rounded, label: price.isEmpty ? 'Premium' : 'ETB $price'),
-                    if (bilingual && !post.isPaid) const _Tag(label: 'EN · አማ'),
+                    // Price is shown only on the article page, not on the card.
+                    if (bilingual) const _Tag(label: 'EN · አማ'),
                   ],
                 ),
                 // Big photo only when ticked in admin ("Show the big image in the app").
@@ -654,10 +653,9 @@ class _ArticleCard extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag({required this.label, this.icon});
+  const _Tag({required this.label});
 
   final String label;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -670,7 +668,6 @@ class _Tag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
           Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
         ],
       ),
