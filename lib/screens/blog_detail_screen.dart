@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -110,7 +112,8 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                   physics: const BouncingScrollPhysics(),
                   slivers: [
                     SliverAppBar(
-                      expandedHeight: 330,
+                      // Room for the toolbar, a full 16:9 picture, and the sheet's 28px overlap.
+                      expandedHeight: kToolbarHeight + MediaQuery.sizeOf(context).width * 9 / 16 + 28,
                       pinned: true,
                       stretch: true,
                       backgroundColor: t.isDark ? const Color(0xFF0B0E11) : const Color(0xFF0E1A14),
@@ -529,10 +532,25 @@ class _BannerImage extends StatelessWidget {
         child: Center(child: Icon(Icons.article_rounded, size: 64, color: t.faint)),
       );
     }
-    return OptimizedNetworkImage(
-      url: url,
-      cacheWidth: MediaQuery.sizeOf(context).width * 1.4,
-      fit: BoxFit.cover,
+    final width = MediaQuery.sizeOf(context).width;
+    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    // The whole picture stays visible between the toolbar and the sheet; a blurred copy
+    // fills the rest, so square or portrait covers are not cut off.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Opacity(
+            opacity: 0.75,
+            child: OptimizedNetworkImage(url: url, cacheWidth: width * 0.5, fit: BoxFit.cover),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: top, bottom: 28),
+          child: OptimizedNetworkImage(url: url, cacheWidth: width * 1.4, fit: BoxFit.contain),
+        ),
+      ],
     );
   }
 }
