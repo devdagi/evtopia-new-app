@@ -44,10 +44,14 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
     if (p == null || p.isPaid) return;
     _txRef = p.txRef;
     if (p.isFailed) {
-      _message = 'Your last payment did not go through. You can try again.';
+      _message = _t('Your last payment did not go through. You can try again.', 'የመጨረሻው ክፍያዎ አልተሳካም። እንደገና መሞከር ይችላሉ።');
       _messageIsError = true;
     }
   }
+
+  /// The paywall speaks the article's language (EN / አማ toggle).
+  bool get _am => widget.post.language == 'am';
+  String _t(String en, String am) => _am ? am : en;
 
   String get _price {
     final n = double.tryParse(widget.post.price ?? '') ?? 0;
@@ -98,7 +102,7 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
       if (result.unlocked) {
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Payment received. The whole article is unlocked.')),
+          SnackBar(content: Text(_t('Payment received. The whole article is unlocked.', 'ክፍያው ደርሷል። ጽሁፉ ሙሉ በሙሉ ተከፍቷል።'))),
         );
         ref.invalidate(blogDetailProvider(widget.post.id));
         return;
@@ -107,10 +111,12 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
       setState(() {
         _messageIsError = failed;
         _message = failed
-            ? 'The payment did not go through. You can try again.'
+            ? _t('The payment did not go through. You can try again.', 'ክፍያው አልተሳካም። እንደገና መሞከር ይችላሉ።')
             : (quietIfPending
-                ? 'Payment not finished. If you already paid, tap "Check my payment".'
-                : 'Chapa has not confirmed this payment yet. If you finished paying, check again in a minute.');
+                ? _t('Payment not finished. If you already paid, tap "Check my payment".',
+                    'ክፍያው አልተጠናቀቀም። ከፍለው ከሆነ «ክፍያዬን አረጋግጥ»ን ይጫኑ።')
+                : _t('Chapa has not confirmed this payment yet. If you finished paying, check again in a minute.',
+                    'ቻፓ ይህን ክፍያ ገና አላረጋገጠም። ክፍያውን ጨርሰው ከሆነ ከአንድ ደቂቃ በኋላ እንደገና ያረጋግጡ።'));
       });
     } on ArticlePurchaseException catch (e) {
       if (!mounted) return;
@@ -152,11 +158,11 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
           Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF59E0B)),
             const SizedBox(width: 4),
-            Text('Paid article', style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w600)),
+            Text(_t('Paid article', 'የሚከፈልበት ጽሁፍ'), style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 14),
           Text(
-            'Read the rest of this article',
+            _t('Read the rest of this article', 'የዚህን ጽሁፍ ቀሪ ክፍል ያንብቡ'),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: text,
@@ -169,7 +175,8 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Unlock the full article for a one-time payment of $_price ETB. It stays yours in the app and on the website.',
+            _t('Unlock the full article for a one-time payment of $_price ETB. It stays yours in the app and on the website.',
+                'ሙሉውን ጽሁፍ በአንድ ጊዜ $_price ብር ክፍያ ይክፈቱ። በመተግበሪያውም በድረ-ገጹም ለዘለቄታው የእርስዎ ይሆናል።'),
             textAlign: TextAlign.center,
             style: TextStyle(color: muted, fontSize: 15, height: 1.5),
           ),
@@ -200,16 +207,16 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
             Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: text)),
               const SizedBox(width: 12),
-              Text('Checking your payment with Chapa...', style: TextStyle(color: muted, fontSize: 14)),
+              Text(_t('Checking your payment with Chapa...', 'ክፍያዎን ከቻፓ ጋር በማረጋገጥ ላይ...'), style: TextStyle(color: muted, fontSize: 14)),
             ])
           else if (!signedIn) ...[
             FilledButton(
               onPressed: () => requireAuth(context, ref),
               style: buttonStyle,
-              child: const Text('Sign in to unlock', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              child: Text(_t('Sign in to unlock', 'ለመክፈት ይግቡ'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(height: 12),
-            Text('Sign in first so the article stays unlocked on your account.',
+            Text(_t('Sign in first so the article stays unlocked on your account.', 'ጽሁፉ በአካውንትዎ ተከፍቶ እንዲቆይ መጀመሪያ ይግቡ።'),
                 textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13)),
           ] else ...[
             FilledButton(
@@ -217,7 +224,7 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
               style: buttonStyle,
               child: _starting
                   ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: buttonFg))
-                  : Text('Unlock for $_price ETB', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  : Text(_t('Unlock for $_price ETB', 'በ$_price ብር ይክፈቱ'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ),
             if ((_txRef ?? '').isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -225,8 +232,8 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
                 onPressed: busy ? null : () => _verify(),
                 style: TextButton.styleFrom(foregroundColor: text),
                 child: Text.rich(TextSpan(children: [
-                  TextSpan(text: 'Already paid? ', style: TextStyle(color: muted)),
-                  const TextSpan(text: 'Check my payment', style: TextStyle(decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
+                  TextSpan(text: _t('Already paid? ', 'ከፍለዋል? '), style: TextStyle(color: muted)),
+                  TextSpan(text: _t('Check my payment', 'ክፍያዬን አረጋግጥ'), style: const TextStyle(decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
                 ])),
               ),
             ],
@@ -234,15 +241,15 @@ class _ArticlePaywallState extends ConsumerState<ArticlePaywall> {
           const SizedBox(height: 26),
           Divider(height: 1, color: line),
           const SizedBox(height: 18),
-          _Benefit(icon: Icons.article_outlined, title: 'The whole article', text: 'Every section, picture and file', color: text, muted: muted, faint: faint),
-          _Benefit(icon: Icons.devices_outlined, title: 'App and website', text: 'Read it on any device', color: text, muted: muted, faint: faint),
-          _Benefit(icon: Icons.verified_outlined, title: 'Pay once', text: 'No subscription, yours to keep', color: text, muted: muted, faint: faint),
+          _Benefit(icon: Icons.article_outlined, title: _t('The whole article', 'ሙሉው ጽሁፍ'), text: _t('Every section, picture and file', 'እያንዳንዱ ክፍል፣ ምስል እና ፋይል'), color: text, muted: muted, faint: faint),
+          _Benefit(icon: Icons.devices_outlined, title: _t('App and website', 'መተግበሪያ እና ድረ-ገጽ'), text: _t('Read it on any device', 'በማንኛውም መሳሪያ ያንብቡ'), color: text, muted: muted, faint: faint),
+          _Benefit(icon: Icons.verified_outlined, title: _t('Pay once', 'አንድ ጊዜ ይክፈሉ'), text: _t('No subscription, yours to keep', 'ምዝገባ የለም፣ ለዘለቄታው የእርስዎ ነው'), color: text, muted: muted, faint: faint),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.lock_outline_rounded, size: 13, color: faint),
             const SizedBox(width: 5),
             Flexible(
-              child: Text('Secure payment by Chapa: telebirr, CBE Birr, M-Pesa, bank or card',
+              child: Text(_t('Secure payment by Chapa: telebirr, CBE Birr, M-Pesa, bank or card', 'ደህንነቱ የተጠበቀ ክፍያ በቻፓ፦ ቴሌብር፣ ሲቢኢ ብር፣ ኤም-ፔሳ፣ ባንክ ወይም ካርድ'),
                   textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 11.5)),
             ),
           ]),
