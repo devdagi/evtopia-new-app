@@ -63,7 +63,7 @@ class _NotificationPollingControllerState
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-/// Main shell after login: bottom nav with Home, EV's, Blog, Profile.
+/// Main shell after login: bottom nav with Home, EV, Articles, Profile.
 class MainShellScreen extends StatefulWidget {
   const MainShellScreen({super.key});
 
@@ -119,7 +119,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   // A getter so the names follow the app language when it changes.
   static List<_NavItem> get _tabs => [
     _NavItem(label: 'Home'.tr, icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
-    _NavItem(label: "EV's", icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
+    _NavItem(label: 'EV'.tr, icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
     _NavItem(label: 'Articles'.tr, icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
     _NavItem(label: 'Profile'.tr, icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
