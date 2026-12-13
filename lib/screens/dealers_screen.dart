@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -37,6 +38,10 @@ class DealersScreen extends ConsumerStatefulWidget {
 class _DealersScreenState extends ConsumerState<DealersScreen> {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _searchFocus = FocusNode();
+
+  /// True once the big header has scrolled away: shows the compact top bar.
+  bool _compact = false;
   final List<DealerModel> _dealers = [];
   bool _loading = true;
   bool _loadingMore = false;
@@ -59,11 +64,14 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
   void _onScroll() {
+    final compact = _scrollCtrl.offset > 190;
+    if (compact != _compact) setState(() => _compact = compact);
     if (_loadingMore || _page >= _lastPage) return;
     if (_scrollCtrl.position.pixels > _scrollCtrl.position.maxScrollExtent - 280) {
       _load();
@@ -208,6 +216,25 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
     );
   }
 
+  /// Back to the top and into the search box (from the compact bar).
+  Future<void> _jumpToSearch() async {
+    HapticFeedback.selectionClick();
+    await _scrollCtrl.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    if (mounted) _searchFocus.requestFocus();
+  }
+
+  bool _hasMap(DealerModel d) =>
+      (d.latitude != null && d.longitude != null) || (d.location ?? '').trim().isNotEmpty;
+
+  Future<void> _openMaps(DealerModel d) async {
+    HapticFeedback.selectionClick();
+    final query = d.latitude != null && d.longitude != null
+        ? '${d.latitude},${d.longitude}'
+        : Uri.encodeComponent((d.location ?? '').trim());
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
+    if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _callPhone(String? phone) async {
     if (phone == null || phone.isEmpty) return;
     final uri = Uri(scheme: 'tel', path: phone);
@@ -247,7 +274,10 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                 separatorBuilder: (_, __) => const Gap(12),
                 itemBuilder: (context, i) {
                   final dealer = _featuredDealers[i];
-                  return _FeaturedDealerCard(dealer: dealer, onTap: () => _openDealer(dealer));
+                  return _FeaturedDealerCard(dealer: dealer, onTap: () => _openDealer(dealer))
+                      .animate()
+                      .fadeIn(duration: 320.ms, delay: (i * 70).ms)
+                      .slideX(begin: 0.08, end: 0, duration: 320.ms, delay: (i * 70).ms, curve: Curves.easeOutCubic);
                 },
               ),
             ),
@@ -280,8 +310,12 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                             _callPhone(phone);
                           }
                         : null,
+                    onDirections: _hasMap(dealer) ? () => _openMaps(dealer) : null,
                   ),
-                );
+                )
+                    .animate(key: ValueKey('dealer-${dealer.id}'))
+                    .fadeIn(duration: 320.ms, delay: ((index % 8) * 55).ms)
+                    .slideY(begin: 0.06, end: 0, duration: 320.ms, delay: ((index % 8) * 55).ms, curve: Curves.easeOutCubic);
               },
               childCount: _dealers.length,
             ),
@@ -299,78 +333,189 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: _compact && !t.isDark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: t.bg,
-        body: RefreshIndicator(
-          color: t.accent,
-          edgeOffset: MediaQuery.paddingOf(context).top,
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            controller: _scrollCtrl,
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            slivers: [
-              SliverToBoxAdapter(
-                child: _Hero(
-                  total: _loading ? null : _total,
-                  search: _SearchField(
-                    controller: _searchCtrl,
-                    onChanged: (v) {
-                      setState(() {});
-                      _onSearchChanged(v);
-                    },
-                    onClear: () {
-                      _searchCtrl.clear();
-                      setState(() {});
-                      _onSearchChanged('');
-                    },
+        body: Stack(
+          children: [
+            RefreshIndicator(
+              color: t.accent,
+              edgeOffset: MediaQuery.paddingOf(context).top,
+              onRefresh: _refresh,
+              child: CustomScrollView(
+                controller: _scrollCtrl,
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _Hero(
+                      total: _loading ? null : _total,
+                      search: _SearchField(
+                        controller: _searchCtrl,
+                        focusNode: _searchFocus,
+                        onChanged: (v) {
+                          setState(() {});
+                          _onSearchChanged(v);
+                        },
+                        onClear: () {
+                          _searchCtrl.clear();
+                          setState(() {});
+                          _onSearchChanged('');
+                        },
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 40,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
+                          _QuickChip(
+                            label: 'All'.tr,
+                            selected: _filter == _ShowroomFilter.all,
+                            onTap: () => _setFilter(_ShowroomFilter.all),
+                          ),
+                          const Gap(8),
+                          _QuickChip(
+                            label: 'Verified Only'.tr,
+                            icon: Icons.verified_rounded,
+                            iconColor: _emerald,
+                            selected: _filter == _ShowroomFilter.verified,
+                            onTap: () => _setFilter(_ShowroomFilter.verified),
+                          ),
+                          const Gap(8),
+                          _QuickChip(
+                            label: 'Official Partners'.tr,
+                            icon: Icons.workspace_premium_rounded,
+                            iconColor: _gold,
+                            selected: _filter == _ShowroomFilter.partner,
+                            onTap: () => _setFilter(_ShowroomFilter.partner),
+                          ),
+                          const Gap(8),
+                          _QuickChip(
+                            label: _sortLabel(_sort),
+                            icon: Icons.swap_vert_rounded,
+                            selected: _sort != _ShowroomSort.latest,
+                            onTap: _openFilters,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_hasActiveFilters && !_loading)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                        child: Row(
+                          children: [
+                            Icon(Icons.tune_rounded, size: 16, color: t.muted),
+                            const Gap(6),
+                            Expanded(
+                              child: Text(
+                                (_total == 1 ? '{n} result' : '{n} results').trf({'n': _total}),
+                                style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                _clearFilters();
+                              },
+                              style: TextButton.styleFrom(foregroundColor: t.accent, visualDensity: VisualDensity.compact),
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              label: Text('Clear all'.tr, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SliverToBoxAdapter(child: Gap(6)),
+                      ...content,
+                ],
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_compact,
+                child: AnimatedSlide(
+                  offset: _compact ? Offset.zero : const Offset(0, -1),
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: _compact ? 1 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: _CompactBar(
+                      total: _loading ? null : _total,
+                      onSearch: _jumpToSearch,
+                      onFilters: _openFilters,
+                    ),
                   ),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 40,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      _QuickChip(
-                        label: 'All'.tr,
-                        selected: _filter == _ShowroomFilter.all,
-                        onTap: () => _setFilter(_ShowroomFilter.all),
-                      ),
-                      const Gap(8),
-                      _QuickChip(
-                        label: 'Verified Only'.tr,
-                        icon: Icons.verified_rounded,
-                        iconColor: _emerald,
-                        selected: _filter == _ShowroomFilter.verified,
-                        onTap: () => _setFilter(_ShowroomFilter.verified),
-                      ),
-                      const Gap(8),
-                      _QuickChip(
-                        label: 'Official Partners'.tr,
-                        icon: Icons.workspace_premium_rounded,
-                        iconColor: _gold,
-                        selected: _filter == _ShowroomFilter.partner,
-                        onTap: () => _setFilter(_ShowroomFilter.partner),
-                      ),
-                      const Gap(8),
-                      _QuickChip(
-                        label: _sortLabel(_sort),
-                        icon: Icons.swap_vert_rounded,
-                        selected: _sort != _ShowroomSort.latest,
-                        onTap: _openFilters,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: Gap(6)),
-              ...content,
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// Slim bar that slides in once the big header scrolls away.
+class _CompactBar extends StatelessWidget {
+  const _CompactBar({required this.total, required this.onSearch, required this.onFilters});
+
+  final int? total;
+  final VoidCallback onSearch;
+  final VoidCallback onFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final top = MediaQuery.paddingOf(context).top;
+    Widget iconButton(IconData icon, VoidCallback onTap, String tip) => IconButton(
+          onPressed: onTap,
+          tooltip: tip,
+          icon: Icon(icon, size: 22, color: t.text),
+        );
+    return Container(
+      padding: EdgeInsets.fromLTRB(4, top + 4, 4, 6),
+      decoration: BoxDecoration(
+        color: t.card,
+        border: Border(bottom: BorderSide(color: t.line)),
+        boxShadow: t.shadow,
+      ),
+      child: Row(
+        children: [
+          if (Navigator.canPop(context))
+            iconButton(Icons.arrow_back_rounded, () => Navigator.of(context).maybePop(), 'Back'.tr)
+          else
+            const Gap(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Digital Showroom'.tr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                ),
+                if (total != null && total! > 0)
+                  Text(
+                    (total == 1 ? '{n} showroom' : '{n} showrooms').trf({'n': total}),
+                    style: TextStyle(color: t.muted, fontSize: 12),
+                  ),
+              ],
+            ),
+          ),
+          iconButton(Icons.search_rounded, onSearch, 'Search'.tr),
+          iconButton(Icons.tune_rounded, onFilters, 'Filter & sort'.tr),
+        ],
       ),
     );
   }
@@ -634,9 +779,15 @@ class _GlassIcon extends StatelessWidget {
 
 /// White search box sitting on the dark header.
 class _SearchField extends StatelessWidget {
-  const _SearchField({required this.controller, required this.onChanged, required this.onClear});
+  const _SearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onClear,
+  });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
@@ -651,7 +802,9 @@ class _SearchField extends StatelessWidget {
       ),
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         textInputAction: TextInputAction.search,
+        onTapOutside: (_) => focusNode.unfocus(),
         onChanged: onChanged,
         style: TextStyle(color: t.text, fontSize: 15),
         cursorColor: t.accent,
@@ -795,11 +948,12 @@ class _FeaturedDealerCard extends StatelessWidget {
 
 /// Full-width showroom card: cover, logo, name, location, stock and actions.
 class _ShowroomCard extends StatelessWidget {
-  const _ShowroomCard({required this.dealer, required this.onTap, this.onCall});
+  const _ShowroomCard({required this.dealer, required this.onTap, this.onCall, this.onDirections});
 
   final DealerModel dealer;
   final VoidCallback onTap;
   final VoidCallback? onCall;
+  final VoidCallback? onDirections;
 
   @override
   Widget build(BuildContext context) {
@@ -915,6 +1069,10 @@ class _ShowroomCard extends StatelessWidget {
                         const Spacer(),
                         if (onCall != null) ...[
                           _RoundAction(icon: Icons.phone_rounded, onTap: onCall!, tooltip: 'Call'.tr),
+                          const Gap(8),
+                        ],
+                        if (onDirections != null) ...[
+                          _RoundAction(icon: Icons.directions_rounded, onTap: onDirections!, tooltip: 'Directions'.tr),
                           const Gap(8),
                         ],
                         _RoundAction(
