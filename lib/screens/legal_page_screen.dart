@@ -75,7 +75,7 @@ class LegalPageScreen extends StatelessWidget {
 <p>We may update this Privacy Policy from time to time. We will notify you of significant changes through the app or by email.</p>
 
 <h3>8. Contact Us</h3>
-<p>If you have any questions about this Privacy Policy, please contact us at <strong>info@evtopia.co</strong> or visit our website at <strong>evtopia.et</strong>.</p>
+<p>If you have any questions about this Privacy Policy, please contact us at <strong>info@evtopia.co</strong> or visit our website at <strong>evtopia.co</strong>.</p>
 ''';
 
   @override
