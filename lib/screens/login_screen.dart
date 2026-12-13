@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
@@ -112,6 +113,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       if (!mounted) return;
       setState(() => _emailFocused = _emailFocusNode.hasFocus);
     });
+    _restorePendingCode();
+  }
+
+  // ── Code sent, then the person left to read their email ──
+  // Android may close the app while Gmail is open. We remember the email the
+  // code went to, so coming back opens straight on the code step.
+  static const _pendingKey = 'pending_email_otp';
+  static const _pendingLifetime = Duration(minutes: 10);
+
+  Future<void> _savePendingCode(String email) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_pendingKey, '${DateTime.now().millisecondsSinceEpoch}|$email');
+    } catch (_) {}
+  }
+
+  Future<void> _clearPendingCode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_pendingKey);
+    } catch (_) {}
+  }
+
+  Future<void> _restorePendingCode() async {
+    String? saved;
+    try {
+      saved = (await SharedPreferences.getInstance()).getString(_pendingKey);
+    } catch (_) {}
+    if (saved == null || !mounted) return;
+    final bar = saved.indexOf('|');
+    final sentAt = DateTime.fromMillisecondsSinceEpoch(int.tryParse(saved.substring(0, bar < 0 ? 0 : bar)) ?? 0);
+    final email = bar < 0 ? '' : saved.substring(bar + 1);
+    final age = DateTime.now().difference(sentAt);
+    if (email.isEmpty || age.isNegative || age > _pendingLifetime) {
+      unawaited(_clearPendingCode());
+      return;
+    }
+    _emailController.text = email;
+    setState(() => _step = LoginStep.otp);
+    _animateStepIn();
+    final wait = 60 - age.inSeconds;
+    if (wait > 0) _startResendCooldown(seconds: wait);
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) FocusScope.of(context).requestFocus(_otpFocusNodes[0]);
+    });
   }
 
   @override
@@ -145,8 +191,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _stepSlideController.forward();
   }
 
-  void _startResendCooldown() {
-    setState(() => _resendCooldown = 60);
+  void _startResendCooldown({int seconds = 60}) {
+    setState(() => _resendCooldown = seconds);
     _resendTimer?.cancel();
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
@@ -176,6 +222,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     setState(() => _isSending = false);
 
     if (error == null) {
+      unawaited(_savePendingCode(email));
       setState(() {
         _step = LoginStep.otp;
         for (var c in _otpControllers) {
@@ -212,6 +259,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     setState(() => _isVerifying = false);
 
     if (result.isSuccess) {
+      unawaited(_clearPendingCode());
       _handleLoginSuccess(result);
     } else {
       _startVerifyCooldown(result.retryAfterSeconds ?? 10);
@@ -940,6 +988,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         const SizedBox(height: 16),
         TextButton(
           onPressed: () {
+            unawaited(_clearPendingCode());
             setState(() {
               _step = LoginStep.email;
               for (var c in _otpControllers) {
