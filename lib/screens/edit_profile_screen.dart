@@ -205,7 +205,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final theme = Theme.of(context);
     final user = authState.user;
     final profilePhotoUrl =
-        user?.profilePhoto != null && user!.profilePhoto!.isNotEmpty ? imageUrl(user.profilePhoto) : '';
+        hasOwnProfilePhoto(user?.profilePhoto) ? imageUrl(user!.profilePhoto) : '';
     final displayName = _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : (user?.name ?? '');
     final completeness = _completeness();
     final topPad = MediaQuery.paddingOf(context).top;

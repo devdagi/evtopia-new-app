@@ -514,7 +514,7 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = !isGuest && profilePhoto != null && profilePhoto!.isNotEmpty;
+    final hasPhoto = !isGuest && hasOwnProfilePhoto(profilePhoto);
 
     Widget child;
     if (hasPhoto) {

@@ -8,6 +8,15 @@ const String kEvtopiaLogoAsset = 'assets/images/evtopia.png';
 /// people who haven't added a photo.
 const String kEvtopiaMarkAsset = 'assets/images/splash_mark.png';
 
+/// True when [photo] is a picture the person uploaded. The server sends a
+/// stock picture (`/defualt/profile.jpg`) for everyone without one.
+bool hasOwnProfilePhoto(String? photo) {
+  if (photo == null) return false;
+  final p = photo.trim().toLowerCase();
+  if (p.isEmpty) return false;
+  return !(p.contains('/defualt/') || p.contains('/default/'));
+}
+
 /// The EVTOPIA mark on white, filling a circle of [size].
 class EvtopiaAvatar extends StatelessWidget {
   const EvtopiaAvatar({super.key, required this.size});
