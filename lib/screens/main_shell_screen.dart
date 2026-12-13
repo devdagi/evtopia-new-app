@@ -134,7 +134,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   static List<_NavItem> get _tabs => [
     _NavItem(label: 'Home'.tr, icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
     _NavItem(label: 'EVs'.tr, icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
-    _NavItem(label: 'My EV'.tr, icon: Icons.directions_car_filled_rounded, outlinedIcon: Icons.directions_car_outlined),
+    _NavItem(label: 'My EV'.tr, icon: Icons.bolt_rounded, outlinedIcon: Icons.bolt_outlined),
     _NavItem(label: 'Articles'.tr, icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
     _NavItem(label: 'Profile'.tr, icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
@@ -407,9 +407,8 @@ class _NavItem {
   final IconData outlinedIcon;
 }
 
-/// Floating, frosted tab bar. Every tab shows its icon and name; a soft green
-/// pill slides to the open tab. My EV sits in the middle as a raised green
-/// button, and Profile gets a red dot when there are unread notifications.
+/// Dark floating tab bar. Tabs show only their icon; the open tab grows into a
+/// green pill with its name. Profile gets a red dot for unread notifications.
 class _CurvedBottomNav extends ConsumerWidget {
   const _CurvedBottomNav({
     required this.currentIndex,
@@ -421,315 +420,157 @@ class _CurvedBottomNav extends ConsumerWidget {
   final ValueChanged<int> onTap;
   final List<_NavItem> items;
 
-  /// Height of the bar itself (the My EV button rises above it).
-  static const barHeight = 66.0;
+  /// Height of the bar.
+  static const barHeight = 64.0;
 
   /// Space the bar takes above the phone's own bottom inset.
-  static const occupied = barHeight + 10;
-
-  static const _green = Color(0xFF16A05A);
-  static const _greenDark = Color(0xFF4ADE80);
+  static const occupied = barHeight + 12;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? _greenDark : _green;
-    final surface = isDark ? const Color(0xFF1A1F24) : Colors.white;
-    final border = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE6E8EB);
-    final idle = isDark ? Colors.white.withValues(alpha: 0.55) : const Color(0xFF6B7280);
+    // Near-black in light mode; a lifted charcoal in dark mode so it still
+    // stands out from the page.
+    final barColor = isDark ? const Color(0xFF232A31) : const Color(0xFF111316);
     final fadeColor = isDark ? const Color(0xFF0F1216) : Colors.white;
     final unread = ref.watch(notificationProvider.select((s) => s.unreadCount));
-    final centerIndex = items.length ~/ 2;
 
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [fadeColor.withValues(alpha: 0), fadeColor.withValues(alpha: 0.9), fadeColor],
+          colors: [fadeColor.withValues(alpha: 0), fadeColor.withValues(alpha: 0.85), fadeColor],
           stops: const [0, 0.5, 1],
         ),
       ),
-      padding: EdgeInsets.fromLTRB(14, 22, 14, 10 + MediaQuery.paddingOf(context).bottom),
-      child: SizedBox(
+      padding: EdgeInsets.fromLTRB(16, 18, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      child: Container(
         height: barHeight,
-        // Measured here (not inside the Stack) so the highlight can be a direct
-        // Positioned child of the Stack.
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final slot = box.maxWidth / items.length;
-            return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // The frosted bar.
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.10),
-                      blurRadius: 26,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: surface.withValues(alpha: isDark ? 0.86 : 0.92),
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(color: border),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // Sliding highlight behind the open tab (hidden for the middle button).
-            AnimatedPositioned(
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOutBack,
-                  left: slot * currentIndex + (slot - 54) / 2,
-                  top: 8,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: currentIndex == centerIndex ? 0 : 1,
-                    child: Container(
-                      width: 54,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                  ),
-                ),
-            Row(
-              children: List.generate(items.length, (i) {
-                final item = items[i];
-                final selected = i == currentIndex;
-                final center = i == centerIndex;
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: selected,
-                    label: item.label,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (!selected) HapticFeedback.selectionClick();
-                        onTap(i);
-                      },
-                      child: center
-                          ? _CenterTab(item: item, selected: selected, accent: accent, idle: idle, isDark: isDark)
-                          : _Tab(
-                              item: item,
-                              selected: selected,
-                              accent: accent,
-                              idle: idle,
-                              showDot: i == items.length - 1 && unread > 0,
-                            ),
-                    ),
-                  ),
-                );
-              }),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: barColor,
+          borderRadius: BorderRadius.circular(32),
+          border: isDark ? Border.all(color: Colors.white.withValues(alpha: 0.07)) : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.22),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
             ),
           ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(items.length, (i) {
+            final selected = i == currentIndex;
+            return _PillTab(
+              item: items[i],
+              selected: selected,
+              showDot: i == items.length - 1 && unread > 0,
+              barColor: barColor,
+              onTap: () {
+                if (!selected) HapticFeedback.selectionClick();
+                onTap(i);
+              },
             );
-          },
+          }),
         ),
       ),
     );
   }
 }
 
-/// A regular tab: icon in the highlight, name under it.
-class _Tab extends StatelessWidget {
-  const _Tab({
+/// One tab: a round icon button that grows into a green pill with the name
+/// when it's the open tab.
+class _PillTab extends StatelessWidget {
+  const _PillTab({
     required this.item,
     required this.selected,
-    required this.accent,
-    required this.idle,
     required this.showDot,
+    required this.barColor,
+    required this.onTap,
   });
 
   final _NavItem item;
   final bool selected;
-  final Color accent;
-  final Color idle;
   final bool showDot;
+  final Color barColor;
+  final VoidCallback onTap;
+
+  static const _green = Color(0xFF16A05A);
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? accent : idle;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        SizedBox(
-          height: 30,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.08 : 1,
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutBack,
-                child: Icon(selected ? item.icon : item.outlinedIcon, size: 23, color: color),
-              ),
-              if (showDot)
-                Positioned(
-                  top: 2,
-                  right: -5,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Theme.of(context).colorScheme.surface, width: 1.5),
-                    ),
-                  ),
-                ),
-            ],
+    final iconColor = selected ? Colors.white : Colors.white.withValues(alpha: 0.6);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          height: 48,
+          padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 10),
+          decoration: BoxDecoration(
+            color: selected ? _green : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: selected
+                ? [BoxShadow(color: _green.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 4))]
+                : null,
           ),
-        ),
-        const SizedBox(height: 3),
-        _TabLabel(text: item.label, color: color, bold: selected),
-      ],
-    );
-  }
-}
-
-/// The middle tab (My EV): a raised green button above the bar.
-class _CenterTab extends StatelessWidget {
-  const _CenterTab({
-    required this.item,
-    required this.selected,
-    required this.accent,
-    required this.idle,
-    required this.isDark,
-  });
-
-  final _NavItem item;
-  final bool selected;
-  final Color accent;
-  final Color idle;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = isDark ? const Color(0xFF04140A) : Colors.white;
-    // The button rises above the bar; the name stays on the bar's baseline.
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.topCenter,
-      children: [
-        Positioned(
-          top: -20,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? const [Color(0xFF4ADE80), Color(0xFF22C55E)]
-                    : const [Color(0xFF22B867), Color(0xFF0F7A43)],
-              ),
-              border: Border.all(
-                color: isDark ? const Color(0xFF0F1216) : Colors.white,
-                width: 4,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: selected ? 0.55 : 0.32),
-                  blurRadius: selected ? 18 : 12,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: AnimatedScale(
-              scale: selected ? 1.1 : 1,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutBack,
-              // Car with a small lightning bolt: "your EV".
-              child: SizedBox(
-                width: 30,
-                height: 30,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(selected ? item.icon : item.outlinedIcon, size: 23, color: iconColor),
+                  if (showDot)
                     Positioned(
-                      left: 0,
-                      bottom: 1,
-                      child: Icon(Icons.directions_car_filled_rounded, size: 25, color: fg),
-                    ),
-                    Positioned(
-                      right: -2,
                       top: -1,
+                      right: -2,
                       child: Container(
-                        width: 15,
-                        height: 15,
+                        width: 9,
+                        height: 9,
                         decoration: BoxDecoration(
-                          color: fg,
+                          color: const Color(0xFFEF4444),
                           shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.bolt_rounded,
-                          size: 12,
-                          color: isDark ? const Color(0xFF22C55E) : const Color(0xFF16A05A),
+                          border: Border.all(color: selected ? _green : barColor, width: 1.5),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
-            ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 72),
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.1,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 9,
-          child: Center(child: _TabLabel(text: item.label, color: selected ? accent : idle, bold: selected)),
-        ),
-      ],
-    );
-  }
-}
-
-class _TabLabel extends StatelessWidget {
-  const _TabLabel({required this.text, required this.color, required this.bold});
-
-  final String text;
-  final Color color;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 200),
-          style: TextStyle(
-            color: color,
-            fontSize: 11.5,
-            height: 1.1,
-            fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-            letterSpacing: 0.1,
-          ),
-          child: Text(text, maxLines: 1, textScaler: TextScaler.noScaling),
         ),
       ),
     );
