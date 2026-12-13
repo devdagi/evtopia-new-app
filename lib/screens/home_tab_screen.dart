@@ -13,6 +13,8 @@ import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../utils/catalog_navigation.dart';
+import '../utils/safe_url.dart';
+import '../core/constants/api_constants.dart';
 import '../widgets/auth_required.dart';
 import '../widgets/dealer_badge.dart';
 import '../widgets/home_showroom_card.dart';
@@ -557,7 +559,7 @@ class _BannerSectionState extends State<_BannerSection> {
               itemBuilder: (context, i) {
                 final b = widget.banners[i];
                 final url = imageUrl(b.thumbnail);
-                return Padding(
+                final card = Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
@@ -623,7 +625,9 @@ class _BannerSectionState extends State<_BannerSection> {
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
-                                    'Explore Now'.tr,
+                                    (b.ctaText ?? '').trim().isNotEmpty
+                                        ? b.ctaText!.trim().tr
+                                        : 'Explore Now'.tr,
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 11,
@@ -637,6 +641,10 @@ class _BannerSectionState extends State<_BannerSection> {
                       ],
                     ),
                   ),
+                );
+                return GestureDetector(
+                  onTap: () => _openBannerLink(context, b.ctaUrl),
+                  child: card,
                 );
               },
             ),
@@ -1720,4 +1728,45 @@ class _ArticleCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens a banner's button link (set in Admin → Banners → CTA URL). Website
+/// paths with an app screen open that screen; anything else opens in the app.
+void _openBannerLink(BuildContext context, String? link) {
+  final raw = (link ?? '').trim();
+  if (raw.isEmpty) return;
+  final uri = Uri.tryParse(raw);
+  final isEvtopia = uri != null && (!uri.hasScheme || uri.host.endsWith('evtopia.co'));
+  if (isEvtopia) {
+    final path = uri.path.toLowerCase().replaceAll(RegExp(r'/+$'), '');
+    switch (path) {
+      case '':
+      case '/home':
+        return;
+      case '/services':
+      case '/our-service':
+      case '/our-services':
+        Navigator.of(context).pushNamed('/our-service');
+        return;
+      case '/all_products':
+      case '/all-products':
+      case '/products':
+      case '/shop':
+        mainTabRequestNotifier.value = 1;
+        return;
+      case '/blogs':
+      case '/blog':
+        mainTabRequestNotifier.value = 2;
+        return;
+      case '/dealers':
+      case '/showrooms':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DealersScreen()));
+        return;
+      case '/apps':
+        Navigator.of(context).pushNamed('/apps');
+        return;
+    }
+  }
+  final full = uri != null && !uri.hasScheme ? '${ApiConstants.baseUrl}${raw.startsWith('/') ? '' : '/'}$raw' : raw;
+  openLinkInApp(context, full);
 }
