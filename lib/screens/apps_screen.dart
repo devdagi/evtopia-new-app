@@ -43,7 +43,7 @@ class _Tone {
 }
 
 Future<void> _openApp(BuildContext context, MobileAppModel app) async {
-  final opened = await openLinkInApp(context, app.link, title: app.title);
+  final opened = await openLinkInApp(context, app.link, title: app.title, exitOnBack: true);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Could not open app link'.tr), behavior: SnackBarBehavior.floating),

@@ -10,10 +10,15 @@ class InAppWebScreen extends StatefulWidget {
     super.key,
     required this.url,
     this.title,
+    this.exitOnBack = false,
   });
 
   final String url;
   final String? title;
+
+  /// Back closes the page at once instead of stepping back through every page
+  /// visited inside it (Ecosystem apps such as Training, where tabs add history).
+  final bool exitOnBack;
 
   @override
   State<InAppWebScreen> createState() => _InAppWebScreenState();
@@ -59,7 +64,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
   }
 
   Future<void> _handleBack() async {
-    if (await _controller.canGoBack()) {
+    if (!widget.exitOnBack && await _controller.canGoBack()) {
       await _controller.goBack();
       return;
     }
@@ -69,7 +74,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_canGoBack,
+      canPop: widget.exitOnBack || !_canGoBack,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         await _handleBack();
@@ -77,7 +82,8 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: Icon(widget.exitOnBack ? Icons.close_rounded : Icons.arrow_back_rounded),
+            tooltip: widget.exitOnBack ? 'Close'.tr : 'Back'.tr,
             onPressed: _handleBack,
           ),
           title: Text(

@@ -51,6 +51,7 @@ Future<bool> openLinkInApp(
   BuildContext context,
   String url, {
   String? title,
+  bool exitOnBack = false,
 }) async {
   final uri = parseAllowedUrl(url);
   if (uri == null) return false;
@@ -62,6 +63,7 @@ Future<bool> openLinkInApp(
         builder: (_) => InAppWebScreen(
           url: uri.toString(),
           title: title,
+          exitOnBack: exitOnBack,
         ),
       ),
     );
