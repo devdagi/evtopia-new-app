@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -529,17 +531,47 @@ class _BannerSection extends StatefulWidget {
 }
 
 class _BannerSectionState extends State<_BannerSection> {
+  static const _interval = Duration(seconds: 5);
+
   late final PageController _controller;
   int _index = 0;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _controller = PageController();
+    _startAutoSlide();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BannerSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.banners.length != widget.banners.length) {
+      if (_index >= widget.banners.length) _index = 0;
+      _startAutoSlide();
+    }
+  }
+
+  /// Moves to the next banner every few seconds, looping back to the first.
+  void _startAutoSlide() {
+    _timer?.cancel();
+    if (widget.banners.length < 2) return;
+    _timer = Timer.periodic(_interval, (_) {
+      if (!mounted || !_controller.hasClients) return;
+      final next = (_index + 1) % widget.banners.length;
+      _controller.animateToPage(next, duration: const Duration(milliseconds: 550), curve: Curves.easeInOutCubic);
+    });
+  }
+
+  void _stopAutoSlide() {
+    _timer?.cancel();
+    _timer = null;
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -552,7 +584,13 @@ class _BannerSectionState extends State<_BannerSection> {
         height: 180,
         child: Stack(
           children: [
-            PageView.builder(
+            NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n is ScrollStartNotification && n.dragDetails != null) _stopAutoSlide();
+                if (n is ScrollEndNotification && _timer == null) _startAutoSlide();
+                return false;
+              },
+              child: PageView.builder(
               controller: _controller,
               itemCount: widget.banners.length,
               onPageChanged: (i) => setState(() => _index = i),
@@ -647,6 +685,7 @@ class _BannerSectionState extends State<_BannerSection> {
                   child: card,
                 );
               },
+            ),
             ),
             if (widget.banners.length > 1)
               Positioned(
