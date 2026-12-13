@@ -269,14 +269,6 @@ class _AuthenticatedProfile extends ConsumerWidget {
                     onTap: () => Navigator.of(context).pushNamed('/verify-email'),
                   ),
                 _MenuTile(
-                  icon: Icons.notifications_none_rounded,
-                  title: 'Notifications'.tr,
-                  subtitle: unread > 0 ? '{n} unread updates'.trf({'n': unread}) : 'Alerts and updates'.tr,
-                  badge: unread > 0 ? (unread > 99 ? '99+' : '$unread') : null,
-                  badgeColor: _kRed,
-                  onTap: () => Navigator.of(context).pushNamed('/notifications'),
-                ),
-                _MenuTile(
                   icon: themePref.icon,
                   title: 'Appearance'.tr,
                   subtitle: themePref.label,
