@@ -453,7 +453,12 @@ class _CurvedBottomNav extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(14, 22, 14, 10 + MediaQuery.paddingOf(context).bottom),
       child: SizedBox(
         height: barHeight,
-        child: Stack(
+        // Measured here (not inside the Stack) so the highlight can be a direct
+        // Positioned child of the Stack.
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final slot = box.maxWidth / items.length;
+            return Stack(
           clipBehavior: Clip.none,
           children: [
             // The frosted bar.
@@ -485,10 +490,7 @@ class _CurvedBottomNav extends ConsumerWidget {
               ),
             ),
             // Sliding highlight behind the open tab (hidden for the middle button).
-            LayoutBuilder(
-              builder: (context, box) {
-                final slot = box.maxWidth / items.length;
-                return AnimatedPositioned(
+            AnimatedPositioned(
                   duration: const Duration(milliseconds: 320),
                   curve: Curves.easeOutBack,
                   left: slot * currentIndex + (slot - 54) / 2,
@@ -505,9 +507,7 @@ class _CurvedBottomNav extends ConsumerWidget {
                       ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
             Row(
               children: List.generate(items.length, (i) {
                 final item = items[i];
@@ -539,6 +539,8 @@ class _CurvedBottomNav extends ConsumerWidget {
               }),
             ),
           ],
+            );
+          },
         ),
       ),
     );
