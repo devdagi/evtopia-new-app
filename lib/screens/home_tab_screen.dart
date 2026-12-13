@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/banner_model.dart';
 import '../models/home_data_model.dart';
@@ -1830,16 +1831,26 @@ void _openBannerLink(BuildContext context, String? link) {
         return;
     }
   }
-  // TikTok, YouTube, Instagram and Facebook open in their own app (or the
-  // browser), where videos play properly; the in-app viewer is a fallback.
+  // TikTok, YouTube, Instagram and Facebook always leave the app: they open in
+  // their own app when installed, otherwise in the phone's browser.
   if (uri != null && _isSocialVideoLink(uri)) {
-    launchAllowedUri(uri).then((opened) {
-      if (!opened && context.mounted) openLinkInApp(context, raw);
-    });
+    _openOutside(context, uri);
     return;
   }
   final full = uri != null && !uri.hasScheme ? '${ApiConstants.baseUrl}${raw.startsWith('/') ? '' : '/'}$raw' : raw;
   openLinkInApp(context, full);
+}
+
+Future<void> _openOutside(BuildContext context, Uri uri) async {
+  var opened = false;
+  try {
+    opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not open link'.tr), behavior: SnackBarBehavior.floating),
+    );
+  }
 }
 
 const _socialVideoHosts = ['tiktok.com', 'youtube.com', 'youtu.be', 'instagram.com', 'facebook.com', 'fb.watch'];

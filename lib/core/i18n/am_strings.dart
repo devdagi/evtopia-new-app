@@ -148,6 +148,7 @@ const Map<String, String> amStrings = {
   'Could not open Chapa. Please try again.': 'ቻፓን መክፈት አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
   'Could not open app link': 'የመተግበሪያውን ሊንክ መክፈት አልተቻለም',
   'Could not open email client': 'የኢሜይል መተግበሪያውን መክፈት አልተቻለም',
+  'Could not open link': 'ሊንኩን መክፈት አልተቻለም',
   'Could not open this report': 'ይህን ሪፖርት መክፈት አልተቻለም',
   'Country': 'አገር',
   'Courage': 'ድፍረት',
