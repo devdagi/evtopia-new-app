@@ -431,7 +431,7 @@ class _Content extends ConsumerWidget {
             title: 'Knowledge & Insights'.tr,
             subtitle: 'Guides, EV news & technology stories'.tr,
             icon: Icons.auto_stories_rounded,
-            onActionTap: () => mainTabRequestNotifier.value = 3, // Articles tab
+            onActionTap: () => mainTabRequestNotifier.value = 2, // Articles tab
           ),
         ),
         if (d.posts.isEmpty)
@@ -1815,7 +1815,7 @@ void _openBannerLink(BuildContext context, String? link) {
         return;
       case '/blogs':
       case '/blog':
-        mainTabRequestNotifier.value = 3; // Articles tab
+        mainTabRequestNotifier.value = 2; // Articles tab
         return;
       case '/dealers':
       case '/showrooms':
