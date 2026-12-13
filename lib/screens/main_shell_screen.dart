@@ -134,7 +134,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   static List<_NavItem> get _tabs => [
     _NavItem(label: 'Home'.tr, icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
     _NavItem(label: 'EVs'.tr, icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
-    _NavItem(label: 'My EV'.tr, icon: Icons.ev_station_rounded, outlinedIcon: Icons.ev_station_outlined),
+    _NavItem(label: 'My EV'.tr, icon: Icons.directions_car_filled_rounded, outlinedIcon: Icons.directions_car_outlined),
     _NavItem(label: 'Articles'.tr, icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
     _NavItem(label: 'Profile'.tr, icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
@@ -661,7 +661,38 @@ class _CenterTab extends StatelessWidget {
               scale: selected ? 1.1 : 1,
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutBack,
-              child: Icon(selected ? item.icon : item.outlinedIcon, size: 24, color: fg),
+              // Car with a small lightning bolt: "your EV".
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      bottom: 1,
+                      child: Icon(Icons.directions_car_filled_rounded, size: 25, color: fg),
+                    ),
+                    Positioned(
+                      right: -2,
+                      top: -1,
+                      child: Container(
+                        width: 15,
+                        height: 15,
+                        decoration: BoxDecoration(
+                          color: fg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.bolt_rounded,
+                          size: 12,
+                          color: isDark ? const Color(0xFF22C55E) : const Color(0xFF16A05A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
