@@ -6,6 +6,7 @@ import 'core/network/api_client.dart';
 import 'providers/auth_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/edit_profile_screen.dart';
 import 'screens/complete_profile_screen.dart';
@@ -41,6 +42,14 @@ class AuthWrapper extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
+    // The splash stays up while the saved session is being restored.
+    return SplashGate(
+      ready: !authState.isInitializing,
+      child: _home(authState),
+    );
+  }
+
+  Widget _home(AuthState authState) {
     // While restoring session: if a token exists, show a brief loader instead of
     // Welcome — otherwise offline launches flash the login screen before restore.
     if (authState.isInitializing) {
