@@ -446,7 +446,9 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                                     crossAxisCount: 2,
                                     mainAxisSpacing: 12,
                                     crossAxisSpacing: 12,
-                                    childAspectRatio: 0.84,
+                                    // Fixed height, not a width ratio: on narrow phones (and with the
+                                    // taller Amharic font) a ratio left too little room for the text.
+                                    mainAxisExtent: 212,
                                   ),
                                   delegate: SliverChildBuilderDelegate(
                                     (context, index) {
@@ -920,7 +922,8 @@ class _DealerGridCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const Gap(10),
+                      const Gap(6),
+                      const Spacer(),
                       // Inventory badge chip & Call button
                       Row(
                         children: [
@@ -1240,7 +1243,7 @@ class _DealerGridSkeleton extends StatelessWidget {
           crossAxisCount: 2,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.84,
+          mainAxisExtent: 212,
         ),
         itemBuilder: (_, __) => Container(
           decoration: BoxDecoration(
