@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'screens/onboarding_screen.dart';
 import 'core/network/api_client.dart';
 import 'providers/app_language_provider.dart';
 import 'firebase_options.dart';
@@ -59,6 +60,7 @@ Future<void> main() async {
     };
 
     await loadAppLanguage();
+    await loadOnboardingSeen();
 
     try {
       await ApiClient.init();
