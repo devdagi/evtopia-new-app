@@ -134,7 +134,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   static List<_NavItem> get _tabs => [
     _NavItem(label: 'Home'.tr, icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
     _NavItem(label: 'EVs'.tr, icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
-    _NavItem(label: 'My EV'.tr, icon: Icons.garage_rounded, outlinedIcon: Icons.garage_outlined),
+    _NavItem(label: 'My EV'.tr, icon: Icons.ev_station_rounded, outlinedIcon: Icons.ev_station_outlined),
     _NavItem(label: 'Articles'.tr, icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
     _NavItem(label: 'Profile'.tr, icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];

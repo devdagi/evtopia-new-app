@@ -285,7 +285,7 @@ class _Content extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _QuickActionButton(
-                  icon: Icons.garage_outlined,
+                  icon: Icons.ev_station_outlined,
                   label: 'My EV'.tr,
                   onTap: () {
                     if (!requireAuth(
