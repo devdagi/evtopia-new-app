@@ -19,8 +19,8 @@ final mobileAppsProvider = FutureProvider<List<MobileAppModel>>((ref) {
 });
 
 // ─────────────────────────── Design tokens ───────────────────────────
-// App-store look: spotlight card for the first app, then a clean list with
-// "Open" pills. Follows the app's light / dark theme.
+// Dark brand header like the Knowledge Hub, a spotlight card for the first app,
+// then app-store rows with "Open" pills. Follows the app's light / dark theme.
 
 class _Tone {
   _Tone(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
@@ -51,6 +51,15 @@ Future<void> _openApp(BuildContext context, MobileAppModel app) async {
   }
 }
 
+/// The site an app opens, e.g. "evtopia.co/finance", shown under its name.
+String _siteOf(String link) {
+  final uri = Uri.tryParse(link.trim());
+  if (uri == null || uri.host.isEmpty) return '';
+  final host = uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
+  final path = uri.path == '/' ? '' : uri.path;
+  return '$host$path';
+}
+
 /// Displays admin-managed apps.
 class AppsScreen extends ConsumerWidget {
   const AppsScreen({super.key});
@@ -65,95 +74,92 @@ class AppsScreen extends ConsumerWidget {
     final t = _Tone(context);
     final appsAsync = ref.watch(mobileAppsProvider);
     final count = appsAsync.valueOrNull?.length ?? 0;
+    final bottom = MediaQuery.paddingOf(context).bottom;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: t.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: t.bg,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // ── Header ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                child: Row(
-                  children: [
-                    if (Navigator.canPop(context)) ...[
-                      Material(
-                        color: t.card,
-                        shape: CircleBorder(side: BorderSide(color: t.line)),
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).maybePop(),
-                          customBorder: const CircleBorder(),
-                          child: SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Icon(Icons.arrow_back_rounded, size: 21, color: t.text),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Ecosystem Apps'.tr,
-                            style: TextStyle(color: t.text, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            count > 0 ? (count == 1 ? '{n} companion app & tools' : '{n} companion apps & tools').trf({'n': count}) : 'Companion tools and charging apps'.tr,
-                            style: TextStyle(color: t.muted, fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+    final List<Widget> content = appsAsync.when(
+      loading: () => [const SliverToBoxAdapter(child: _AppsLoadingSkeleton())],
+      error: (_, __) => [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'Could not load apps'.tr,
+            subtitle: 'Check your connection and swipe down to retry'.tr,
+          ),
+        ),
+      ],
+      data: (apps) {
+        if (apps.isEmpty) {
+          return [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _EmptyState(
+                icon: Icons.apps_rounded,
+                title: 'No apps available yet'.tr,
+                subtitle: 'Companion tools will appear here once published.'.tr,
+              ),
+            ),
+          ];
+        }
+        final rest = apps.skip(1).toList();
+        return [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            sliver: SliverToBoxAdapter(child: _SpotlightCard(app: apps.first)),
+          ),
+          if (rest.isNotEmpty) ...[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 26, 20, 10),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  'More from EVTOPIA'.tr,
+                  style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                 ),
               ),
-
-              Expanded(
-                child: RefreshIndicator(
-                  color: t.accent,
-                  onRefresh: () => _reload(ref),
-                  child: appsAsync.when(
-                    loading: () => const _AppsLoadingSkeleton(),
-                    error: (_, __) => _RefreshScrollable(
-                      child: _EmptyState(
-                        icon: Icons.cloud_off_rounded,
-                        title: 'Could not load apps'.tr,
-                        subtitle: 'Check your connection and swipe down to retry'.tr,
-                      ),
-                    ),
-                    data: (apps) {
-                      if (apps.isEmpty) {
-                        return _RefreshScrollable(
-                          child: _EmptyState(
-                            icon: Icons.apps_rounded,
-                            title: 'No apps available yet'.tr,
-                            subtitle: 'Companion tools will appear here once published.'.tr,
-                          ),
-                        );
-                      }
-                      return GridView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                        padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + MediaQuery.paddingOf(context).bottom),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 246,
-                        ),
-                        itemCount: apps.length,
-                        itemBuilder: (context, i) => _AppCard(app: apps[i]),
-                      );
-                    },
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: t.card,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: t.line),
+                    boxShadow: t.shadow,
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < rest.length; i++) ...[
+                        if (i > 0) Divider(height: 1, thickness: 1, indent: 88, endIndent: 16, color: t.line),
+                        _AppRow(app: rest[i]),
+                      ],
+                    ],
                   ),
                 ),
               ),
+            ),
+          ],
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 22, 16, 32 + bottom),
+            sliver: const SliverToBoxAdapter(child: _ComingSoonNote()),
+          ),
+        ];
+      },
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        body: RefreshIndicator(
+          color: t.accent,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          onRefresh: () => _reload(ref),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
+              SliverToBoxAdapter(child: _Hero(count: count)),
+              ...content,
             ],
           ),
         ),
@@ -164,6 +170,141 @@ class AppsScreen extends ConsumerWidget {
 
 // ─────────────────────────── Pieces ───────────────────────────
 
+/// Dark green header with the title, a short line and how many apps there are.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: EdgeInsets.fromLTRB(16, top + 10, 16, 30),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0E1A14), Color(0xFF12301F), Color(0xFF16A05A)],
+          stops: [0, 0.55, 1],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: Stack(
+        children: [
+          // Soft rings in the corner, like a signal: the apps around your EV.
+          Positioned(
+            right: -40,
+            top: 10,
+            child: IgnorePointer(
+              child: Container(
+                width: 190,
+                height: 190,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.07), width: 26),
+                ),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (Navigator.canPop(context))
+                    _GlassIcon(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop()),
+                  const Spacer(),
+                  if (count > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.apps_rounded, size: 15, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Text(
+                            (count == 1 ? '{n} app' : '{n} apps').trf({'n': count}),
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 30),
+              Text(
+                'Ecosystem Apps'.tr,
+                style: const TextStyle(color: Colors.white, fontSize: 34, height: 1.08, fontWeight: FontWeight.w500, letterSpacing: -1.1),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Everything around your EV, from charging to finance, one tap away.'.tr,
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 14.5, height: 1.45),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _HeroChip(icon: Icons.verified_rounded, label: 'Made by EVTOPIA'.tr),
+                  _HeroChip(icon: Icons.lock_outline_rounded, label: 'Opens securely'.tr),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFF4ADE80)),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 6),
+      ],
+    );
+  }
+}
+
+class _GlassIcon extends StatelessWidget {
+  const _GlassIcon({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.12),
+      shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: Colors.white)),
+      ),
+    );
+  }
+}
+
 class _AppIcon extends StatelessWidget {
   const _AppIcon({required this.url, required this.size});
 
@@ -173,7 +314,7 @@ class _AppIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final radius = size * 0.24;
+    final radius = size * 0.26;
     final fallback = Container(
       color: t.accent.withValues(alpha: 0.12),
       child: Icon(Icons.apps_rounded, color: t.accent, size: size * 0.42),
@@ -183,11 +324,12 @@ class _AppIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: t.line),
         boxShadow: t.isDark
             ? null
-            : [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 4))],
+            : [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 5))],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
@@ -198,7 +340,7 @@ class _AppIcon extends StatelessWidget {
                 width: size,
                 height: size,
                 // Width only so non-square icons are not squashed.
-                cacheWidth: size * 1.5,
+                cacheWidth: size * 2,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => fallback,
               ),
@@ -207,57 +349,140 @@ class _AppIcon extends StatelessWidget {
   }
 }
 
-/// Tall app card: big icon, name, website, full-width Open button.
-class _AppCard extends StatelessWidget {
-  const _AppCard({required this.app});
+/// Green "Open" pill, the one action on every app.
+class _OpenPill extends StatelessWidget {
+  const _OpenPill({required this.onTap, this.big = false});
+
+  final VoidCallback onTap;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Material(
+      color: big ? t.accent : t.accent.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(30),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(30),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: big ? 22 : 18, vertical: big ? 13 : 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                // "Open" as an action; the plain 'Open'.tr is the "open now" status.
+                AppStrings.isAmharic ? 'ክፈት' : 'Open',
+                style: TextStyle(
+                  color: big ? t.onAccent : t.accent,
+                  fontSize: big ? 15 : 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Icon(Icons.north_east_rounded, size: big ? 17 : 15, color: big ? t.onAccent : t.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The first app, shown large: icon, name, its site and a big Open button.
+class _SpotlightCard extends StatelessWidget {
+  const _SpotlightCard({required this.app});
 
   final MobileAppModel app;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
+    final site = _siteOf(app.link);
     return Container(
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: t.line),
         boxShadow: t.shadow,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _openApp(context, app),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _AppIcon(url: imageUrl(app.image), size: 84),
-                const SizedBox(height: 14),
-                Text(
-                  app.title,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.text, fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.2),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  height: 42,
-                  child: FilledButton.icon(
-                    onPressed: () => _openApp(context, app),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: t.accent,
-                      foregroundColor: t.onAccent,
-                      padding: EdgeInsets.zero,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.star_rounded, size: 14, color: t.accent),
+                          const SizedBox(width: 4),
+                          Text('Featured'.tr, style: TextStyle(color: t.accent, fontSize: 12, fontWeight: FontWeight.w800)),
+                        ],
+                      ),
                     ),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: Text('Open'.tr, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                  ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _AppIcon(url: imageUrl(app.image), size: 76),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            app.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: t.text, fontSize: 21, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                          ),
+                          if (site.isNotEmpty) ...[
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                Icon(Icons.language_rounded, size: 14, color: t.faint),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    site,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: t.muted, fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Works inside the app, no download needed.'.tr,
+                        style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.35),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    _OpenPill(onTap: () => _openApp(context, app), big: true),
+                  ],
                 ),
               ],
             ),
@@ -268,7 +493,98 @@ class _AppCard extends StatelessWidget {
   }
 }
 
-/// Skeleton while loading.
+/// One app in the list: icon, name, site and an Open pill.
+class _AppRow extends StatelessWidget {
+  const _AppRow({required this.app});
+
+  final MobileAppModel app;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final site = _siteOf(app.link);
+    return InkWell(
+      onTap: () => _openApp(context, app),
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        child: Row(
+          children: [
+            _AppIcon(url: imageUrl(app.image), size: 58),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    app.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+                  ),
+                  if (site.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      site,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.muted, fontSize: 12.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            _OpenPill(onTap: () => _openApp(context, app)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Quiet note at the bottom: more apps are on the way.
+class _ComingSoonNote extends StatelessWidget {
+  const _ComingSoonNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.soft,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(12)),
+            child: Icon(Icons.rocket_launch_rounded, size: 20, color: t.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('More apps are coming'.tr, style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  'New EVTOPIA tools appear here as soon as they launch.'.tr,
+                  style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Skeleton while loading: a spotlight block and two rows.
 class _AppsLoadingSkeleton extends StatelessWidget {
   const _AppsLoadingSkeleton();
 
@@ -279,39 +595,17 @@ class _AppsLoadingSkeleton extends StatelessWidget {
           height: h,
           decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(r)),
         );
-    return GridView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        mainAxisExtent: 246,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          block(196, r: 28),
+          const SizedBox(height: 26),
+          block(86),
+          const SizedBox(height: 10),
+          block(86),
+        ],
       ),
-      itemCount: 4,
-      itemBuilder: (_, __) => block(246),
-    );
-  }
-}
-
-/// Ensures pull-to-refresh works even when content does not fill the screen.
-class _RefreshScrollable extends StatelessWidget {
-  const _RefreshScrollable({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: child,
-          ),
-        );
-      },
     );
   }
 }
