@@ -704,6 +704,7 @@ const Map<String, String> amStrings = {
   'Wait {n}s before trying again': 'እንደገና ከመሞከርዎ በፊት {n} ሰከንድ ይጠብቁ',
   'Waiting for connection...': 'ግንኙነትን በመጠበቅ ላይ...',
   'Watch on TikTok': 'በቲክቶክ ይመልከቱ',
+  'Watch on YouTube': 'በዩቲዩብ ይመልከቱ',
   'Watch video': 'ቪዲዮ ይመልከቱ',
   'We couldn\'t find any EV showrooms matching your active search or filters.': 'ከፍለጋዎ ወይም ከማጣሪያዎችዎ ጋር የሚዛመድ የEV ሾውሩም አላገኘንም።',
   'We couldn\'t find any electric vehicles matching your search or filters.': 'ከፍለጋዎ ወይም ከማጣሪያዎችዎ ጋር የሚዛመድ የኤሌክትሪክ ተሽከርካሪ አላገኘንም።',
