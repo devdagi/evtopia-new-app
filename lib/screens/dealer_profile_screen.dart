@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,8 +16,6 @@ import '../widgets/skeleton_loader.dart';
 import 'dealer_vehicle_detail_screen.dart';
 import '../core/i18n/app_strings.dart';
 
-const _green = Color(0xFF2E7D32);
-const _greenDark = Color(0xFF1B5E20);
 
 class DealerProfileScreen extends ConsumerStatefulWidget {
   const DealerProfileScreen({super.key, required this.slug});
@@ -240,24 +239,46 @@ class _DealerProfileScreenState extends ConsumerState<DealerProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = _Tone(context);
+
     if (_loading) {
-      return const Scaffold(body: _ProfileSkeleton());
+      return Scaffold(backgroundColor: t.bg, body: const _ProfileSkeleton());
     }
 
     if (_error != null || _dealer == null) {
       return Scaffold(
-        appBar: AppBar(),
+        backgroundColor: t.bg,
+        appBar: AppBar(backgroundColor: t.bg, surfaceTintColor: Colors.transparent),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.storefront_outlined, size: 48, color: Colors.grey),
-                const Gap(16),
-                Text(_error ?? 'Showroom not found'.tr),
-                const Gap(16),
-                FilledButton(onPressed: _load, child: Text('Retry'.tr)),
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(Icons.storefront_rounded, size: 38, color: t.accent),
+                ),
+                const Gap(18),
+                Text(
+                  _error ?? 'Showroom not found'.tr,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const Gap(18),
+                FilledButton.icon(
+                  onPressed: _load,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.accent,
+                    foregroundColor: t.onAccent,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text('Retry'.tr),
+                ),
               ],
             ),
           ),
@@ -275,118 +296,221 @@ class _DealerProfileScreenState extends ConsumerState<DealerProfileScreen> {
     final hasGallery = galleryItems.isNotEmpty;
     final hasBranches = dealer.branches.isNotEmpty;
     final hasInventory = dealer.inventory.isNotEmpty;
+    final bottom = MediaQuery.paddingOf(context).bottom;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: RefreshIndicator(
-        color: _green,
-        onRefresh: _refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _ProfileHeader(
-                dealer: dealer,
-                onCall: () => _call(dealer.contactPhone),
-                onEmail: () => _email(dealer.contactEmail),
-                onDirections: () => _openMaps(
-                  lat: dealer.latitude,
-                  lng: dealer.longitude,
-                  address: dealer.location,
-                ),
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-            if (hasAbout)
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        body: RefreshIndicator(
+          color: t.accent,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: _AboutCard(text: aboutText),
+                child: _ProfileHeader(
+                  dealer: dealer,
+                  galleryCount: galleryItems.length,
+                  onCall: () => _call(dealer.contactPhone),
+                  onEmail: () => _email(dealer.contactEmail),
+                  onDirections: () => _openMaps(
+                    lat: dealer.latitude,
+                    lng: dealer.longitude,
+                    address: dealer.location,
+                  ),
+                  onBack: () => Navigator.of(context).maybePop(),
                 ),
               ),
-            if (hasBranches)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: _BranchesSection(
-                    branches: dealer.branches,
-                    onCall: _call,
-                    onDirections: (branch) => _openMaps(
-                      lat: branch.latitude,
-                      lng: branch.longitude,
-                      address: branch.address,
-                    ),
+              if (hasAbout)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: _AboutCard(text: aboutText),
                   ),
                 ),
-              ),
-            if (hasGallery)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: _GallerySection(
-                    items: galleryItems,
-                    onPhotoTap: _showGalleryPhoto,
-                    onVideoTap: _openExternal,
-                  ),
-                ),
-              ),
-            if (hasInventory) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: _VehicleFilters(
-                    searchCtrl: _searchCtrl,
-                    categories: _categories,
-                    selectedCategory: _category,
-                    totalCount: dealer.inventory.length,
-                    filteredCount: filtered.length,
-                    hasFilters: _hasVehicleFilters,
-                    onSearchChanged: (value) => setState(() => _vehicleSearch = value.trim()),
-                    onCategorySelected: (value) => setState(() => _category = value),
-                    onClear: _clearVehicleFilters,
-                  ),
-                ),
-              ),
-              if (filtered.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _InventoryEmpty(
-                    hasInventory: true,
-                    hasFilters: _hasVehicleFilters,
-                    onClear: _clearVehicleFilters,
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 14,
-                      crossAxisSpacing: 14,
-                      childAspectRatio: 0.68,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => _VehicleCard(
-                        item: filtered[index],
-                        onTap: () => _openVehicle(filtered[index]),
-                        onFavorite: () => _toggleFavorite(filtered[index]),
+              if (hasBranches)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                    child: _BranchesSection(
+                      branches: dealer.branches,
+                      onCall: _call,
+                      onDirections: (branch) => _openMaps(
+                        lat: branch.latitude,
+                        lng: branch.longitude,
+                        address: branch.address,
                       ),
-                      childCount: filtered.length,
                     ),
                   ),
                 ),
+              if (hasGallery)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                    child: _GallerySection(
+                      items: galleryItems,
+                      onPhotoTap: _showGalleryPhoto,
+                      onVideoTap: _openExternal,
+                    ),
+                  ),
+                ),
+              if (!hasInventory)
+                SliverToBoxAdapter(
+                  child: _InventoryEmpty(hasInventory: false, hasFilters: false, onClear: _clearVehicleFilters),
+                ),
+              if (hasInventory) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                    child: _VehicleFilters(
+                      searchCtrl: _searchCtrl,
+                      categories: _categories,
+                      selectedCategory: _category,
+                      totalCount: dealer.inventory.length,
+                      filteredCount: filtered.length,
+                      hasFilters: _hasVehicleFilters,
+                      onSearchChanged: (value) => setState(() => _vehicleSearch = value.trim()),
+                      onCategorySelected: (value) => setState(() => _category = value),
+                      onClear: _clearVehicleFilters,
+                    ),
+                  ),
+                ),
+                if (filtered.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _InventoryEmpty(
+                      hasInventory: true,
+                      hasFilters: _hasVehicleFilters,
+                      onClear: _clearVehicleFilters,
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 28 + bottom),
+                    sliver: SliverGrid(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        // Fixed height so the text never overflows on narrow phones.
+                        mainAxisExtent: 276,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => _VehicleCard(
+                          item: filtered[index],
+                          onTap: () => _openVehicle(filtered[index]),
+                          onFavorite: () => _toggleFavorite(filtered[index]),
+                        ),
+                        childCount: filtered.length,
+                      ),
+                    ),
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _ProfileHeader extends StatefulWidget {
+// ─────────────────────────── Look ───────────────────────────
+
+/// Colours shared with Digital Showroom and Ecosystem Apps (light / dark).
+class _Tone {
+  _Tone(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
+
+  final bool isDark;
+
+  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF4F5F7);
+  Color get card => isDark ? const Color(0xFF1A1F24) : Colors.white;
+  Color get soft => isDark ? const Color(0xFF232A31) : const Color(0xFFEDEFF2);
+  Color get line => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE8EAED);
+  Color get text => isDark ? const Color(0xFFE8EAED) : const Color(0xFF111316);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9AA2AC);
+  Color get accent => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
+  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+
+  List<BoxShadow> get shadow => isDark
+      ? const []
+      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))];
+}
+
+/// Title row used by every section: icon tile, title, optional line and trailing.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.icon, required this.title, this.subtitle, this.trailing});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: t.accent, size: 19),
+        ),
+        const Gap(12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+              ),
+              if (subtitle != null) ...[
+                const Gap(1),
+                Text(subtitle!, style: TextStyle(color: t.muted, fontSize: 12.5)),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    );
+  }
+}
+
+/// White rounded card used for each section's body.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.padding = const EdgeInsets.all(18)});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
+      ),
+      child: child,
+    );
+  }
+}
+
+// ─────────────────────────── Header ───────────────────────────
+
+class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     required this.dealer,
+    required this.galleryCount,
     required this.onCall,
     required this.onEmail,
     required this.onDirections,
@@ -394,25 +518,19 @@ class _ProfileHeader extends StatefulWidget {
   });
 
   final DealerModel dealer;
+  final int galleryCount;
   final VoidCallback onCall;
   final VoidCallback onEmail;
   final VoidCallback onDirections;
   final VoidCallback onBack;
 
   @override
-  State<_ProfileHeader> createState() => _ProfileHeaderState();
-}
-
-class _ProfileHeaderState extends State<_ProfileHeader> {
-  @override
   Widget build(BuildContext context) {
-    final dealer = widget.dealer;
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final t = _Tone(context);
     final cover = imageUrl(dealer.cover);
     final logo = imageUrl(dealer.logo);
     final topPad = MediaQuery.paddingOf(context).top;
+    final coverHeight = topPad + 210;
     final hasCall = dealer.contactPhone != null && dealer.contactPhone!.isNotEmpty;
     final hasEmail = dealer.contactEmail != null && dealer.contactEmail!.isNotEmpty;
     final hasDirections = (dealer.latitude != null && dealer.longitude != null) ||
@@ -421,227 +539,336 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
     final openNow = dealer.primaryBranch?.isOpenNow;
 
     final badgeChips = <Widget>[
-      if (dealer.isOfficialPartner)
-        _StatusChip(
-          label: 'Official Partner'.tr,
-          icon: Icons.handshake_rounded,
-          tone: _ChipTone.partner,
-        ),
-      for (final badge in dealer.badges)
-        if (badge.slug != 'verified_dealer' &&
-            badge.slug != 'official_partner' &&
-            (badge.name).trim().isNotEmpty)
-          _StatusChip(
-            label: badge.name,
-            icon: _iconForBadgeSlug(badge.slug),
-            tone: _ChipTone.badge,
-          ),
       if (openLabel != null)
         _StatusChip(
-          label: openNow == true ? 'Open now'.tr : 'Closed'.tr,
-          icon: openNow == true ? Icons.schedule_rounded : Icons.schedule_outlined,
+          label: openLabel,
+          icon: Icons.schedule_rounded,
           tone: openNow == true ? _ChipTone.open : _ChipTone.closed,
         ),
+      if (dealer.isOfficialPartner)
+        _StatusChip(label: 'Official Partner'.tr, icon: Icons.handshake_rounded, tone: _ChipTone.partner),
+      if (dealer.isVerified)
+        _StatusChip(label: 'Verified'.tr, icon: Icons.verified_rounded, tone: _ChipTone.badge),
+      for (final badge in dealer.badges)
+        if (badge.slug != 'verified_dealer' && badge.slug != 'official_partner' && badge.name.trim().isNotEmpty)
+          _StatusChip(label: badge.name, icon: _iconForBadgeSlug(badge.slug), tone: _ChipTone.badge),
     ];
+
+    final placeholder = DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0E1A14), Color(0xFF12301F), Color(0xFF16A05A)],
+          stops: [0, 0.55, 1],
+        ),
+      ),
+      child: Center(
+        child: Icon(Icons.storefront_rounded, size: 72, color: Colors.white.withValues(alpha: 0.18)),
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 246,
+          height: coverHeight + 44,
           child: Stack(
             children: [
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 200,
-                child: cover.isEmpty
-                    ? DecoratedBox(
+                height: coverHeight,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      cover.isEmpty
+                          ? placeholder
+                          : OptimizedNetworkImage(
+                              url: cover,
+                              cacheWidth: 1000,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => placeholder,
+                            ),
+                      DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: isDark
-                                ? [const Color(0xFF14532D), const Color(0xFF0F172A)]
-                                : [const Color(0xFF2E7D32), const Color(0xFF0F3D1E)],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.45),
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.35),
+                            ],
+                            stops: const [0, 0.45, 1],
                           ),
                         ),
-                        child: Center(
-                          child: Icon(
-                            Icons.storefront_rounded,
-                            size: 72,
-                            color: Colors.white.withValues(alpha: 0.18),
-                          ),
-                        ),
-                      )
-                    : OptimizedNetworkImage(
-                        url: cover,
-                        cacheWidth: 1000,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => ColoredBox(color: cs.surfaceContainerHighest),
                       ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 200,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.45),
-                        Colors.black.withValues(alpha: 0.1),
-                        cs.surface,
-                      ],
-                      stops: const [0, 0.45, 1],
-                    ),
+                    ],
                   ),
                 ),
               ),
               Positioned(
-                top: topPad + 8,
-                left: 12,
-                child: _CircleIconButton(
-                  icon: Icons.arrow_back_ios_new_rounded,
-                  onTap: widget.onBack,
-                ),
-              ),
-              Positioned(
+                top: topPad + 10,
                 left: 16,
-                right: 16,
+                child: _GlassButton(icon: Icons.arrow_back_rounded, onTap: onBack),
+              ),
+              // Logo hanging over the bottom of the cover.
+              Positioned(
+                left: 20,
                 bottom: 0,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(
-                      width: 92,
-                      height: 92,
-                      decoration: BoxDecoration(
-                        color: cs.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: cs.surface, width: 4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.16),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: logo.isEmpty
-                          ? Center(
-                              child: Text(
-                                dealer.name.isNotEmpty ? dealer.name[0].toUpperCase() : '?',
-                                style: const TextStyle(
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.w900,
-                                  color: _green,
-                                ),
-                              ),
-                            )
-                          : OptimizedNetworkImage(url: logo, cacheWidth: 184, fit: BoxFit.cover),
-                    ),
-                    if (hasCall || hasEmail || hasDirections) ...[
-                      const Gap(10),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _ProfileContactActions(
-                          hasCall: hasCall,
-                          hasEmail: hasEmail,
-                          hasDirections: hasDirections,
-                          onCall: widget.onCall,
-                          onEmail: widget.onEmail,
-                          onDirections: widget.onDirections,
-                        ),
-                      ),
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: t.bg, width: 4),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 8)),
                     ],
-                  ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: logo.isEmpty
+                        ? Center(
+                            child: Text(
+                              dealer.name.isNotEmpty ? dealer.name[0].toUpperCase() : '?',
+                              style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: t.accent),
+                            ),
+                          )
+                        : OptimizedNetworkImage(url: logo, cacheWidth: 200, fit: BoxFit.cover),
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const Gap(12),
+        const Gap(14),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Flexible(
                     child: Text(
                       dealer.name,
                       style: TextStyle(
-                        fontFamily: 'Mulish',
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: -0.8,
                         height: 1.12,
-                        color: cs.onSurface,
+                        color: t.text,
                       ),
                     ),
                   ),
                   if (dealer.isVerified) ...[
                     const Gap(6),
-                    const Icon(
-                      Icons.verified_rounded,
-                      color: Color(0xFF1D9BF0),
-                      size: 24,
-                    ),
+                    const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 23),
                   ],
                 ],
               ),
-              const Gap(4),
-              Text(
-                '{name} Digital Showroom'.trf({'name': dealer.name}),
-                style: const TextStyle(
-                  fontFamily: 'Mulish',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.1,
-                  color: _green,
-                  height: 1.25,
-                ),
-              ),
-              if (badgeChips.isNotEmpty) ...[
-                const Gap(10),
-                SizedBox(
-                  height: 30,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: badgeChips.length,
-                    separatorBuilder: (_, __) => const Gap(6),
-                    itemBuilder: (_, i) => badgeChips[i],
-                  ),
-                ),
-              ],
               if (dealer.location != null && dealer.location!.isNotEmpty) ...[
-                const Gap(10),
+                const Gap(6),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.location_on_rounded, size: 16, color: cs.onSurfaceVariant),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(Icons.location_on_outlined, size: 16, color: t.faint),
+                    ),
                     const Gap(4),
                     Expanded(
                       child: Text(
                         dealer.location!,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                        style: TextStyle(color: t.muted, fontSize: 14, height: 1.35),
                       ),
                     ),
                   ],
                 ),
               ],
-              const Gap(8),
+              if (badgeChips.isNotEmpty) ...[
+                const Gap(12),
+                Wrap(spacing: 6, runSpacing: 6, children: badgeChips),
+              ],
             ],
           ),
         ),
+        if (hasCall || hasDirections || hasEmail) ...[
+          const Gap(18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                if (hasCall)
+                  Expanded(
+                    flex: 2,
+                    child: _ActionButton(icon: Icons.call_rounded, label: 'Call'.tr, onTap: onCall, primary: true),
+                  ),
+                if (hasDirections) ...[
+                  if (hasCall) const Gap(10),
+                  Expanded(
+                    flex: 2,
+                    child: _ActionButton(icon: Icons.directions_rounded, label: 'Directions'.tr, onTap: onDirections),
+                  ),
+                ],
+                if (hasEmail) ...[
+                  if (hasCall || hasDirections) const Gap(10),
+                  hasCall && hasDirections
+                      ? _ActionButton(icon: Icons.mail_outline_rounded, onTap: onEmail, tooltip: 'Email'.tr)
+                      : Expanded(
+                          flex: 2,
+                          child: _ActionButton(icon: Icons.mail_outline_rounded, label: 'Email'.tr, onTap: onEmail),
+                        ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const Gap(16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _Panel(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Stat(
+                      value: '${dealer.inventory.isNotEmpty ? dealer.inventory.length : dealer.carsAvailable}',
+                      label: 'EVs in stock'.tr,
+                    ),
+                  ),
+                  VerticalDivider(width: 1, thickness: 1, color: t.line),
+                  Expanded(
+                    child: _Stat(
+                      value: '${dealer.branches.isEmpty ? 1 : dealer.branches.length}',
+                      label: dealer.branches.length > 1 ? 'Branches'.tr : 'Branch'.tr,
+                    ),
+                  ),
+                  VerticalDivider(width: 1, thickness: 1, color: t.line),
+                  Expanded(child: _Stat(value: '$galleryCount', label: 'Photos & videos'.tr)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Gap(18),
       ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(color: t.text, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+          ),
+          const Gap(2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.25),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Contact button under the header: filled green for the main action.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({required this.icon, required this.onTap, this.label, this.tooltip, this.primary = false});
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? label;
+  final String? tooltip;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final fg = primary ? t.onAccent : t.accent;
+    final button = Material(
+      color: primary ? t.accent : t.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: primary ? BorderSide.none : BorderSide(color: t.line),
+      ),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          height: 52,
+          width: label == null ? 52 : null,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 19, color: fg),
+              if (label != null) ...[
+                const Gap(7),
+                Flexible(
+                  child: Text(
+                    label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg, fontSize: 14.5, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+}
+
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.3),
+          shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(width: 42, height: 42, child: Icon(icon, color: Colors.white, size: 20)),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -673,179 +900,6 @@ IconData _iconForBadgeSlug(String slug) {
   }
 }
 
-class _ProfileContactActions extends StatefulWidget {
-  const _ProfileContactActions({
-    required this.hasCall,
-    required this.hasEmail,
-    required this.hasDirections,
-    required this.onCall,
-    required this.onEmail,
-    required this.onDirections,
-  });
-
-  final bool hasCall;
-  final bool hasEmail;
-  final bool hasDirections;
-  final VoidCallback onCall;
-  final VoidCallback onEmail;
-  final VoidCallback onDirections;
-
-  @override
-  State<_ProfileContactActions> createState() => _ProfileContactActionsState();
-}
-
-class _ProfileContactActionsState extends State<_ProfileContactActions>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _expand;
-  bool _open = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-    );
-    _expand = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _toggle() {
-    setState(() => _open = !_open);
-    if (_open) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final actions = <({IconData icon, VoidCallback onTap, String tip})>[
-      if (widget.hasCall) (icon: Icons.call_rounded, onTap: widget.onCall, tip: 'Call'.tr),
-      if (widget.hasEmail) (icon: Icons.email_outlined, onTap: widget.onEmail, tip: 'Email'.tr),
-      if (widget.hasDirections)
-        (icon: Icons.directions_rounded, onTap: widget.onDirections, tip: 'Map'.tr),
-    ];
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          color: _open ? cs.surfaceContainerHighest : _green,
-          shape: const CircleBorder(),
-          elevation: 3,
-          shadowColor: Colors.black38,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: _toggle,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  _open ? Icons.close_rounded : Icons.contact_phone_rounded,
-                  key: ValueKey(_open),
-                  color: _open ? cs.onSurface : Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-        ),
-        SizeTransition(
-          sizeFactor: _expand,
-          axis: Axis.horizontal,
-          alignment: Alignment.centerLeft,
-          child: FadeTransition(
-            opacity: _expand,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final action in actions) ...[
-                  const Gap(8),
-                  _MiniContactBtn(
-                    icon: action.icon,
-                    tooltip: action.tip,
-                    onTap: action.onTap,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniContactBtn extends StatelessWidget {
-  const _MiniContactBtn({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: _green.withValues(alpha: 0.12),
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 42,
-            height: 42,
-            child: Icon(icon, color: _green, size: 18),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CircleIconButton extends StatelessWidget {
-  const _CircleIconButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Material(
-          color: Colors.black.withValues(alpha: 0.35),
-          child: InkWell(
-            onTap: onTap,
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(icon, color: Colors.white, size: 18),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 enum _ChipTone { normal, partner, badge, open, closed }
 
 class _StatusChip extends StatelessWidget {
@@ -861,44 +915,38 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bg;
+    final t = _Tone(context);
     final Color fg;
     switch (tone) {
       case _ChipTone.partner:
-        bg = const Color(0xFFFFF8E1);
-        fg = const Color(0xFFB45309);
-      case _ChipTone.badge:
-        bg = const Color(0xFFE8F5E9);
-        fg = _greenDark;
-      case _ChipTone.open:
-        bg = const Color(0xFFE8F5E9);
-        fg = _greenDark;
+        fg = t.isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
       case _ChipTone.closed:
-        bg = const Color(0xFFFFEBEE);
-        fg = const Color(0xFFC62828);
+        fg = t.isDark ? const Color(0xFFF87171) : const Color(0xFFC62828);
+      case _ChipTone.badge:
+      case _ChipTone.open:
       case _ChipTone.normal:
-        bg = _green.withValues(alpha: 0.12);
-        fg = _green;
+        fg = t.accent;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: bg,
+        color: fg.withValues(alpha: t.isDark ? 0.16 : 0.1),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: fg.withValues(alpha: 0.18)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: fg),
+          Icon(icon, size: 14, color: fg),
           const Gap(5),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg),
+            ),
           ),
         ],
       ),
@@ -925,47 +973,14 @@ class _AboutCardState extends State<_AboutCard> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
-      height: 1.55,
-      color: cs.onSurfaceVariant,
-    );
+    final t = _Tone(context);
+    final bodyStyle = TextStyle(fontSize: 14.5, height: 1.6, color: t.muted);
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+    return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _green.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.info_outline_rounded, color: _green, size: 18),
-              ),
-              const Gap(10),
-              Text(
-                'About the showroom'.tr,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
-              ),
-            ],
-          ),
+          _SectionHeader(icon: Icons.info_outline_rounded, title: 'About the showroom'.tr),
           const Gap(12),
           AnimatedCrossFade(
             firstChild: Text(
@@ -989,16 +1004,13 @@ class _AboutCardState extends State<_AboutCard> {
                 children: [
                   Text(
                     _expanded ? 'Show less'.tr : 'Read more'.tr,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: _green,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: TextStyle(color: t.accent, fontSize: 14, fontWeight: FontWeight.w800),
                   ),
                   const Gap(2),
                   Icon(
                     _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                     size: 18,
-                    color: _green,
+                    color: t.accent,
                   ),
                 ],
               ),
@@ -1043,40 +1055,22 @@ class _BranchesSectionState extends State<_BranchesSection> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final t = _Tone(context);
     final branches = widget.branches;
     final useSlider = branches.length > 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.store_mall_directory_rounded, color: _green, size: 18),
-            ),
-            const Gap(10),
-            Expanded(
-              child: Text(
-                'Branches'.tr,
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-              ),
-            ),
-            if (useSlider)
-              Text(
-                '${_index + 1}/${branches.length}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: _green,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-          ],
+        _SectionHeader(
+          icon: Icons.store_mall_directory_rounded,
+          title: 'Branches'.tr,
+          trailing: useSlider
+              ? Text(
+                  '${_index + 1}/${branches.length}',
+                  style: TextStyle(color: t.accent, fontSize: 13, fontWeight: FontWeight.w800),
+                )
+              : null,
         ),
         const Gap(12),
         if (!useSlider)
@@ -1087,7 +1081,7 @@ class _BranchesSectionState extends State<_BranchesSection> {
           )
         else ...[
           SizedBox(
-            height: 168,
+            height: 186,
             child: PageView.builder(
               controller: _pageController,
               itemCount: branches.length,
@@ -1120,7 +1114,7 @@ class _BranchesSectionState extends State<_BranchesSection> {
                 width: active ? 18 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  color: active ? _green : cs.outlineVariant.withValues(alpha: 0.7),
+                  color: active ? t.accent : t.line,
                   borderRadius: BorderRadius.circular(999),
                 ),
               );
@@ -1155,7 +1149,7 @@ class _BranchCardState extends State<_BranchCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final t = _Tone(context);
     final branch = widget.branch;
     final hours = branch.weeklyHours;
     final open = branch.isOpenNow;
@@ -1177,7 +1171,7 @@ class _BranchCardState extends State<_BranchCard> {
                       Flexible(
                         child: Text(
                           branch.name,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+                          style: TextStyle(color: t.text, fontSize: 15.5, fontWeight: FontWeight.w800),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1187,13 +1181,13 @@ class _BranchCardState extends State<_BranchCard> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: _green.withValues(alpha: 0.12),
+                            color: t.accent.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             'Primary'.tr,
                             style: TextStyle(
-                              color: _green,
+                              color: t.accent,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1207,7 +1201,7 @@ class _BranchCardState extends State<_BranchCard> {
                     Text(
                       branch.openStatusLabel!,
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: open == true ? _green : cs.onSurfaceVariant,
+                        color: open == true ? t.accent : t.muted,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1221,7 +1215,7 @@ class _BranchCardState extends State<_BranchCard> {
           const Gap(8),
           Text(
             branch.address!,
-            style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
+            style: theme.textTheme.bodyMedium?.copyWith(color: t.muted, height: 1.35),
             maxLines: widget.scrollable && !_expanded ? 2 : null,
             overflow: widget.scrollable && !_expanded ? TextOverflow.ellipsis : null,
           ),
@@ -1241,7 +1235,7 @@ class _BranchCardState extends State<_BranchCard> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     style: TextButton.styleFrom(
-                      foregroundColor: _green,
+                      foregroundColor: t.accent,
                       visualDensity: VisualDensity.compact,
                     ),
                   ),
@@ -1252,7 +1246,7 @@ class _BranchCardState extends State<_BranchCard> {
                   icon: const Icon(Icons.directions_rounded, size: 16),
                   label: Text('Directions'.tr),
                   style: TextButton.styleFrom(
-                    foregroundColor: _green,
+                    foregroundColor: t.accent,
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -1270,12 +1264,12 @@ class _BranchCardState extends State<_BranchCard> {
                 children: [
                   Text(
                     'Weekly hours'.tr,
-                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                    style: TextStyle(color: t.text, fontSize: 13.5, fontWeight: FontWeight.w800),
                   ),
                   const Spacer(),
                   Icon(
                     _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    color: cs.onSurfaceVariant,
+                    color: t.muted,
                   ),
                 ],
               ),
@@ -1292,7 +1286,7 @@ class _BranchCardState extends State<_BranchCard> {
                         row.label,
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: row.isToday ? FontWeight.w900 : FontWeight.w600,
-                          color: row.isToday ? _green : cs.onSurface,
+                          color: row.isToday ? t.accent : t.text,
                         ),
                       ),
                     ),
@@ -1304,7 +1298,7 @@ class _BranchCardState extends State<_BranchCard> {
                         fontWeight: row.isToday ? FontWeight.w800 : FontWeight.w500,
                         color: row.closed
                             ? const Color(0xFFC62828)
-                            : (row.isToday ? _greenDark : cs.onSurfaceVariant),
+                            : (row.isToday ? t.accent : t.muted),
                       ),
                     ),
                   ],
@@ -1319,9 +1313,10 @@ class _BranchCardState extends State<_BranchCard> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.28)),
+        color: t.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
       ),
       child: widget.scrollable
           ? SingleChildScrollView(
@@ -1346,43 +1341,17 @@ class _GallerySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.photo_library_outlined, color: _green, size: 18),
-            ),
-            const Gap(10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Gallery'.tr,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'Photos & videos from the showroom'.tr,
-                    style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        _SectionHeader(
+          icon: Icons.photo_library_outlined,
+          title: 'Gallery'.tr,
+          subtitle: 'Photos & videos from the showroom'.tr,
         ),
         const Gap(12),
         SizedBox(
-          height: 132,
+          height: 150,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
@@ -1399,9 +1368,9 @@ class _GallerySection extends StatelessWidget {
                   }
                 },
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
-                    width: index == 0 ? 210 : 150,
+                    width: index == 0 ? 240 : 160,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -1518,74 +1487,45 @@ class _VehicleFiltersState extends State<_VehicleFilters> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final t = _Tone(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.grid_view_rounded, color: _green, size: 18),
-            ),
-            const Gap(10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Products'.tr,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'Browse products in this digital showroom'.tr,
-                    style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: _green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                widget.hasFilters
-                    ? '${widget.filteredCount}/${widget.totalCount}'
-                    : '${widget.totalCount}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: _greenDark,
-                  fontWeight: FontWeight.w900,
+        _SectionHeader(
+          icon: Icons.electric_car_rounded,
+          title: 'Products'.tr,
+          subtitle: 'Browse products in this digital showroom'.tr,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.hasFilters)
+                TextButton(
+                  onPressed: widget.onClear,
+                  style: TextButton.styleFrom(foregroundColor: t.accent, visualDensity: VisualDensity.compact),
+                  child: Text('Clear'.tr),
                 ),
-              ),
-            ),
-            if (widget.hasFilters) ...[
-              const Gap(4),
-              TextButton(
-                onPressed: widget.onClear,
-                style: TextButton.styleFrom(
-                  foregroundColor: _green,
-                  visualDensity: VisualDensity.compact,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(999)),
+                child: Text(
+                  widget.hasFilters ? '${widget.filteredCount}/${widget.totalCount}' : '${widget.totalCount}',
+                  style: TextStyle(color: t.muted, fontSize: 12.5, fontWeight: FontWeight.w800),
                 ),
-                child: Text('Clear'.tr),
               ),
             ],
-          ],
+          ),
         ),
         const Gap(14),
         TextField(
           controller: widget.searchCtrl,
           onChanged: widget.onSearchChanged,
+          style: TextStyle(color: t.text, fontSize: 15),
+          cursorColor: t.accent,
           decoration: InputDecoration(
             hintText: 'Search products'.tr,
-            prefixIcon: const Icon(Icons.search_rounded, size: 22, color: _green),
+            hintStyle: TextStyle(color: t.faint),
+            prefixIcon: Icon(Icons.search_rounded, size: 21, color: t.muted),
             suffixIcon: widget.searchCtrl.text.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
@@ -1595,19 +1535,27 @@ class _VehicleFiltersState extends State<_VehicleFilters> {
                     },
                   )
                 : null,
-            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
             filled: true,
-            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+            fillColor: t.card,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
+              borderSide: BorderSide(color: t.line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: t.line),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: t.accent, width: 1.4),
             ),
           ),
         ),
         if (widget.categories.length > 1) ...[
           const Gap(12),
           SizedBox(
-            height: 36,
+            height: 38,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -1643,22 +1591,27 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
+    final t = _Tone(context);
     return Material(
-      color: selected ? _green : cs.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(999),
+      color: selected ? t.accent : t.card,
+      shape: StadiumBorder(side: BorderSide(color: selected ? t.accent : t.line)),
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        customBorder: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : cs.onSurface,
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? t.onAccent : t.text,
+              ),
             ),
           ),
         ),
@@ -1685,6 +1638,7 @@ class _VehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final t = _Tone(context);
     final url = imageUrl(item.thumbnailUrl);
     final category = (item.categoryLabel ?? item.category ?? 'EV').toUpperCase();
     final title = [
@@ -1697,19 +1651,10 @@ class _VehicleCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.15),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          color: t.card,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: t.line),
+          boxShadow: t.shadow,
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -1815,14 +1760,14 @@ class _VehicleCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     category,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: _green,
+                      color: t.accent,
                       fontWeight: FontWeight.w900,
                       fontSize: 9,
                       letterSpacing: 0.6,
@@ -1862,18 +1807,18 @@ class _VehicleCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: _green.withValues(alpha: 0.08),
+                            color: t.accent.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.bolt_rounded, size: 10, color: _green),
+                              Icon(Icons.bolt_rounded, size: 11, color: t.accent),
                               const SizedBox(width: 2),
                               Text(
                                 '${item.drivingRange!.toStringAsFixed(0)} km',
-                                style: const TextStyle(
-                                  color: _greenDark,
+                                style: TextStyle(
+                                  color: t.accent,
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -1927,7 +1872,7 @@ class _VehicleCard extends StatelessWidget {
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
                             letterSpacing: -0.6,
-                            color: cs.onSurface,
+                            color: t.text,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1937,7 +1882,7 @@ class _VehicleCard extends StatelessWidget {
                         Text(
                           ' ETB'.tr,
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: _green,
+                            color: t.accent,
                             fontWeight: FontWeight.w900,
                             fontSize: 9,
                           ),
@@ -1967,23 +1912,40 @@ class _InventoryEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
+    final t = _Tone(context);
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.fromLTRB(32, 16, 32, 48),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.directions_car_outlined, size: 44, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
-          const Gap(12),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: Icon(
+              hasFilters ? Icons.search_off_rounded : Icons.directions_car_outlined,
+              size: 32,
+              color: t.accent,
+            ),
+          ),
+          const Gap(14),
           Text(
             hasInventory ? 'No products match your filters'.tr : 'No products listed yet'.tr,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
           if (hasFilters) ...[
-            const Gap(12),
-            FilledButton(onPressed: onClear, child: Text('Clear filters'.tr)),
+            const Gap(16),
+            FilledButton.icon(
+              onPressed: onClear,
+              style: FilledButton.styleFrom(
+                backgroundColor: t.accent,
+                foregroundColor: t.onAccent,
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+              label: Text('Clear filters'.tr),
+            ),
           ],
         ],
       ),
@@ -1996,6 +1958,7 @@ class _ProfileSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
     return Shimmer(
       child: CustomScrollView(
         physics: const NeverScrollableScrollPhysics(),
@@ -2004,49 +1967,50 @@ class _ProfileSkeleton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SkeletonBox(height: 200),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 52, 16, 16),
-                  child: Row(
+                SizedBox(
+                  height: top + 254,
+                  child: Stack(
                     children: [
-                      SkeletonBox(width: 92, height: 92, borderRadius: BorderRadius.circular(999)),
-                      const Gap(14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SkeletonBox(width: 80, height: 12),
-                            Gap(8),
-                            SkeletonBox(width: 180, height: 20),
-                            Gap(8),
-                            SkeletonBox(width: 140, height: 12),
-                          ],
-                        ),
+                      SkeletonBox(
+                        height: top + 210,
+                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                      ),
+                      Positioned(
+                        left: 20,
+                        bottom: 0,
+                        child: SkeletonBox(width: 96, height: 96, borderRadius: BorderRadius.circular(28)),
                       ),
                     ],
                   ),
                 ),
-                const Gap(16),
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: SkeletonBox(height: 50, borderRadius: BorderRadius.all(Radius.circular(16))),
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 200, height: 24),
+                      Gap(10),
+                      SkeletonBox(width: 240, height: 13),
+                      Gap(14),
+                      SkeletonBox(width: 150, height: 26, borderRadius: BorderRadius.all(Radius.circular(13))),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(child: SkeletonBox(height: 52, borderRadius: BorderRadius.all(Radius.circular(18)))),
+                      Gap(10),
+                      Expanded(child: SkeletonBox(height: 52, borderRadius: BorderRadius.all(Radius.circular(18)))),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: SkeletonBox(height: 76, borderRadius: BorderRadius.all(Radius.circular(24))),
                 ),
               ],
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.68,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (_, __) => SkeletonBox(borderRadius: BorderRadius.circular(16)),
-                childCount: 4,
-              ),
             ),
           ),
         ],
