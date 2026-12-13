@@ -412,12 +412,11 @@ class _AuthenticatedProfile extends ConsumerWidget {
 // ─────────────────────────── Header ───────────────────────────
 
 class _Header extends StatelessWidget {
-  const _Header({required this.title, this.unread = 0, this.onNotifications, this.onEdit});
+  const _Header({required this.title, this.unread = 0, this.onNotifications});
 
   final String title;
   final int unread;
   final VoidCallback? onNotifications;
-  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -439,10 +438,6 @@ class _Header extends StatelessWidget {
               badge: unread,
               onTap: onNotifications!,
             ),
-          if (onEdit != null) ...[
-            const SizedBox(width: 10),
-            _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit profile'.tr, onTap: onEdit!),
-          ],
         ],
       ),
     );
@@ -834,7 +829,6 @@ class _ActionTile extends StatelessWidget {
     required this.caption,
     required this.onTap,
     this.highlight = false,
-    this.badge = 0,
   });
 
   final IconData icon;
@@ -842,7 +836,6 @@ class _ActionTile extends StatelessWidget {
   final String caption;
   final VoidCallback onTap;
   final bool highlight;
-  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -872,10 +865,7 @@ class _ActionTile extends StatelessWidget {
                     child: Icon(icon, size: 21, color: highlight ? p.onAccent : p.accent),
                   ),
                   const Spacer(),
-                  if (badge > 0)
-                    _CountBadge(count: badge)
-                  else
-                    Icon(Icons.arrow_outward_rounded, size: 17, color: p.faint),
+                  Icon(Icons.arrow_outward_rounded, size: 17, color: p.faint),
                 ],
               ),
               const SizedBox(height: 14),
