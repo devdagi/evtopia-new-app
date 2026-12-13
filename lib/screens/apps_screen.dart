@@ -19,7 +19,7 @@ final mobileAppsProvider = FutureProvider<List<MobileAppModel>>((ref) {
 });
 
 // ─────────────────────────── Design tokens ───────────────────────────
-// Dark brand header like the Knowledge Hub, a spotlight card for the first app,
+// Dark brand header like the Knowledge Hub, a large card for the first app,
 // then app-store rows with "Open" pills. Follows the app's light / dark theme.
 
 class _Tone {
@@ -108,15 +108,7 @@ class AppsScreen extends ConsumerWidget {
             sliver: SliverToBoxAdapter(child: _SpotlightCard(app: apps.first)),
           ),
           if (rest.isNotEmpty) ...[
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 26, 20, 10),
-              sliver: SliverToBoxAdapter(
-                child: Text(
-                  'More from EVTOPIA'.tr,
-                  style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
-                ),
-              ),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverToBoxAdapter(
@@ -139,10 +131,7 @@ class AppsScreen extends ConsumerWidget {
               ),
             ),
           ],
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 22, 16, 32 + bottom),
-            sliver: const SliverToBoxAdapter(child: _ComingSoonNote()),
-          ),
+          SliverToBoxAdapter(child: SizedBox(height: 32 + bottom)),
         ];
       },
     );
@@ -389,7 +378,7 @@ class _OpenPill extends StatelessWidget {
   }
 }
 
-/// The first app, shown large: icon, name, its site and a big Open button.
+/// The first app, shown large: icon, name, its site, description and a big Open button.
 class _SpotlightCard extends StatelessWidget {
   const _SpotlightCard({required this.app});
 
@@ -417,23 +406,6 @@ class _SpotlightCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.star_rounded, size: 14, color: t.accent),
-                          const SizedBox(width: 4),
-                          Text('Featured'.tr, style: TextStyle(color: t.accent, fontSize: 12, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -476,8 +448,12 @@ class _SpotlightCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Works inside the app, no download needed.'.tr,
-                        style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.35),
+                        app.localizedDescription.isNotEmpty
+                            ? app.localizedDescription
+                            : 'Works inside the app, no download needed.'.tr,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.4),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -493,7 +469,7 @@ class _SpotlightCard extends StatelessWidget {
   }
 }
 
-/// One app in the list: icon, name, site and an Open pill.
+/// One app in the list: icon, name, description (or site) and an Open pill.
 class _AppRow extends StatelessWidget {
   const _AppRow({required this.app});
 
@@ -522,13 +498,13 @@ class _AppRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
                   ),
-                  if (site.isNotEmpty) ...[
+                  if (app.localizedDescription.isNotEmpty || site.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
-                      site,
-                      maxLines: 1,
+                      app.localizedDescription.isNotEmpty ? app.localizedDescription : site,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: t.muted, fontSize: 12.5),
+                      style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.35),
                     ),
                   ],
                 ],
@@ -538,47 +514,6 @@ class _AppRow extends StatelessWidget {
             _OpenPill(onTap: () => _openApp(context, app)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Quiet note at the bottom: more apps are on the way.
-class _ComingSoonNote extends StatelessWidget {
-  const _ComingSoonNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: t.soft,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(12)),
-            child: Icon(Icons.rocket_launch_rounded, size: 20, color: t.accent),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('More apps are coming'.tr, style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                  'New EVTOPIA tools appear here as soon as they launch.'.tr,
-                  style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.35),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
