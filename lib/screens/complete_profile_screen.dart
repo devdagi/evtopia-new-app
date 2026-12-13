@@ -15,50 +15,25 @@ class CompleteProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
-  int _currentStep = 0; // 0: name, 1: country, 2: phone
-
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _phoneCodeController = TextEditingController(text: '+251');
+  final _phoneFocus = FocusNode();
 
-  String? _selectedCountry;
+  /// Most people are in Ethiopia; the code button changes it.
+  String _country = 'Ethiopia';
   bool _isSubmitting = false;
+
+  String get _dialCode => _dialCodes[_country] ?? '+251';
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
-    _phoneCodeController.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
-  void _nextStep() {
-    if (_currentStep == 0) {
-      if (_nameController.text.trim().isEmpty || _nameController.text.trim().length < 2) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Please enter your full name'.tr)),
-        );
-        return;
-      }
-      setState(() => _currentStep = 1);
-    } else if (_currentStep == 1) {
-      if (_selectedCountry == null || _selectedCountry!.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Please select your country'.tr)),
-        );
-        return;
-      }
-      _updatePhoneCodeForCountry(_selectedCountry!);
-      setState(() => _currentStep = 2);
-    }
-  }
-
-  void _previousStep() {
-    if (_currentStep > 0) setState(() => _currentStep--);
-  }
-
-  void _updatePhoneCodeForCountry(String country) {
-    const Map<String, String> d = {
+  static const Map<String, String> _dialCodes = {
       'Afghanistan':'+93','Albania':'+355','Algeria':'+213','Andorra':'+376',
       'Angola':'+244','Antigua and Barbuda':'+1268','Argentina':'+54','Armenia':'+374',
       'Australia':'+61','Austria':'+43','Azerbaijan':'+994','Bahamas':'+1242',
@@ -110,33 +85,49 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       'United States':'+1','Uruguay':'+598','Uzbekistan':'+998','Vanuatu':'+678',
       'Vatican City':'+39','Venezuela':'+58','Vietnam':'+84','Yemen':'+967',
       'Zambia':'+260','Zimbabwe':'+263',
-    };
-    _phoneCodeController.text = d[country] ?? '+251';
+  };
+
+  Future<void> _pickCountry() async {
+    FocusScope.of(context).unfocus();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CountrySheet(selected: _country, dialCodes: _dialCodes),
+    );
+    if (picked != null && mounted) {
+      setState(() => _country = picked);
+      _phoneFocus.requestFocus();
+    }
+  }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _submitProfile() async {
-    if (_phoneController.text.trim().isEmpty || _phoneController.text.trim().length < 9) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please enter a valid phone number'.tr)),
-      );
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.replaceAll(RegExp(r'[\s-]'), '');
+    if (name.length < 2) {
+      _snack('Please enter your full name'.tr);
       return;
     }
+    if (phone.length < 9) {
+      _snack('Please enter a valid phone number'.tr);
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() => _isSubmitting = true);
     final success = await ref.read(authProvider.notifier).updateProfile(
-      name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
-      phoneCode: _phoneCodeController.text.trim(),
-      country: _selectedCountry,
+      name: name,
+      phone: phone,
+      phoneCode: _dialCode,
+      country: _country,
     );
     if (!mounted) return;
     setState(() => _isSubmitting = false);
     if (success) {
-      // AuthWrapper will automatically navigate to MainShellScreen
-      // once profileIncomplete is false in the updated user state.
-      // Force navigation in case AuthWrapper doesn't re-evaluate.
-      if (mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
-      }
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     } else {
       final error = ref.read(authProvider).errorMessage ?? 'Failed to update profile'.tr;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -145,6 +136,27 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     }
   }
 
+  InputDecoration _fieldDecoration({String? hintText, Widget? prefixIcon}) {
+    return InputDecoration(
+      hintText: hintText,
+      prefixIcon: prefixIcon,
+      filled: true,
+      fillColor: AuthUiCommon.fieldFillColor(context),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2),
+      ),
+    );
+  }
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10, left: 4),
+        child: Text(text, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+      );
+
+  /// One screen: name and phone. The country comes from the phone code.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -153,66 +165,117 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AuthUiCommon.primaryGreen.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.person_outline_rounded, size: 40, color: AuthUiCommon.primaryGreen),
-                    ),
-                    const SizedBox(height: 16),
-                    Text('Complete Your Profile'.tr,
-                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text('Just a few more details to get started'.tr,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false),
-                      child: Text('Skip for now'.tr,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 48),
-                child: Row(
-                  children: [
-                    _buildProgressDot(0),
-                    Expanded(child: _buildProgressLine(0)),
-                    _buildProgressDot(1),
-                    Expanded(child: _buildProgressLine(1)),
-                    _buildProgressDot(2),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(begin: const Offset(0.1, 0), end: Offset.zero).animate(animation),
-                        child: child,
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AuthUiCommon.primaryGreen.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.person_outline_rounded, size: 40, color: AuthUiCommon.primaryGreen),
+                        ),
                       ),
-                    ),
-                    child: _buildStepContent(),
+                      const SizedBox(height: 16),
+                      Text('Almost done'.tr,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      Text('Your name and phone so showrooms and our service team can reach you.'.tr,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          textAlign: TextAlign.center),
+                      const SizedBox(height: 32),
+                      _label('Full Name'.tr),
+                      TextField(
+                        controller: _nameController,
+                        autofocus: true,
+                        textCapitalization: TextCapitalization.words,
+                        autofillHints: const [AutofillHints.name],
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) => _phoneFocus.requestFocus(),
+                        decoration: _fieldDecoration(
+                          hintText: 'Enter your full name'.tr,
+                          prefixIcon: const Icon(Icons.person_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      _label('Phone Number'.tr),
+                      Row(
+                        children: [
+                          // Country code: tap to change the country.
+                          Material(
+                            color: AuthUiCommon.fieldFillColor(context),
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              onTap: _pickCountry,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                height: 56,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_dialCode, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                    const SizedBox(width: 2),
+                                    Icon(Icons.expand_more_rounded, size: 20, color: theme.colorScheme.onSurfaceVariant),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _phoneController,
+                              focusNode: _phoneFocus,
+                              keyboardType: TextInputType.phone,
+                              autofillHints: const [AutofillHints.telephoneNumberNational],
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _submitProfile(),
+                              decoration: _fieldDecoration(hintText: '912345678'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, left: 4),
+                        child: Text(
+                          _country.tr,
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(24),
-                child: _buildBottomButtons(),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton(
+                      onPressed: _isSubmitting ? null : _submitProfile,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AuthUiCommon.primaryGreen,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: _isSubmitting
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          : Text('Continue'.tr, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                    TextButton(
+                      onPressed: _isSubmitting ? null : () => Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false),
+                      child: Text('Skip for now'.tr,
+                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -220,180 +283,72 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       ),
     );
   }
+}
 
-  Widget _buildProgressDot(int step) {
-    final cs = Theme.of(context).colorScheme;
-    final inactive = cs.outlineVariant;
-    return Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _currentStep >= step ? AuthUiCommon.primaryGreen : inactive,
-      ),
-    );
-  }
+/// Searchable list of countries with their phone codes.
+class _CountrySheet extends StatefulWidget {
+  const _CountrySheet({required this.selected, required this.dialCodes});
 
-  Widget _buildProgressLine(int step) {
-    final cs = Theme.of(context).colorScheme;
-    final inactive = cs.outlineVariant;
-    return Container(
-      height: 2,
-      color: _currentStep > step ? AuthUiCommon.primaryGreen : inactive,
-    );
-  }
+  final String selected;
+  final Map<String, String> dialCodes;
 
-  InputDecoration _fieldDecoration({String? hintText, Widget? prefixIcon}) {
-    return InputDecoration(
-      hintText: hintText,
-      prefixIcon: prefixIcon,
-      filled: true,
-      fillColor: AuthUiCommon.fieldFillColor(context),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AuthUiCommon.primaryGreen, width: 2),
-      ),
-    );
-  }
+  @override
+  State<_CountrySheet> createState() => _CountrySheetState();
+}
 
-  Widget _buildStepContent() {
-    switch (_currentStep) {
-      case 0: return _buildNameStep();
-      case 1: return _buildCountryStep();
-      case 2: return _buildPhoneStep();
-      default: return const SizedBox.shrink();
-    }
-  }
+class _CountrySheetState extends State<_CountrySheet> {
+  String _query = '';
 
-  Widget _buildNameStep() {
-    return Column(
-      key: const ValueKey('name'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Full Name'.tr, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _nameController,
-          autofocus: true,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => _nextStep(),
-          decoration: _fieldDecoration(
-            hintText: 'Enter your full name'.tr,
-            prefixIcon: const Icon(Icons.person_outline_rounded),
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final all = Countries.all.where((c) => widget.dialCodes.containsKey(c)).toList();
+    final list = q.isEmpty
+        ? all
+        : all.where((c) => c.toLowerCase().contains(q) || (widget.dialCodes[c] ?? '').contains(q)).toList();
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.75,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              autofocus: true,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Search country or code'.tr,
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: AuthUiCommon.fieldFillColor(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+            ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCountryStep() {
-    return Column(
-      key: const ValueKey('country'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Country'.tr, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedCountry,
-          decoration: _fieldDecoration(
-            hintText: 'Select your country'.tr,
-            prefixIcon: const Icon(Icons.public_rounded),
-          ),
-          items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-          onChanged: (v) => setState(() => _selectedCountry = v),
-          isExpanded: true,
-          menuMaxHeight: 300,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPhoneStep() {
-    return Column(
-      key: const ValueKey('phone'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Phone Number'.tr, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            SizedBox(
-              width: 100,
-              child: TextField(
-                controller: _phoneCodeController,
-                readOnly: true,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
+          Expanded(
+            child: ListView.builder(
+              itemCount: list.length,
+              itemBuilder: (context, i) {
+                final c = list[i];
+                final selected = c == widget.selected;
+                return ListTile(
+                  title: Text(c, style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.dialCodes[c]!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      if (selected) ...[
+                        const SizedBox(width: 8),
+                        const Icon(Icons.check_rounded, color: AuthUiCommon.primaryGreen, size: 20),
+                      ],
+                    ],
                   ),
-                ),
-              ),
+                  onTap: () => Navigator.of(context).pop(c),
+                );
+              },
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _phoneController,
-                autofocus: true,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submitProfile(),
-                decoration: _fieldDecoration(
-                  hintText: 'Enter phone number'.tr,
-                  prefixIcon: const Icon(Icons.phone_android_rounded),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBottomButtons() {
-    final btnStyle = FilledButton.styleFrom(
-      backgroundColor: AuthUiCommon.primaryGreen,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    );
-    final outStyle = OutlinedButton.styleFrom(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      side: const BorderSide(color: AuthUiCommon.primaryGreen),
-    );
-
-    if (_currentStep == 0) {
-      return FilledButton(onPressed: _nextStep, style: btnStyle,
-        child: Text('Continue'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)));
-    }
-    return Row(
-      children: [
-        Expanded(flex: 2,
-          child: OutlinedButton(onPressed: _isSubmitting ? null : _previousStep, style: outStyle,
-            child: Text('Back'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)))),
-        const SizedBox(width: 12),
-        Expanded(flex: 3,
-          child: FilledButton(
-            onPressed: _isSubmitting ? null : (_currentStep == 1 ? _nextStep : _submitProfile),
-            style: btnStyle,
-            child: _isSubmitting
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : Text(_currentStep == 1 ? 'Continue'.tr : 'Complete Profile'.tr,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          )),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
