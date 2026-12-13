@@ -621,6 +621,30 @@ class _BannerSectionState extends State<_BannerSection> {
                                   ),
                                 ),
                         ),
+                        if (_isVideoBanner(b.ctaUrl))
+                          Positioned(
+                            top: 12,
+                            right: 12,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(8, 5, 11, 5),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.play_arrow_rounded, size: 17, color: Colors.white),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Video'.tr,
+                                    style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         // Dark Gradient Scrim
                         Positioned.fill(
                           child: DecoratedBox(
@@ -1806,6 +1830,27 @@ void _openBannerLink(BuildContext context, String? link) {
         return;
     }
   }
+  // TikTok, YouTube, Instagram and Facebook open in their own app (or the
+  // browser), where videos play properly; the in-app viewer is a fallback.
+  if (uri != null && _isSocialVideoLink(uri)) {
+    launchAllowedUri(uri).then((opened) {
+      if (!opened && context.mounted) openLinkInApp(context, raw);
+    });
+    return;
+  }
   final full = uri != null && !uri.hasScheme ? '${ApiConstants.baseUrl}${raw.startsWith('/') ? '' : '/'}$raw' : raw;
   openLinkInApp(context, full);
+}
+
+const _socialVideoHosts = ['tiktok.com', 'youtube.com', 'youtu.be', 'instagram.com', 'facebook.com', 'fb.watch'];
+
+bool _isSocialVideoLink(Uri uri) {
+  final host = uri.host.toLowerCase();
+  return _socialVideoHosts.any((h) => host == h || host.endsWith('.$h'));
+}
+
+/// True when a banner's link points to a video (shows a play badge on it).
+bool _isVideoBanner(String? link) {
+  final uri = Uri.tryParse((link ?? '').trim());
+  return uri != null && uri.hasScheme && _isSocialVideoLink(uri);
 }
