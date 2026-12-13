@@ -51,15 +51,6 @@ Future<void> _openApp(BuildContext context, MobileAppModel app) async {
   }
 }
 
-/// The site an app opens, e.g. "evtopia.co/finance", shown under its name.
-String _siteOf(String link) {
-  final uri = Uri.tryParse(link.trim());
-  if (uri == null || uri.host.isEmpty) return '';
-  final host = uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
-  final path = uri.path == '/' ? '' : uri.path;
-  return '$host$path';
-}
-
 /// Displays admin-managed apps.
 class AppsScreen extends ConsumerWidget {
   const AppsScreen({super.key});
@@ -378,7 +369,7 @@ class _OpenPill extends StatelessWidget {
   }
 }
 
-/// The first app, shown large: icon, name, its site, description and a big Open button.
+/// The first app, shown large: icon, name, description and a big Open button.
 class _SpotlightCard extends StatelessWidget {
   const _SpotlightCard({required this.app});
 
@@ -387,7 +378,6 @@ class _SpotlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final site = _siteOf(app.link);
     return Container(
       decoration: BoxDecoration(
         color: t.card,
@@ -421,23 +411,6 @@ class _SpotlightCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: t.text, fontSize: 21, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.4),
                           ),
-                          if (site.isNotEmpty) ...[
-                            const SizedBox(height: 5),
-                            Row(
-                              children: [
-                                Icon(Icons.language_rounded, size: 14, color: t.faint),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: Text(
-                                    site,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: t.muted, fontSize: 13),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -469,7 +442,7 @@ class _SpotlightCard extends StatelessWidget {
   }
 }
 
-/// One app in the list: icon, name, description (or site) and an Open pill.
+/// One app in the list: icon, name, description and an Open pill.
 class _AppRow extends StatelessWidget {
   const _AppRow({required this.app});
 
@@ -478,7 +451,6 @@ class _AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final site = _siteOf(app.link);
     return InkWell(
       onTap: () => _openApp(context, app),
       borderRadius: BorderRadius.circular(24),
@@ -498,10 +470,10 @@ class _AppRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
                   ),
-                  if (app.localizedDescription.isNotEmpty || site.isNotEmpty) ...[
+                  if (app.localizedDescription.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
-                      app.localizedDescription.isNotEmpty ? app.localizedDescription : site,
+                      app.localizedDescription,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.35),
