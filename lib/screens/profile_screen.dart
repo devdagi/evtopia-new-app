@@ -169,11 +169,10 @@ class _AuthenticatedProfile extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _ActionTile(
-                        icon: Icons.notifications_rounded,
-                        title: 'Alerts'.tr,
-                        caption: unread > 0 ? '{n} unread'.trf({'n': unread}) : 'All caught up'.tr,
-                        badge: unread,
-                        onTap: () => Navigator.of(context).pushNamed('/notifications'),
+                        icon: Icons.apps_rounded,
+                        title: 'Ecosystem Apps'.tr,
+                        caption: 'Charging & tools'.tr,
+                        onTap: () => Navigator.of(context).pushNamed('/apps'),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -234,10 +233,12 @@ class _AuthenticatedProfile extends ConsumerWidget {
                   onTap: () => Navigator.of(context).pushNamed('/our-service'),
                 ),
                 _MenuTile(
-                  icon: Icons.apps_rounded,
-                  title: 'Ecosystem Apps'.tr,
-                  subtitle: 'Companion tools and charging apps'.tr,
-                  onTap: () => Navigator.of(context).pushNamed('/apps'),
+                  icon: Icons.notifications_none_rounded,
+                  title: 'Alerts'.tr,
+                  subtitle: unread > 0 ? '{n} unread'.trf({'n': unread}) : 'All caught up'.tr,
+                  badge: unread > 0 ? (unread > 99 ? '99+' : '$unread') : null,
+                  badgeColor: _kRed,
+                  onTap: () => Navigator.of(context).pushNamed('/notifications'),
                 ),
               ],
             ),

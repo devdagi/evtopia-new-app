@@ -96,6 +96,7 @@ const Map<String, String> amStrings = {
   'Category *': 'ምድብ *',
   'Change Password': 'የይለፍ ቃል ይቀይሩ',
   'Chapa has not confirmed this payment yet. If you finished paying, check again in a minute.': 'ቻፓ ይህን ክፍያ ገና አላረጋገጠም። ክፍያውን ጨርሰው ከሆነ ከአንድ ደቂቃ በኋላ እንደገና ያረጋግጡ።',
+  'Charging & tools': 'ቻርጅና መሣሪያዎች',
   'Charging networks & community growth.': 'የቻርጅ አውታሮችና የማኅበረሰብ እድገት።',
   'Check lock status': 'የመቆለፊያ ሁኔታን ይፈትሹ',
   'Check my payment': 'ክፍያዬን አረጋግጥ',
