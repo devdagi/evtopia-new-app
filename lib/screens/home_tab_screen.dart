@@ -282,8 +282,9 @@ class _Content extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+              crossAxisAlignment: CrossAxisAlignment.start,
+              // Five equal columns; long names wrap onto two lines.
+              children: <Widget>[
                 _QuickActionButton(
                   icon: Icons.garage_outlined,
                   label: 'My EV'.tr,
@@ -324,7 +325,12 @@ class _Content extends ConsumerWidget {
                     Navigator.of(context).pushNamed('/liked-evs');
                   },
                 ),
-              ],
+                _QuickActionButton(
+                  icon: Icons.apps_rounded,
+                  label: 'Ecosystem Apps'.tr,
+                  onTap: () => Navigator.of(context).pushNamed('/apps'),
+                ),
+              ].map<Widget>((w) => Expanded(child: w)).toList(),
             ),
           ),
         ),
@@ -505,9 +511,13 @@ class _QuickActionButton extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelSmall?.copyWith(
             fontWeight: FontWeight.w600,
             fontSize: 11,
+            height: 1.2,
             color: theme.colorScheme.onSurface,
             letterSpacing: -0.1,
           ),
