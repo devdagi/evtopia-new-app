@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/i18n/app_strings.dart';
-import 'article_language_provider.dart';
 
 const appLanguageKey = 'app_language';
 
@@ -23,17 +22,15 @@ Future<String> loadAppLanguage() async {
   return AppStrings.code;
 }
 
-/// The whole app's language: 'en' or 'am'. Changing it also switches articles.
+/// The app's interface language: 'en' or 'am'.
+/// Articles have their own EN / አማ switch and are not changed by this.
 class AppLanguageNotifier extends StateNotifier<String> {
-  AppLanguageNotifier(this._ref) : super(AppStrings.code);
-
-  final Ref _ref;
+  AppLanguageNotifier() : super(AppStrings.code);
 
   Future<void> set(String lang) async {
     if (lang != 'en' && lang != 'am' || lang == state) return;
     AppStrings.code = lang;
     state = lang;
-    _ref.read(articleLanguageProvider.notifier).set(lang);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(appLanguageKey, lang);
@@ -53,4 +50,4 @@ class AppLanguageNotifier extends StateNotifier<String> {
 }
 
 final appLanguageProvider =
-    StateNotifierProvider<AppLanguageNotifier, String>((ref) => AppLanguageNotifier(ref));
+    StateNotifierProvider<AppLanguageNotifier, String>((ref) => AppLanguageNotifier());

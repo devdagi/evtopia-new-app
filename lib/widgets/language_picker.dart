@@ -79,7 +79,7 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
               ),
               const SizedBox(height: 6),
               Text(
-                'The whole app changes, including articles.'.tr,
+                'Articles keep their own EN / አማ switch.'.tr,
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
