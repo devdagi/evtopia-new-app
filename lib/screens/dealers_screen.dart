@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final _searchFocus = FocusNode();
+  final _listKey = GlobalKey();
 
   /// True once the big header has scrolled away: shows the compact top bar.
   bool _compact = false;
@@ -70,7 +72,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   }
 
   void _onScroll() {
-    final compact = _scrollCtrl.offset > 190;
+    final compact = _scrollCtrl.offset > 330;
     if (compact != _compact) setState(() => _compact = compact);
     if (_loadingMore || _page >= _lastPage) return;
     if (_scrollCtrl.position.pixels > _scrollCtrl.position.maxScrollExtent - 280) {
@@ -241,6 +243,15 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
     if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
 
+  /// Scrolls down to the "All showrooms" list (hero "Explore" button).
+  void _scrollToList() {
+    HapticFeedback.selectionClick();
+    final ctx = _listKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic, alignment: 0.08);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
@@ -261,17 +272,17 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
       content = [
         if (showFeatured) ...[
           SliverToBoxAdapter(
-            child: _SectionTitle(icon: Icons.workspace_premium_rounded, iconColor: _gold, title: 'Featured Showrooms'.tr),
+            child: _SectionTitle(title: 'Featured Showrooms'.tr, count: _featuredDealers.length),
           ),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 214,
+              height: 288,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 itemCount: _featuredDealers.length,
-                separatorBuilder: (_, __) => const Gap(12),
+                separatorBuilder: (_, __) => const Gap(14),
                 itemBuilder: (context, i) {
                   final dealer = _featuredDealers[i];
                   return _FeaturedDealerCard(dealer: dealer, onTap: () => _openDealer(dealer))
@@ -284,23 +295,26 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
           ),
         ],
         SliverToBoxAdapter(
-          child: _SectionTitle(
-            title: _search.isEmpty
-                ? 'All Showrooms'.tr
-                : (_total == 1 ? '{n} showroom found for "{q}"' : '{n} showrooms found for "{q}"')
-                    .trf({'n': _total, 'q': _search.trim()}),
-            trailing: _search.isEmpty && _total > 0 ? '$_total' : null,
+          child: KeyedSubtree(
+            key: _listKey,
+            child: _SectionTitle(
+              title: _search.isEmpty
+                  ? 'All Showrooms'.tr
+                  : (_total == 1 ? '{n} showroom found for "{q}"' : '{n} showrooms found for "{q}"')
+                      .trf({'n': _total, 'q': _search.trim()}),
+              count: _search.isEmpty && _total > 0 ? _total : null,
+            ),
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final dealer = _dealers[index];
                 final phone = dealer.contactPhone;
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: _ShowroomCard(
                     dealer: dealer,
                     onTap: () => _openDealer(dealer),
@@ -333,11 +347,29 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _compact && !t.isDark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+      value: t.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: t.bg,
         body: Stack(
           children: [
+            // Soft green glow behind the top of the page.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 420,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [t.glow, t.bg.withValues(alpha: 0)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             RefreshIndicator(
               color: t.accent,
               edgeOffset: MediaQuery.paddingOf(context).top,
@@ -346,10 +378,21 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                 controller: _scrollCtrl,
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 slivers: [
+                  SliverToBoxAdapter(child: _TopBar(total: _loading ? null : _total, onFilters: _openFilters)),
                   SliverToBoxAdapter(
-                    child: _Hero(
-                      total: _loading ? null : _total,
-                      search: _SearchField(
+                    child: _HeroCard(
+                      onExplore: _scrollToList,
+                      onPartners: () {
+                        HapticFeedback.selectionClick();
+                        _setFilter(_ShowroomFilter.partner);
+                        _scrollToList();
+                      },
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                      child: _SearchField(
                         controller: _searchCtrl,
                         focusNode: _searchFocus,
                         onChanged: (v) {
@@ -361,42 +404,43 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                           setState(() {});
                           _onSearchChanged('');
                         },
+                        onFilters: _openFilters,
+                        filtersActive: _sort != _ShowroomSort.latest,
                       ),
                     ),
                   ),
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 40,
+                      height: 72,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
                         children: [
                           _QuickChip(
                             label: 'All'.tr,
+                            icon: Icons.grid_view_rounded,
                             selected: _filter == _ShowroomFilter.all,
                             onTap: () => _setFilter(_ShowroomFilter.all),
                           ),
-                          const Gap(8),
+                          const Gap(10),
                           _QuickChip(
                             label: 'Verified Only'.tr,
                             icon: Icons.verified_rounded,
-                            iconColor: _emerald,
                             selected: _filter == _ShowroomFilter.verified,
                             onTap: () => _setFilter(_ShowroomFilter.verified),
                           ),
-                          const Gap(8),
+                          const Gap(10),
                           _QuickChip(
                             label: 'Official Partners'.tr,
                             icon: Icons.workspace_premium_rounded,
-                            iconColor: _gold,
                             selected: _filter == _ShowroomFilter.partner,
                             onTap: () => _setFilter(_ShowroomFilter.partner),
                           ),
-                          const Gap(8),
+                          const Gap(10),
                           _QuickChip(
                             label: _sortLabel(_sort),
                             icon: Icons.swap_vert_rounded,
-                            selected: _sort != _ShowroomSort.latest,
+                            selected: false,
                             onTap: _openFilters,
                           ),
                         ],
@@ -406,11 +450,9 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                   if (_hasActiveFilters && !_loading)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                        padding: const EdgeInsets.fromLTRB(24, 6, 14, 0),
                         child: Row(
                           children: [
-                            Icon(Icons.tune_rounded, size: 16, color: t.muted),
-                            const Gap(6),
                             Expanded(
                               child: Text(
                                 (_total == 1 ? '{n} result' : '{n} results').trf({'n': _total}),
@@ -422,7 +464,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                                 HapticFeedback.selectionClick();
                                 _clearFilters();
                               },
-                              style: TextButton.styleFrom(foregroundColor: t.accent, visualDensity: VisualDensity.compact),
+                              style: TextButton.styleFrom(foregroundColor: t.text, visualDensity: VisualDensity.compact),
                               icon: const Icon(Icons.close_rounded, size: 16),
                               label: Text('Clear all'.tr, style: const TextStyle(fontWeight: FontWeight.w800)),
                             ),
@@ -430,8 +472,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                         ),
                       ),
                     ),
-                  const SliverToBoxAdapter(child: Gap(6)),
-                      ...content,
+                  ...content,
                 ],
               ),
             ),
@@ -464,7 +505,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   }
 }
 
-/// Slim bar that slides in once the big header scrolls away.
+/// Slim bar that slides in once the top of the page scrolls away.
 class _CompactBar extends StatelessWidget {
   const _CompactBar({required this.total, required this.onSearch, required this.onFilters});
 
@@ -476,13 +517,8 @@ class _CompactBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = _Tone(context);
     final top = MediaQuery.paddingOf(context).top;
-    Widget iconButton(IconData icon, VoidCallback onTap, String tip) => IconButton(
-          onPressed: onTap,
-          tooltip: tip,
-          icon: Icon(icon, size: 22, color: t.text),
-        );
     return Container(
-      padding: EdgeInsets.fromLTRB(4, top + 4, 4, 6),
+      padding: EdgeInsets.fromLTRB(16, top + 8, 16, 10),
       decoration: BoxDecoration(
         color: t.card,
         border: Border(bottom: BorderSide(color: t.line)),
@@ -490,10 +526,10 @@ class _CompactBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (Navigator.canPop(context))
-            iconButton(Icons.arrow_back_rounded, () => Navigator.of(context).maybePop(), 'Back'.tr)
-          else
+          if (Navigator.canPop(context)) ...[
+            _CircleButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop(), tooltip: 'Back'.tr),
             const Gap(12),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,8 +549,9 @@ class _CompactBar extends StatelessWidget {
               ],
             ),
           ),
-          iconButton(Icons.search_rounded, onSearch, 'Search'.tr),
-          iconButton(Icons.tune_rounded, onFilters, 'Filter & sort'.tr),
+          _CircleButton(icon: Icons.search_rounded, onTap: onSearch, tooltip: 'Search'.tr),
+          const Gap(8),
+          _CircleButton(icon: Icons.tune_rounded, onTap: onFilters, tooltip: 'Filter & sort'.tr),
         ],
       ),
     );
@@ -523,25 +560,31 @@ class _CompactBar extends StatelessWidget {
 
 // ─────────────────────────── Look ───────────────────────────
 
-/// Colours shared with Ecosystem Apps, following light / dark theme.
+/// Light, airy colours with an ink-black primary and EVTOPIA green accents.
 class _Tone {
   _Tone(BuildContext context) : isDark = Theme.of(context).brightness == Brightness.dark;
 
   final bool isDark;
 
-  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF4F5F7);
+  Color get bg => isDark ? const Color(0xFF0F1216) : const Color(0xFFF3F4F6);
   Color get card => isDark ? const Color(0xFF1A1F24) : Colors.white;
-  Color get soft => isDark ? const Color(0xFF232A31) : const Color(0xFFEDEFF2);
-  Color get line => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE8EAED);
-  Color get text => isDark ? const Color(0xFFE8EAED) : const Color(0xFF111316);
-  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5F6872);
-  Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9AA2AC);
+  Color get soft => isDark ? const Color(0xFF232A31) : const Color(0xFFF1F2F4);
+  Color get line => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE9EBEE);
+  Color get text => isDark ? const Color(0xFFF1F3F5) : const Color(0xFF111316);
+  Color get muted => isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF6B7280);
+  Color get faint => isDark ? Colors.white.withValues(alpha: 0.35) : const Color(0xFF9CA3AF);
   Color get accent => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A05A);
-  Color get onAccent => isDark ? const Color(0xFF04140A) : Colors.white;
+
+  /// Main buttons and selected chips: near-black in light mode, white in dark.
+  Color get ink => isDark ? const Color(0xFFF1F3F5) : const Color(0xFF111316);
+  Color get onInk => isDark ? const Color(0xFF111316) : Colors.white;
+
+  /// Green haze at the top of the page.
+  Color get glow => isDark ? const Color(0xFF16A05A).withValues(alpha: 0.22) : const Color(0xFFBFEFD3);
 
   List<BoxShadow> get shadow => isDark
       ? const []
-      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))];
+      : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 20, offset: const Offset(0, 8))];
 }
 
 /// Showroom logo in a rounded square, with the first letter when there is none.
@@ -566,12 +609,12 @@ class _Logo extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(size * 0.28),
-        border: Border.all(color: Colors.white, width: 2),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 4))],
+        borderRadius: BorderRadius.circular(size * 0.3),
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.28 - 2),
+        borderRadius: BorderRadius.circular(size * 0.3 - 2.5),
         child: url.isEmpty
             ? letter
             : OptimizedNetworkImage(
@@ -587,7 +630,7 @@ class _Logo extends StatelessWidget {
   }
 }
 
-/// Cover photo, or a dark green gradient with a shop icon when there is none.
+/// Cover photo, or a soft green gradient with a shop icon when there is none.
 class _Cover extends StatelessWidget {
   const _Cover({required this.dealer, required this.cacheWidth});
 
@@ -602,10 +645,10 @@ class _Cover extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0E1A14), Color(0xFF12301F), Color(0xFF16A05A)],
+          colors: [Color(0xFFDDF5E7), Color(0xFFB7E8CB)],
         ),
       ),
-      child: Center(child: Icon(Icons.storefront_rounded, size: 40, color: Colors.white.withValues(alpha: 0.22))),
+      child: const Center(child: Icon(Icons.storefront_rounded, size: 44, color: Color(0xFF16A05A))),
     );
     if (url.isEmpty) return placeholder;
     return OptimizedNetworkImage(
@@ -617,9 +660,9 @@ class _Cover extends StatelessWidget {
   }
 }
 
-/// "Official Partner" (gold) or "Verified" (green) label shown on a cover.
-class _TrustBadge extends StatelessWidget {
-  const _TrustBadge({required this.dealer});
+/// Frosted pill on a photo: "Partner" or "Verified".
+class _PhotoTag extends StatelessWidget {
+  const _PhotoTag({required this.dealer});
 
   final DealerModel dealer;
 
@@ -627,238 +670,337 @@ class _TrustBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!dealer.isOfficialPartner && !dealer.isVerified) return const SizedBox.shrink();
     final partner = dealer.isOfficialPartner;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: partner ? _gold : Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
-        border: partner ? null : Border.all(color: Colors.white.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            partner ? Icons.workspace_premium_rounded : Icons.verified_rounded,
-            size: 13,
-            color: partner ? Colors.black : const Color(0xFF4ADE80),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(20),
           ),
-          const Gap(4),
-          Text(
-            partner ? 'Official Partner'.tr : 'Verified'.tr,
-            style: TextStyle(
-              color: partner ? Colors.black : Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────── Header ───────────────────────────
-
-class _Hero extends StatelessWidget {
-  const _Hero({required this.total, required this.search});
-
-  /// Showroom count, or null while loading.
-  final int? total;
-  final Widget search;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final count = total ?? 0;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: EdgeInsets.fromLTRB(16, top + 10, 16, 22),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0E1A14), Color(0xFF12301F), Color(0xFF16A05A)],
-          stops: [0, 0.55, 1],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -46,
-            top: 6,
-            child: IgnorePointer(
-              child: Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.07), width: 26),
-                ),
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: 42,
-                child: Row(
-                  children: [
-                    if (Navigator.canPop(context))
-                      _GlassIcon(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop()),
-                    const Spacer(),
-                    if (count > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.storefront_rounded, size: 15, color: Colors.white),
-                            const Gap(6),
-                            Text(
-                              (count == 1 ? '{n} showroom' : '{n} showrooms').trf({'n': count}),
-                              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+              Icon(
+                partner ? Icons.workspace_premium_rounded : Icons.verified_rounded,
+                size: 14,
+                color: partner ? _gold : const Color(0xFF16A05A),
               ),
-              const Gap(24),
+              const Gap(4),
               Text(
-                'Digital Showroom'.tr,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  height: 1.08,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -1.0,
-                ),
+                partner ? 'Official Partner'.tr : 'Verified'.tr,
+                style: const TextStyle(color: Color(0xFF111316), fontSize: 11.5, fontWeight: FontWeight.w700),
               ),
-              const Gap(8),
-              Text(
-                'Visit trusted EV showrooms, see what they have in stock and contact them directly.'.tr,
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 14, height: 1.45),
-              ),
-              const Gap(18),
-              search,
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _GlassIcon extends StatelessWidget {
-  const _GlassIcon({required this.icon, required this.onTap});
+class _CircleButton extends StatelessWidget {
+  const _CircleButton({required this.icon, required this.onTap, required this.tooltip});
 
   final IconData icon;
   final VoidCallback onTap;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.12),
-      shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: Colors.white)),
+    final t = _Tone(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: t.card,
+        shape: CircleBorder(side: BorderSide(color: t.line)),
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 20, color: t.text),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// White search box sitting on the dark header.
+// ─────────────────────────── Top of the page ───────────────────────────
+
+/// Back button, page title and the filter button.
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.total, required this.onFilters});
+
+  final int? total;
+  final VoidCallback onFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final count = total ?? 0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, top + 12, 20, 18),
+      child: Row(
+        children: [
+          if (Navigator.canPop(context)) ...[
+            _CircleButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop(), tooltip: 'Back'.tr),
+            const Gap(14),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Digital Showroom'.tr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                ),
+                if (count > 0)
+                  Text(
+                    (count == 1 ? '{n} showroom' : '{n} showrooms').trf({'n': count}),
+                    style: TextStyle(color: t.muted, fontSize: 13),
+                  ),
+              ],
+            ),
+          ),
+          _CircleButton(icon: Icons.tune_rounded, onTap: onFilters, tooltip: 'Filter & sort'.tr),
+        ],
+      ),
+    );
+  }
+}
+
+/// Frosted welcome card: tag, big headline, short line and two buttons.
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.onExplore, required this.onPartners});
+
+  final VoidCallback onExplore;
+  final VoidCallback onPartners;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(30),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            decoration: BoxDecoration(
+              color: t.card.withValues(alpha: t.isDark ? 0.55 : 0.62),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white.withValues(alpha: t.isDark ? 0.08 : 0.9)),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -6,
+                  top: 0,
+                  child: Icon(Icons.storefront_rounded, size: 76, color: t.accent.withValues(alpha: 0.12)),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: t.card,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: t.line),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.bolt_rounded, size: 15, color: t.accent),
+                          const Gap(4),
+                          Text(
+                            'Trusted EV showrooms'.tr,
+                            style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Gap(14),
+                    Text(
+                      'Find your EV showroom'.tr,
+                      style: TextStyle(color: t.text, fontSize: 25, height: 1.12, fontWeight: FontWeight.w800, letterSpacing: -0.7),
+                    ),
+                    const Gap(8),
+                    Text(
+                      'See what each showroom has in stock, then call or get directions.'.tr,
+                      style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.45),
+                    ),
+                    const Gap(16),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _PillButton(label: 'Explore'.tr, icon: Icons.arrow_forward_rounded, onTap: onExplore, filled: true),
+                        _PillButton(label: 'Official Partners'.tr, onTap: onPartners),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PillButton extends StatelessWidget {
+  const _PillButton({required this.label, required this.onTap, this.icon, this.filled = false});
+
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final fg = filled ? t.onInk : t.text;
+    return Material(
+      color: filled ? t.ink : t.card,
+      shape: StadiumBorder(side: BorderSide(color: filled ? t.ink : t.line)),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w700)),
+              if (icon != null) ...[
+                const Gap(6),
+                Icon(icon, size: 17, color: fg),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White pill search box with a filter button inside it.
 class _SearchField extends StatelessWidget {
   const _SearchField({
     required this.controller,
     required this.focusNode,
     required this.onChanged,
     required this.onClear,
+    required this.onFilters,
+    required this.filtersActive,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final VoidCallback onFilters;
+  final bool filtersActive;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
     return Container(
+      padding: const EdgeInsets.only(left: 6, right: 6),
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 8))],
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
       ),
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        textInputAction: TextInputAction.search,
-        onTapOutside: (_) => focusNode.unfocus(),
-        onChanged: onChanged,
-        style: TextStyle(color: t.text, fontSize: 15),
-        cursorColor: t.accent,
-        decoration: InputDecoration(
-          hintText: 'Search showroom name or city…'.tr,
-          hintStyle: TextStyle(color: t.faint, fontSize: 14.5),
-          prefixIcon: Icon(Icons.search_rounded, size: 21, color: t.muted),
-          suffixIcon: controller.text.isNotEmpty
-              ? IconButton(icon: Icon(Icons.close_rounded, size: 19, color: t.muted), onPressed: onClear)
-              : null,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          filled: false,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              textInputAction: TextInputAction.search,
+              onTapOutside: (_) => focusNode.unfocus(),
+              onChanged: onChanged,
+              style: TextStyle(color: t.text, fontSize: 15),
+              cursorColor: t.accent,
+              decoration: InputDecoration(
+                hintText: 'Search showroom name or city…'.tr,
+                hintStyle: TextStyle(color: t.faint, fontSize: 14.5),
+                prefixIcon: Icon(Icons.search_rounded, size: 22, color: t.text),
+                suffixIcon: controller.text.isNotEmpty
+                    ? IconButton(icon: Icon(Icons.close_rounded, size: 19, color: t.muted), onPressed: onClear)
+                    : null,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(vertical: 17),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: 'Filter & sort'.tr,
+            child: Material(
+              color: filtersActive ? t.ink : t.soft,
+              shape: const CircleBorder(),
+              child: InkWell(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onFilters();
+                },
+                customBorder: const CircleBorder(),
+                child: SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Icon(Icons.tune_rounded, size: 19, color: filtersActive ? t.onInk : t.text),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, this.icon, this.iconColor, this.trailing});
+  const _SectionTitle({required this.title, this.count});
 
   final String title;
-  final IconData? icon;
-  final Color? iconColor;
-  final String? trailing;
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
       child: Row(
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 19, color: iconColor ?? t.accent),
-            const Gap(7),
-          ],
           Expanded(
             child: Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+              style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3),
             ),
           ),
-          if (trailing != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(20)),
-              child: Text(trailing!, style: TextStyle(color: t.muted, fontSize: 12.5, fontWeight: FontWeight.w800)),
-            ),
+          if (count != null)
+            Text('$count', style: TextStyle(color: t.muted, fontSize: 14, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -867,7 +1009,116 @@ class _SectionTitle extends StatelessWidget {
 
 // ─────────────────────────── Cards ───────────────────────────
 
-/// Featured carousel card: full cover photo with logo, name and stock on top.
+/// Name and stock on one line, location under it.
+class _NameBlock extends StatelessWidget {
+  const _NameBlock({required this.dealer, this.big = false});
+
+  final DealerModel dealer;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _Tone(context);
+    final location = (dealer.location ?? '').trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      dealer.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: big ? 19 : 17,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ),
+                  if (dealer.isVerified) ...[
+                    const Gap(5),
+                    Icon(Icons.verified_rounded, size: big ? 18 : 16, color: _emerald),
+                  ],
+                ],
+              ),
+            ),
+            const Gap(10),
+            Text(
+              '${dealer.carsAvailable}',
+              style: TextStyle(color: t.text, fontSize: big ? 20 : 18, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+            ),
+            const Gap(3),
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(dealer.carsAvailable == 1 ? 'EV'.tr : 'EVs'.tr, style: TextStyle(color: t.muted, fontSize: 12.5)),
+            ),
+          ],
+        ),
+        const Gap(5),
+        Row(
+          children: [
+            Icon(Icons.location_on_outlined, size: 16, color: t.muted),
+            const Gap(4),
+            Expanded(
+              child: Text(
+                location.isNotEmpty ? location : 'EV Showroom'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: t.muted, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Photo inside a soft rounded frame, with a frosted tag and the logo on it.
+class _FramedPhoto extends StatelessWidget {
+  const _FramedPhoto({required this.dealer, required this.height, required this.cacheWidth});
+
+  final DealerModel dealer;
+  final double height;
+  final double cacheWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _Cover(dealer: dealer, cacheWidth: cacheWidth),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.28)],
+                  stops: const [0.55, 1],
+                ),
+              ),
+            ),
+            Positioned(top: 10, left: 10, child: _PhotoTag(dealer: dealer)),
+            Positioned(left: 12, bottom: 12, child: _Logo(dealer: dealer, size: 46)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Featured carousel card.
 class _FeaturedDealerCard extends StatelessWidget {
   const _FeaturedDealerCard({required this.dealer, required this.onTap});
 
@@ -878,67 +1129,31 @@ class _FeaturedDealerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = _Tone(context);
     return Container(
-      width: 280,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), boxShadow: t.shadow),
+      width: 290,
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: t.line),
+        boxShadow: t.shadow,
+      ),
       child: Material(
-        borderRadius: BorderRadius.circular(26),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _Cover(dealer: dealer, cacheWidth: 300),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.black.withValues(alpha: 0.2), Colors.transparent, Colors.black.withValues(alpha: 0.85)],
-                    stops: const [0, 0.35, 1],
-                  ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _FramedPhoto(dealer: dealer, height: 186, cacheWidth: 320),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+                  child: _NameBlock(dealer: dealer),
                 ),
-              ),
-              Positioned(top: 12, left: 12, child: _TrustBadge(dealer: dealer)),
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 14,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _Logo(dealer: dealer, size: 50),
-                    const Gap(12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            dealer.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const Gap(3),
-                          Text(
-                            '{n} EVs in stock'.trf({'n': dealer.carsAvailable}),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFF6EE7A8), fontSize: 12.5, fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -946,7 +1161,7 @@ class _FeaturedDealerCard extends StatelessWidget {
   }
 }
 
-/// Full-width showroom card: cover, logo, name, location, stock and actions.
+/// Full-width showroom card with call, directions and a dark "View" button.
 class _ShowroomCard extends StatelessWidget {
   const _ShowroomCard({required this.dealer, required this.onTap, this.onCall, this.onDirections});
 
@@ -958,135 +1173,72 @@ class _ShowroomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final location = (dealer.location ?? '').trim();
     return Container(
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(30),
         border: Border.all(color: t.line),
         boxShadow: t.shadow,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(30),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Cover with the logo hanging over its bottom edge.
-              SizedBox(
-                height: 162,
-                child: Stack(
-                  children: [
-                    Positioned(left: 0, right: 0, top: 0, bottom: 26, child: _Cover(dealer: dealer, cacheWidth: 480)),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      bottom: 26,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.black.withValues(alpha: 0.25), Colors.transparent],
-                            stops: const [0, 0.5],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(top: 12, right: 12, child: _TrustBadge(dealer: dealer)),
-                    Positioned(left: 16, bottom: 0, child: _Logo(dealer: dealer, size: 60)),
-                  ],
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _FramedPhoto(dealer: dealer, height: 190, cacheWidth: 520),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 4),
+                  child: _NameBlock(dealer: dealer, big: true),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const Gap(12),
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            dealer.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
-                          ),
-                        ),
-                        if (dealer.isVerified) ...[
-                          const Gap(5),
-                          const Icon(Icons.verified_rounded, size: 17, color: _emerald),
-                        ],
-                      ],
-                    ),
-                    const Gap(5),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on_outlined, size: 15, color: t.faint),
-                        const Gap(4),
-                        Expanded(
-                          child: Text(
-                            location.isNotEmpty ? location : 'EV Showroom'.tr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: t.muted, fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Gap(14),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: t.accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                    if (onCall != null) ...[
+                      _CircleButton(icon: Icons.call_outlined, onTap: onCall!, tooltip: 'Call'.tr),
+                      const Gap(8),
+                    ],
+                    if (onDirections != null) ...[
+                      _CircleButton(icon: Icons.near_me_outlined, onTap: onDirections!, tooltip: 'Directions'.tr),
+                      const Gap(8),
+                    ],
+                    Expanded(
+                      child: Material(
+                        color: t.ink,
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          onTap: onTap,
+                          customBorder: const StadiumBorder(),
+                          child: SizedBox(
+                            height: 46,
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.electric_car_rounded, size: 15, color: t.accent),
-                                const Gap(5),
                                 Flexible(
                                   child: Text(
-                                    '{n} EVs in stock'.trf({'n': dealer.carsAvailable}),
+                                    'View showroom'.tr,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: t.accent, fontSize: 12.5, fontWeight: FontWeight.w800),
+                                    style: TextStyle(color: t.onInk, fontSize: 14.5, fontWeight: FontWeight.w700),
                                   ),
                                 ),
+                                const Gap(6),
+                                Icon(Icons.arrow_forward_rounded, size: 18, color: t.onInk),
                               ],
                             ),
                           ),
                         ),
-                        const Gap(10),
-                        const Spacer(),
-                        if (onCall != null) ...[
-                          _RoundAction(icon: Icons.phone_rounded, onTap: onCall!, tooltip: 'Call'.tr),
-                          const Gap(8),
-                        ],
-                        if (onDirections != null) ...[
-                          _RoundAction(icon: Icons.directions_rounded, onTap: onDirections!, tooltip: 'Directions'.tr),
-                          const Gap(8),
-                        ],
-                        _RoundAction(
-                          icon: Icons.arrow_forward_rounded,
-                          onTap: onTap,
-                          filled: true,
-                          tooltip: 'View showroom'.tr,
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1094,59 +1246,27 @@ class _ShowroomCard extends StatelessWidget {
   }
 }
 
-class _RoundAction extends StatelessWidget {
-  const _RoundAction({required this.icon, required this.onTap, required this.tooltip, this.filled = false});
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final String tooltip;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: filled ? t.accent : t.soft,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 42,
-            height: 42,
-            child: Icon(icon, size: 19, color: filled ? t.onAccent : t.accent),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Filter pill under the header.
+/// Filter chip: round icon plus label; the selected one turns ink-black.
 class _QuickChip extends StatelessWidget {
   const _QuickChip({
     required this.label,
+    required this.icon,
     required this.selected,
     required this.onTap,
-    this.icon,
-    this.iconColor,
   });
 
   final String label;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
-  final IconData? icon;
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    final fg = selected ? t.onAccent : t.text;
+    final fg = selected ? t.onInk : t.text;
     return Material(
-      color: selected ? t.accent : t.card,
-      shape: StadiumBorder(side: BorderSide(color: selected ? t.accent : t.line)),
+      color: selected ? t.ink : t.card,
+      shape: StadiumBorder(side: BorderSide(color: selected ? t.ink : t.line)),
       child: InkWell(
         onTap: () {
           HapticFeedback.selectionClick();
@@ -1154,15 +1274,22 @@ class _QuickChip extends StatelessWidget {
         },
         customBorder: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.fromLTRB(5, 5, 16, 5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 15, color: selected ? fg : (iconColor ?? t.muted)),
-                const Gap(6),
-              ],
-              Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? Colors.white.withValues(alpha: t.isDark ? 0.0 : 0.14) : t.soft,
+                  border: selected ? Border.all(color: t.onInk.withValues(alpha: 0.25)) : null,
+                ),
+                child: Icon(icon, size: 17, color: fg),
+              ),
+              const Gap(8),
+              Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: fg)),
             ],
           ),
         ),
@@ -1179,22 +1306,23 @@ class _ShowroomSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = _Tone(context);
     Widget card() => Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(24)),
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(30)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SkeletonBox(width: double.infinity, height: 136, borderRadius: BorderRadius.circular(24)),
+              SkeletonBox(width: double.infinity, height: 190, borderRadius: BorderRadius.circular(22)),
               const Padding(
-                padding: EdgeInsets.fromLTRB(16, 20, 16, 18),
+                padding: EdgeInsets.fromLTRB(8, 16, 8, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SkeletonBox(width: 160, height: 17),
+                    SkeletonBox(width: 170, height: 18),
                     Gap(10),
                     SkeletonBox(width: 210, height: 12),
                     Gap(16),
-                    SkeletonBox(width: 120, height: 28, borderRadius: BorderRadius.all(Radius.circular(12))),
+                    SkeletonBox(width: double.infinity, height: 46, borderRadius: BorderRadius.all(Radius.circular(23))),
                   ],
                 ),
               ),
@@ -1203,8 +1331,8 @@ class _ShowroomSkeleton extends StatelessWidget {
         );
     return Shimmer(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-        child: Column(children: [card(), card(), card()]),
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+        child: Column(children: [card(), card()]),
       ),
     );
   }
@@ -1228,11 +1356,11 @@ class _EmptyState extends StatelessWidget {
           Container(
             width: 84,
             height: 84,
-            decoration: BoxDecoration(color: t.accent.withValues(alpha: 0.12), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: t.card, shape: BoxShape.circle, border: Border.all(color: t.line)),
             child: Icon(
               hasActiveFilters ? Icons.search_off_rounded : Icons.storefront_rounded,
-              size: 38,
-              color: t.accent,
+              size: 36,
+              color: t.text,
             ),
           ),
           const Gap(18),
@@ -1251,17 +1379,7 @@ class _EmptyState extends StatelessWidget {
           ),
           if (hasActiveFilters) ...[
             const Gap(20),
-            FilledButton.icon(
-              onPressed: onClear,
-              style: FilledButton.styleFrom(
-                backgroundColor: t.accent,
-                foregroundColor: t.onAccent,
-                shape: const StadiumBorder(),
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-              ),
-              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
-              label: Text('Clear all filters'.tr),
-            ),
+            _PillButton(label: 'Clear all filters'.tr, icon: Icons.close_rounded, onTap: onClear, filled: true),
           ],
         ],
       ),
