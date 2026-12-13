@@ -40,7 +40,6 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final _searchFocus = FocusNode();
-  final _listKey = GlobalKey();
 
   /// True once the big header has scrolled away: shows the compact top bar.
   bool _compact = false;
@@ -72,7 +71,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   }
 
   void _onScroll() {
-    final compact = _scrollCtrl.offset > 330;
+    final compact = _scrollCtrl.offset > 120;
     if (compact != _compact) setState(() => _compact = compact);
     if (_loadingMore || _page >= _lastPage) return;
     if (_scrollCtrl.position.pixels > _scrollCtrl.position.maxScrollExtent - 280) {
@@ -243,15 +242,6 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
     if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
 
-  /// Scrolls down to the "All showrooms" list (hero "Explore" button).
-  void _scrollToList() {
-    HapticFeedback.selectionClick();
-    final ctx = _listKey.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic, alignment: 0.08);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
@@ -295,15 +285,12 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
           ),
         ],
         SliverToBoxAdapter(
-          child: KeyedSubtree(
-            key: _listKey,
-            child: _SectionTitle(
-              title: _search.isEmpty
-                  ? 'All Showrooms'.tr
-                  : (_total == 1 ? '{n} showroom found for "{q}"' : '{n} showrooms found for "{q}"')
-                      .trf({'n': _total, 'q': _search.trim()}),
-              count: _search.isEmpty && _total > 0 ? _total : null,
-            ),
+          child: _SectionTitle(
+            title: _search.isEmpty
+                ? 'All Showrooms'.tr
+                : (_total == 1 ? '{n} showroom found for "{q}"' : '{n} showrooms found for "{q}"')
+                    .trf({'n': _total, 'q': _search.trim()}),
+            count: _search.isEmpty && _total > 0 ? _total : null,
           ),
         ),
         SliverPadding(
@@ -380,18 +367,8 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                 slivers: [
                   SliverToBoxAdapter(child: _TopBar(total: _loading ? null : _total, onFilters: _openFilters)),
                   SliverToBoxAdapter(
-                    child: _HeroCard(
-                      onExplore: _scrollToList,
-                      onPartners: () {
-                        HapticFeedback.selectionClick();
-                        _setFilter(_ShowroomFilter.partner);
-                        _scrollToList();
-                      },
-                    ),
-                  ),
-                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                       child: _SearchField(
                         controller: _searchCtrl,
                         focusNode: _searchFocus,
@@ -775,88 +752,6 @@ class _TopBar extends StatelessWidget {
           ),
           _CircleButton(icon: Icons.tune_rounded, onTap: onFilters, tooltip: 'Filter & sort'.tr),
         ],
-      ),
-    );
-  }
-}
-
-/// Frosted welcome card: tag, big headline, short line and two buttons.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.onExplore, required this.onPartners});
-
-  final VoidCallback onExplore;
-  final VoidCallback onPartners;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _Tone(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            decoration: BoxDecoration(
-              color: t.card.withValues(alpha: t.isDark ? 0.55 : 0.62),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Colors.white.withValues(alpha: t.isDark ? 0.08 : 0.9)),
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -6,
-                  top: 0,
-                  child: Icon(Icons.storefront_rounded, size: 76, color: t.accent.withValues(alpha: 0.12)),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: t.card,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: t.line),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.bolt_rounded, size: 15, color: t.accent),
-                          const Gap(4),
-                          Text(
-                            'Trusted EV showrooms'.tr,
-                            style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Gap(14),
-                    Text(
-                      'Find your EV showroom'.tr,
-                      style: TextStyle(color: t.text, fontSize: 25, height: 1.12, fontWeight: FontWeight.w800, letterSpacing: -0.7),
-                    ),
-                    const Gap(8),
-                    Text(
-                      'See what each showroom has in stock, then call or get directions.'.tr,
-                      style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.45),
-                    ),
-                    const Gap(16),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        _PillButton(label: 'Explore'.tr, icon: Icons.arrow_forward_rounded, onTap: onExplore, filled: true),
-                        _PillButton(label: 'Official Partners'.tr, onTap: onPartners),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
