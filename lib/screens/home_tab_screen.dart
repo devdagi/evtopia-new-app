@@ -324,11 +324,6 @@ class _Content extends ConsumerWidget {
                     Navigator.of(context).pushNamed('/liked-evs');
                   },
                 ),
-                _QuickActionButton(
-                  icon: Icons.auto_stories_outlined,
-                  label: 'Insights'.tr,
-                  onTap: () => mainTabRequestNotifier.value = 2,
-                ),
               ],
             ),
           ),
@@ -436,7 +431,7 @@ class _Content extends ConsumerWidget {
             title: 'Knowledge & Insights'.tr,
             subtitle: 'Guides, EV news & technology stories'.tr,
             icon: Icons.auto_stories_rounded,
-            onActionTap: () => mainTabRequestNotifier.value = 2,
+            onActionTap: () => mainTabRequestNotifier.value = 3, // Articles tab
           ),
         ),
         if (d.posts.isEmpty)
@@ -1820,7 +1815,7 @@ void _openBannerLink(BuildContext context, String? link) {
         return;
       case '/blogs':
       case '/blog':
-        mainTabRequestNotifier.value = 2;
+        mainTabRequestNotifier.value = 3; // Articles tab
         return;
       case '/dealers':
       case '/showrooms':

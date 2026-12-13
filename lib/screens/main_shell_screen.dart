@@ -13,9 +13,11 @@ import '../core/navigation/notification_router.dart';
 import '../services/fcm_service.dart';
 import 'blogs_screen.dart';
 import 'home_tab_screen.dart';
+import 'my_car_screen.dart';
 import 'products_screen.dart';
 import 'profile_screen.dart';
 import '../core/i18n/app_strings.dart';
+import '../widgets/auth_required.dart';
 
 /// Invisible widget that polls notification count every 20 seconds. Must be built
 /// under a [ProviderScope] so [ref] is available.
@@ -63,15 +65,24 @@ class _NotificationPollingControllerState
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-/// Main shell after login: bottom nav with Home, EV's, Blog, Profile.
-class MainShellScreen extends StatefulWidget {
+/// Bottom tab positions; [mainTabRequestNotifier] takes these numbers.
+abstract final class MainTab {
+  static const home = 0;
+  static const evs = 1;
+  static const myEv = 2;
+  static const articles = 3;
+  static const profile = 4;
+}
+
+/// Main shell after login: bottom nav with Home, EV's, My EV, Articles, Profile.
+class MainShellScreen extends ConsumerStatefulWidget {
   const MainShellScreen({super.key});
 
   @override
-  State<MainShellScreen> createState() => _MainShellScreenState();
+  ConsumerState<MainShellScreen> createState() => _MainShellScreenState();
 }
 
-class _MainShellScreenState extends State<MainShellScreen> {
+class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   int _currentIndex = 0;
   /// Lazy tabs: only build screens after user has visited that tab (reduces initial jank).
   final Set<int> _visitedTabs = {0};
@@ -100,8 +111,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   void _onTabRequest() {
     final index = mainTabRequestNotifier.value;
-    if (index != null && index >= 0 && index <= 3 && mounted) {
+    if (index != null && index >= 0 && index < _tabs.length && mounted) {
       mainTabRequestNotifier.value = null;
+      if (index == MainTab.myEv && !requireAuth(context, ref, intendedRoute: '/my-car')) return;
       setState(() {
         _visitedTabs.add(index);
         _currentIndex = index;
@@ -110,6 +122,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _onTabTap(int index) {
+    // My EV needs an account: send guests to sign in instead.
+    if (index == MainTab.myEv && !requireAuth(context, ref, intendedRoute: '/my-car')) return;
     setState(() {
       _visitedTabs.add(index);
       _currentIndex = index;
@@ -119,22 +133,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
   static List<_NavItem> _tabs = [
     _NavItem(label: 'Home'.tr, icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
     _NavItem(label: "EV's", icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
+    _NavItem(label: 'My EV'.tr, icon: Icons.garage_rounded, outlinedIcon: Icons.garage_outlined),
     _NavItem(label: 'Articles'.tr, icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
     _NavItem(label: 'Profile'.tr, icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final signedIn = ref.watch(authProvider).isAuthenticated;
+    // Signed out while on My EV: go back Home.
+    if (!signedIn && _currentIndex == MainTab.myEv) {
+      _currentIndex = MainTab.home;
+    }
     return Scaffold(
       extendBody: true,
-      appBar: (_currentIndex == 0 ||
-              _currentIndex == 1 ||
-              _currentIndex == 2 ||
-              _currentIndex == 3)
-          ? null
-          : AppBar(
-              title: Text(_tabs[_currentIndex].label),
-            ),
       body: Consumer(
         builder: (context, ref, _) {
           final showBanner = ref.watch(authProvider).shouldShowVerifyEmailBanner;
@@ -146,8 +158,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 children: [
                   if (_visitedTabs.contains(0)) const HomeTabScreen() else const SizedBox.shrink(),
                   if (_visitedTabs.contains(1)) const ProductsScreen() else const SizedBox.shrink(),
-                  if (_visitedTabs.contains(2)) const BlogsScreen() else const SizedBox.shrink(),
-                  if (_visitedTabs.contains(3)) const ProfileScreen() else const SizedBox.shrink(),
+                  if (_visitedTabs.contains(MainTab.myEv) && signedIn) const _MyEvTab() else const SizedBox.shrink(),
+                  if (_visitedTabs.contains(MainTab.articles)) const BlogsScreen() else const SizedBox.shrink(),
+                  if (_visitedTabs.contains(MainTab.profile)) const ProfileScreen() else const SizedBox.shrink(),
                 ],
               ),
               const Positioned(left: 0, top: 0, child: _NotificationPollingController()),
@@ -357,6 +370,28 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// My EV as a tab. It has its own bottom buttons (Save, Book a service), so it
+/// sits above the floating tab bar instead of under it.
+class _MyEvTab extends StatelessWidget {
+  const _MyEvTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: 82 + bottom),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: const MyCarScreen(),
         ),
       ),
     );
