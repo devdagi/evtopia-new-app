@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 
 import '../providers/connectivity_provider.dart';
+import '../core/i18n/app_strings.dart';
 
 class NoConnectionView extends ConsumerStatefulWidget {
   const NoConnectionView({super.key});
@@ -86,7 +87,7 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
               const Gap(40),
 
               Text(
-                'No Internet Connection',
+                'No Internet Connection'.tr,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -98,7 +99,7 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
               const Gap(12),
 
               Text(
-                'Please check your connection.\nThe app will automatically reload when you\'re back online.',
+                'Please check your connection.\nThe app will automatically reload when you\'re back online.'.tr,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: cs.onSurfaceVariant,
@@ -132,7 +133,7 @@ class _NoConnectionViewState extends ConsumerState<NoConnectionView>
                     ),
                     const Gap(8),
                     Text(
-                      isConnected ? 'Connected — reloading...' : 'Waiting for connection...',
+                      isConnected ? 'Connected — reloading...'.tr : 'Waiting for connection...'.tr,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/network/api_client.dart';
@@ -31,6 +32,7 @@ import 'providers/connectivity_provider.dart';
 import 'core/navigation/root_navigator.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/theme_provider.dart';
+import 'providers/app_language_provider.dart';
 
 /// Root widget: Login, or Verify Email (post-registration), or Home.
 class AuthWrapper extends ConsumerWidget {
@@ -111,6 +113,7 @@ class EvtopiaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final lang = ref.watch(appLanguageProvider);
 
     return ConnectivityAppWrapper(
       app: MaterialApp(
@@ -120,6 +123,13 @@ class EvtopiaApp extends ConsumerWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: themeMode,
+        locale: Locale(lang),
+        supportedLocales: const [Locale('en'), Locale('am')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         initialRoute: '/',
         builder: (context, child) {
           final isConnected = ref.watch(connectivityProvider);

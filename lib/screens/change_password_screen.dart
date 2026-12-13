@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
+import '../core/i18n/app_strings.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -53,7 +54,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Password changed successfully'),
+          content: Text('Password changed successfully'.tr),
           backgroundColor: AuthUiCommon.primaryGreen,
           behavior: SnackBarBehavior.floating,
         ),
@@ -68,7 +69,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Change Password'),
+        title: Text('Change Password'.tr),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
@@ -90,14 +91,14 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   
                   _PasswordField(
                     controller: _currentPasswordController,
-                    label: 'Current Password',
+                    label: 'Current Password'.tr,
                     obscureText: _obscureCurrent,
                     onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
                   ),
                   const SizedBox(height: 16),
                   _PasswordField(
                     controller: _newPasswordController,
-                    label: 'New Password',
+                    label: 'New Password'.tr,
                     obscureText: _obscureNew,
                     onToggle: () => setState(() => _obscureNew = !_obscureNew),
                     validator: Validation.password,
@@ -105,11 +106,11 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   const SizedBox(height: 16),
                   _PasswordField(
                     controller: _confirmPasswordController,
-                    label: 'Confirm New Password',
+                    label: 'Confirm New Password'.tr,
                     obscureText: _obscureConfirm,
                     onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
                     validator: (v) {
-                      if (v != _newPasswordController.text) return 'Passwords do not match';
+                      if (v != _newPasswordController.text) return 'Passwords do not match'.tr;
                       return Validation.password(v);
                     },
                   ),
@@ -126,7 +127,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                               width: 24,
                               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                             )
-                          : const Text('Change Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          : Text('Change Password'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],

@@ -5,6 +5,7 @@ import '../core/constants/countries.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
+import '../core/i18n/app_strings.dart';
 
 class CompleteProfileScreen extends ConsumerStatefulWidget {
   const CompleteProfileScreen({super.key});
@@ -35,7 +36,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     if (_currentStep == 0) {
       if (_nameController.text.trim().isEmpty || _nameController.text.trim().length < 2) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter your full name')),
+          SnackBar(content: Text('Please enter your full name'.tr)),
         );
         return;
       }
@@ -43,7 +44,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     } else if (_currentStep == 1) {
       if (_selectedCountry == null || _selectedCountry!.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select your country')),
+          SnackBar(content: Text('Please select your country'.tr)),
         );
         return;
       }
@@ -116,7 +117,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   Future<void> _submitProfile() async {
     if (_phoneController.text.trim().isEmpty || _phoneController.text.trim().length < 9) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid phone number')),
+        SnackBar(content: Text('Please enter a valid phone number'.tr)),
       );
       return;
     }
@@ -137,7 +138,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } else {
-      final error = ref.read(authProvider).errorMessage ?? 'Failed to update profile';
+      final error = ref.read(authProvider).errorMessage ?? 'Failed to update profile'.tr;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: Colors.red),
       );
@@ -165,16 +166,16 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                       child: const Icon(Icons.person_outline_rounded, size: 40, color: AuthUiCommon.primaryGreen),
                     ),
                     const SizedBox(height: 16),
-                    Text('Complete Your Profile',
+                    Text('Complete Your Profile'.tr,
                       style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
-                    Text('Just a few more details to get started',
+                    Text('Just a few more details to get started'.tr,
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center),
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false),
-                      child: Text('Skip for now',
+                      child: Text('Skip for now'.tr,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
                     ),
                   ],
@@ -277,7 +278,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       key: const ValueKey('name'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Full Name', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Text('Full Name'.tr, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         TextField(
           controller: _nameController,
@@ -285,7 +286,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => _nextStep(),
           decoration: _fieldDecoration(
-            hintText: 'Enter your full name',
+            hintText: 'Enter your full name'.tr,
             prefixIcon: const Icon(Icons.person_outline_rounded),
           ),
         ),
@@ -298,12 +299,12 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       key: const ValueKey('country'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Country', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Text('Country'.tr, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: _selectedCountry,
           decoration: _fieldDecoration(
-            hintText: 'Select your country',
+            hintText: 'Select your country'.tr,
             prefixIcon: const Icon(Icons.public_rounded),
           ),
           items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
@@ -320,7 +321,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       key: const ValueKey('phone'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Phone Number', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Text('Phone Number'.tr, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -350,7 +351,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submitProfile(),
                 decoration: _fieldDecoration(
-                  hintText: 'Enter phone number',
+                  hintText: 'Enter phone number'.tr,
                   prefixIcon: const Icon(Icons.phone_android_rounded),
                 ),
               ),
@@ -375,13 +376,13 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
 
     if (_currentStep == 0) {
       return FilledButton(onPressed: _nextStep, style: btnStyle,
-        child: const Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)));
+        child: Text('Continue'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)));
     }
     return Row(
       children: [
         Expanded(flex: 2,
           child: OutlinedButton(onPressed: _isSubmitting ? null : _previousStep, style: outStyle,
-            child: const Text('Back', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)))),
+            child: Text('Back'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)))),
         const SizedBox(width: 12),
         Expanded(flex: 3,
           child: FilledButton(
@@ -389,7 +390,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
             style: btnStyle,
             child: _isSubmitting
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : Text(_currentStep == 1 ? 'Continue' : 'Complete Profile',
+                : Text(_currentStep == 1 ? 'Continue'.tr : 'Complete Profile'.tr,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           )),
       ],

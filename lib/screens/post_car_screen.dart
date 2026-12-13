@@ -11,6 +11,7 @@ import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../core/i18n/app_strings.dart';
 
 const int _maxExtraImages = 7;
 
@@ -299,7 +300,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     if (skipped > 0 && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Only $maxTotal photos allowed — $skipped not added.'),
+          content: Text('Only {max} photos allowed — {n} not added.'.trf({'max': maxTotal, 'n': skipped})),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -376,11 +377,11 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     _updateModal(() => _error = null, modalSetState);
     if (!_formKey.currentState!.validate()) return;
     if (_imagePaths.isEmpty) {
-      _updateModal(() => _error = 'Please add at least the main image (thumbnail).', modalSetState);
+      _updateModal(() => _error = 'Please add at least the main image (thumbnail).'.tr, modalSetState);
       return;
     }
     if (_categoryId == null && _categories.isNotEmpty) {
-      _updateModal(() => _error = 'Please select a category.', modalSetState);
+      _updateModal(() => _error = 'Please select a category.'.tr, modalSetState);
       return;
     }
 
@@ -419,7 +420,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(msg.isNotEmpty ? msg : 'Product submitted successfully. Waiting for admin approval before it is published.'),
+              content: Text(msg.isNotEmpty ? msg : 'Product submitted successfully. Waiting for admin approval before it is published.'.tr),
               backgroundColor: Colors.green.shade700,
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 4),
@@ -428,13 +429,13 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
         }
         return;
       }
-      _updateModal(() => _error = msg.isNotEmpty ? msg : 'Failed to submit.', modalSetState);
+      _updateModal(() => _error = msg.isNotEmpty ? msg : 'Failed to submit.'.tr, modalSetState);
     } catch (e) {
       if (!mounted) return;
       final String err = e is DioException
           ? (e.response?.data?['message']?.toString() ?? e.toString())
           : e.toString();
-      _updateModal(() => _error = err.isNotEmpty ? err : 'Failed to submit.', modalSetState);
+      _updateModal(() => _error = err.isNotEmpty ? err : 'Failed to submit.'.tr, modalSetState);
     } finally {
       if (mounted) _updateModal(() => _loading = false, modalSetState);
     }
@@ -479,12 +480,12 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Post your EV',
+                                  'Post your EV'.tr,
                                   style: TextStyle(color: t.text, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Fill in the details buyers look for',
+                                  'Fill in the details buyers look for'.tr,
                                   style: TextStyle(color: t.muted, fontSize: 13),
                                 ),
                               ],
@@ -517,10 +518,10 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               // 1 · Photos
                               _FormGroup(
                                 step: 1,
-                                title: 'Photos',
+                                title: 'Photos'.tr,
                                 hint: _imagePaths.length > 1
-                                    ? 'Hold & drag to reorder · first photo is the cover'
-                                    : 'Select several at once · first is the cover · up to ${1 + _maxExtraImages}',
+                                    ? 'Hold & drag to reorder · first photo is the cover'.tr
+                                    : 'Select several at once · first is the cover · up to {n}'.trf({'n': 1 + _maxExtraImages}),
                                 children: [
                                   // Press and hold a photo, then drag to reorder.
                                   // The first photo is always the cover.
@@ -546,7 +547,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                           path: _imagePaths[i],
                                           onTap: () => _replaceImage(i, modalSetState),
                                           onRemove: () => _removeImage(i, modalSetState),
-                                          label: i == 0 ? 'Cover' : 'Photo ${i + 1}',
+                                          label: i == 0 ? 'Cover'.tr : 'Photo {n}'.trf({'n': i + 1}),
                                           isMain: i == 0,
                                         ),
                                       ),
@@ -554,7 +555,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                           ? _ImagePickerTile(
                                               path: null,
                                               onTap: () => _pickImage(_imagePaths.isEmpty, modalSetState),
-                                              label: _imagePaths.isEmpty ? 'Cover' : 'Add',
+                                              label: _imagePaths.isEmpty ? 'Cover'.tr : 'Add'.tr,
                                               isMain: _imagePaths.isEmpty,
                                             )
                                           : null,
@@ -566,26 +567,26 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               // 2 · Details
                               _FormGroup(
                                 step: 2,
-                                title: 'Details',
+                                title: 'Details'.tr,
                                 children: [
                                   TextFormField(
                                     controller: _name,
-                                    decoration: _inputDecoration('Vehicle title *', Icons.drive_file_rename_outline_rounded),
-                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                    decoration: _inputDecoration('Vehicle title *'.tr, Icons.drive_file_rename_outline_rounded),
+                                    validator: (v) => v == null || v.isEmpty ? 'Required'.tr : null,
                                   ),
                                   const SizedBox(height: 12),
                                   TextFormField(
                                     controller: _shortDesc,
-                                    decoration: _inputDecoration('Short description *', Icons.short_text_rounded),
+                                    decoration: _inputDecoration('Short description *'.tr, Icons.short_text_rounded),
                                     maxLines: 2,
-                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                    validator: (v) => v == null || v.isEmpty ? 'Required'.tr : null,
                                   ),
                                   const SizedBox(height: 12),
                                   TextFormField(
                                     controller: _description,
-                                    decoration: _inputDecoration('Full description & condition *', Icons.article_outlined),
+                                    decoration: _inputDecoration('Full description & condition *'.tr, Icons.article_outlined),
                                     maxLines: 4,
-                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                    validator: (v) => v == null || v.isEmpty ? 'Required'.tr : null,
                                   ),
                                 ],
                               ),
@@ -593,7 +594,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               // 3 · Specs
                               _FormGroup(
                                 step: 3,
-                                title: 'Specifications',
+                                title: 'Specifications'.tr,
                                 children: [
                                   if (_categories.isNotEmpty) ...[
                                     DropdownButtonFormField<int>(
@@ -601,12 +602,12 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                       isExpanded: true,
                                       dropdownColor: t.sheet,
                                       borderRadius: BorderRadius.circular(16),
-                                      decoration: _inputDecoration('Category *', Icons.category_outlined),
+                                      decoration: _inputDecoration('Category *'.tr, Icons.category_outlined),
                                       items: _categories
                                           .map((c) => DropdownMenuItem(value: c['id'] as int?, child: Text(c['name']?.toString() ?? '')))
                                           .toList(),
                                       onChanged: (v) => _updateModal(() => _categoryId = v, modalSetState),
-                                      validator: (v) => v == null ? 'Select category' : null,
+                                      validator: (v) => v == null ? 'Select category'.tr : null,
                                     ),
                                     const SizedBox(height: 12),
                                   ],
@@ -616,9 +617,9 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                       isExpanded: true,
                                       dropdownColor: t.sheet,
                                       borderRadius: BorderRadius.circular(16),
-                                      decoration: _inputDecoration('Drive train', Icons.settings_input_component_outlined),
+                                      decoration: _inputDecoration('Drive train'.tr, Icons.settings_input_component_outlined),
                                       items: [
-                                        const DropdownMenuItem(value: null, child: Text('Select drive train')),
+                                        DropdownMenuItem(value: null, child: Text('Select drive train'.tr)),
                                         ..._driveTrains.map(
                                           (d) => DropdownMenuItem(value: d['id'] as int?, child: Text(d['name']?.toString() ?? '')),
                                         ),
@@ -632,7 +633,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                       Expanded(
                                         child: TextFormField(
                                           controller: _year,
-                                          decoration: _inputDecoration('Year', Icons.calendar_today_rounded),
+                                          decoration: _inputDecoration('Year'.tr, Icons.calendar_today_rounded),
                                           keyboardType: TextInputType.number,
                                         ),
                                       ),
@@ -640,7 +641,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                       Expanded(
                                         child: TextFormField(
                                           controller: _kilometer,
-                                          decoration: _inputDecoration('Mileage (km)', Icons.speed_rounded),
+                                          decoration: _inputDecoration('Mileage (km)'.tr, Icons.speed_rounded),
                                           keyboardType: TextInputType.number,
                                         ),
                                       ),
@@ -652,7 +653,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                       Expanded(
                                         child: TextFormField(
                                           controller: _drivingRange,
-                                          decoration: _inputDecoration('Range (km)', Icons.route_rounded),
+                                          decoration: _inputDecoration('Range (km)'.tr, Icons.route_rounded),
                                           keyboardType: TextInputType.number,
                                         ),
                                       ),
@@ -660,7 +661,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                       Expanded(
                                         child: TextFormField(
                                           controller: _batteryCapacity,
-                                          decoration: _inputDecoration('Battery (kWh)', Icons.battery_charging_full_rounded),
+                                          decoration: _inputDecoration('Battery (kWh)'.tr, Icons.battery_charging_full_rounded),
                                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                         ),
                                       ),
@@ -672,20 +673,20 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               // 4 · Price
                               _FormGroup(
                                 step: 4,
-                                title: 'Price',
+                                title: 'Price'.tr,
                                 children: [
                                   TextFormField(
                                     controller: _price,
-                                    decoration: _inputDecoration('Price (ETB) *', Icons.payments_outlined),
+                                    decoration: _inputDecoration('Price (ETB) *'.tr, Icons.payments_outlined),
                                     keyboardType: TextInputType.number,
                                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: t.accent),
-                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                    validator: (v) => v == null || v.isEmpty ? 'Required'.tr : null,
                                   ),
                                   const SizedBox(height: 12),
                                   TextFormField(
                                     controller: _code,
                                     readOnly: true,
-                                    decoration: _inputDecoration('Listing code (auto)', Icons.qr_code_rounded).copyWith(
+                                    decoration: _inputDecoration('Listing code (auto)'.tr, Icons.qr_code_rounded).copyWith(
                                       suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: t.faint),
                                     ),
                                   ),
@@ -697,7 +698,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      'Your listing is reviewed by Evtopia before it is published.',
+                                      'Your listing is reviewed by Evtopia before it is published.'.tr,
                                       style: TextStyle(color: t.muted, fontSize: 12),
                                     ),
                                   ),
@@ -735,7 +736,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                 )
                               : const Icon(Icons.publish_rounded),
                           label: Text(
-                            _loading ? 'Publishing…' : 'Publish listing',
+                            _loading ? 'Publishing…' : 'Publish listing'.tr,
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                           ),
                         ),
@@ -765,10 +766,10 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
     final t = _Tone(context);
     final topPad = MediaQuery.paddingOf(context).top;
     final listTitle = switch (_listFilter) {
-      'approved' => 'Approved listings',
-      'pending' => 'Pending review',
-      'declined' => 'Declined listings',
-      _ => 'My listings',
+      'approved' => 'Approved listings'.tr,
+      'pending' => 'Pending review'.tr,
+      'declined' => 'Declined listings'.tr,
+      _ => 'My listings'.tr,
     };
 
     return Scaffold(
@@ -781,19 +782,19 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
             child: Row(
               children: [
                 if (Navigator.canPop(context)) ...[
-                  _RoundBtn(icon: Icons.arrow_back_rounded, tooltip: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                  _RoundBtn(icon: Icons.arrow_back_rounded, tooltip: 'Back'.tr, onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Sell your EV', style: TextStyle(color: t.text, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
-                      Text('Post and manage your listings', style: TextStyle(color: t.muted, fontSize: 12.5)),
+                      Text('Sell your EV'.tr, style: TextStyle(color: t.text, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                      Text('Post and manage your listings'.tr, style: TextStyle(color: t.muted, fontSize: 12.5)),
                     ],
                   ),
                 ),
-                _RoundBtn(icon: Icons.sync_rounded, tooltip: 'Refresh', onTap: _refreshAll),
+                _RoundBtn(icon: Icons.sync_rounded, tooltip: 'Refresh'.tr, onTap: _refreshAll),
               ],
             ),
           ),
@@ -815,7 +816,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                           children: [
                             Expanded(
                               child: _StatItem(
-                                label: 'Total',
+                                label: 'Total'.tr,
                                 value: _totalPosted,
                                 color: t.text,
                                 selected: _listFilter == 'all',
@@ -825,7 +826,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: _StatItem(
-                                label: 'Approved',
+                                label: 'Approved'.tr,
                                 value: _approved,
                                 color: t.accent,
                                 selected: _listFilter == 'approved',
@@ -835,7 +836,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: _StatItem(
-                                label: 'Pending',
+                                label: 'Pending'.tr,
                                 value: _pending,
                                 color: const Color(0xFFE2A21B),
                                 selected: _listFilter == 'pending',
@@ -845,7 +846,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: _StatItem(
-                                label: 'Declined',
+                                label: 'Declined'.tr,
                                 value: _declined,
                                 color: const Color(0xFFE5484D),
                                 selected: _listFilter == 'declined',
@@ -876,7 +877,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
 
                         // Best performers
                         if (_popularProducts.isNotEmpty) ...[
-                          const _SectionHeader(title: 'Most viewed', subtitle: 'Ranked by customer visits'),
+                          _SectionHeader(title: 'Most viewed'.tr, subtitle: 'Ranked by customer visits'.tr),
                           SizedBox(
                             height: 84,
                             child: ListView.separated(
@@ -891,14 +892,14 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                   item: p,
                                   rank: index + 1,
                                   icon: Icons.visibility_rounded,
-                                  subtitle: '${p.visitsCount} views',
+                                  subtitle: '{n} views'.trf({'n': p.visitsCount}),
                                 );
                               },
                             ),
                           ),
                         ],
                         if (_mostLikedProducts.isNotEmpty) ...[
-                          const _SectionHeader(title: 'Most saved', subtitle: 'Ranked by customer likes'),
+                          _SectionHeader(title: 'Most saved'.tr, subtitle: 'Ranked by customer likes'.tr),
                           SizedBox(
                             height: 84,
                             child: ListView.separated(
@@ -913,7 +914,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                                   item: p,
                                   rank: index + 1,
                                   icon: Icons.favorite_rounded,
-                                  subtitle: '${p.favoritesCount} likes',
+                                  subtitle: '{n} likes'.trf({'n': p.favoritesCount}),
                                 );
                               },
                             ),
@@ -947,10 +948,10 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                       child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE5484D)),
                     ),
                     const SizedBox(height: 12),
-                    Text('Delete listing?', style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text('Delete listing?'.tr, style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
                     Text(
-                      '"${_deleteTarget!.name}" will be removed. This cannot be undone.',
+                      '"{name}" will be removed. This cannot be undone.'.trf({'name': _deleteTarget!.name}),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.4),
                     ),
@@ -966,7 +967,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 15),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
-                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w700)),
+                            child: Text('Cancel'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -979,7 +980,7 @@ class _PostCarScreenState extends ConsumerState<PostCarScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 15),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
-                            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w700)),
+                            child: Text('Delete'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ],
@@ -1117,21 +1118,21 @@ class _SellHero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'List your EV in minutes',
+                  Text(
+                    'List your EV in minutes'.tr,
                     style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Reach EV buyers across Ethiopia',
+                    'Reach EV buyers across Ethiopia'.tr,
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13),
                   ),
                   const SizedBox(height: 18),
                   Row(
                     children: [
-                      step(Icons.add_a_photo_outlined, 'Add photos'),
-                      step(Icons.edit_note_rounded, 'Add details'),
-                      step(Icons.verified_outlined, 'Get approved'),
+                      step(Icons.add_a_photo_outlined, 'Add photos'.tr),
+                      step(Icons.edit_note_rounded, 'Add details'.tr),
+                      step(Icons.verified_outlined, 'Get approved'.tr),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -1147,7 +1148,7 @@ class _SellHero extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                       icon: const Icon(Icons.add_circle_rounded),
-                      label: const Text('Post a new EV', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                      label: Text('Post a new EV'.tr, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
                     ),
                   ),
                 ],
@@ -1262,18 +1263,18 @@ class _EmptyListings extends StatelessWidget {
           Icon(Icons.directions_car_outlined, size: 40, color: t.faint),
           const SizedBox(height: 10),
           Text(
-            filtered ? 'No listings in this section' : 'You have no listings yet',
+            filtered ? 'No listings in this section'.tr : 'You have no listings yet'.tr,
             style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
           ),
           if (!filtered) ...[
             const SizedBox(height: 4),
-            Text('Post your first EV and it will show up here.', style: TextStyle(color: t.muted, fontSize: 12.5)),
+            Text('Post your first EV and it will show up here.'.tr, style: TextStyle(color: t.muted, fontSize: 12.5)),
             const SizedBox(height: 14),
             TextButton.icon(
               onPressed: onPost,
               style: TextButton.styleFrom(foregroundColor: t.accent),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Post a new EV', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: Text('Post a new EV'.tr, style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         ],
@@ -1385,7 +1386,7 @@ class _MyProductCard extends StatelessWidget {
     final statusColor = isDeclined
         ? const Color(0xFFE5484D)
         : (isApproved ? t.accent : const Color(0xFFE2A21B));
-    final statusLabel = isDeclined ? 'Declined' : (isApproved ? 'Live' : 'Pending review');
+    final statusLabel = isDeclined ? 'Declined'.tr : (isApproved ? 'Live'.tr : 'Pending review'.tr);
     final statusIcon = isDeclined
         ? Icons.cancel_rounded
         : (isApproved ? Icons.check_circle_rounded : Icons.hourglass_top_rounded);
@@ -1417,7 +1418,7 @@ class _MyProductCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'ETB ${formatPrice(item.price)}',
+                      '${'ETB'.tr} ${formatPrice(item.price)}',
                       style: TextStyle(color: t.accent, fontSize: 14, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 7),
@@ -1453,7 +1454,7 @@ class _MyProductCard extends StatelessWidget {
               ),
               if (onDelete != null)
                 PopupMenuButton<String>(
-                  tooltip: 'More',
+                  tooltip: 'More'.tr,
                   color: t.sheet,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   icon: deleting
@@ -1462,14 +1463,14 @@ class _MyProductCard extends StatelessWidget {
                   onSelected: (value) {
                     if (value == 'delete') onDelete!();
                   },
-                  itemBuilder: (context) => const [
+                  itemBuilder: (context) => [
                     PopupMenuItem<String>(
                       value: 'delete',
                       child: Row(
                         children: [
                           Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFE5484D)),
                           SizedBox(width: 12),
-                          Text('Delete', style: TextStyle(color: Color(0xFFE5484D))),
+                          Text('Delete'.tr, style: TextStyle(color: Color(0xFFE5484D))),
                         ],
                       ),
                     ),
@@ -1492,7 +1493,7 @@ class _MyProductCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Reason: ${item.declineReason!}',
+                      'Reason: {r}'.trf({'r': item.declineReason!}),
                       style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12, height: 1.35),
                     ),
                   ),
@@ -1555,7 +1556,7 @@ class _ImagePickerTile extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                isMain ? 'Add photos' : 'Add more',
+                                isMain ? 'Add photos'.tr : 'Add more'.tr,
                                 style: TextStyle(
                                   color: isMain ? t.accent : t.faint,
                                   fontSize: 11,
@@ -1574,7 +1575,7 @@ class _ImagePickerTile extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(6)),
-                    child: Text('COVER', style: TextStyle(color: t.onAccent, fontSize: 9, fontWeight: FontWeight.w900)),
+                    child: Text('COVER'.tr, style: TextStyle(color: t.onAccent, fontSize: 9, fontWeight: FontWeight.w900)),
                   ),
                 ),
               if (onRemove != null)

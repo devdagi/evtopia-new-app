@@ -8,6 +8,7 @@ import '../services/mobile_apps_service.dart';
 import '../utils/image_url.dart';
 import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
+import '../core/i18n/app_strings.dart';
 
 final _mobileAppsServiceProvider = Provider<MobileAppsService>(
   (ref) => MobileAppsService(ApiClient()),
@@ -45,7 +46,7 @@ Future<void> _openApp(BuildContext context, MobileAppModel app) async {
   final opened = await openLinkInApp(context, app.link, title: app.title);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open app link'), behavior: SnackBarBehavior.floating),
+      SnackBar(content: Text('Could not open app link'.tr), behavior: SnackBarBehavior.floating),
     );
   }
 }
@@ -99,12 +100,12 @@ class AppsScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Ecosystem Apps',
+                            'Ecosystem Apps'.tr,
                             style: TextStyle(color: t.text, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            count > 0 ? '$count companion ${count == 1 ? 'app' : 'apps'} & tools' : 'Companion tools and charging apps',
+                            count > 0 ? (count == 1 ? '{n} companion app & tools' : '{n} companion apps & tools').trf({'n': count}) : 'Companion tools and charging apps'.tr,
                             style: TextStyle(color: t.muted, fontSize: 13),
                           ),
                         ],
@@ -120,20 +121,20 @@ class AppsScreen extends ConsumerWidget {
                   onRefresh: () => _reload(ref),
                   child: appsAsync.when(
                     loading: () => const _AppsLoadingSkeleton(),
-                    error: (_, __) => const _RefreshScrollable(
+                    error: (_, __) => _RefreshScrollable(
                       child: _EmptyState(
                         icon: Icons.cloud_off_rounded,
-                        title: 'Could not load apps',
-                        subtitle: 'Check your connection and swipe down to retry',
+                        title: 'Could not load apps'.tr,
+                        subtitle: 'Check your connection and swipe down to retry'.tr,
                       ),
                     ),
                     data: (apps) {
                       if (apps.isEmpty) {
-                        return const _RefreshScrollable(
+                        return _RefreshScrollable(
                           child: _EmptyState(
                             icon: Icons.apps_rounded,
-                            title: 'No apps available yet',
-                            subtitle: 'Companion tools will appear here once published.',
+                            title: 'No apps available yet'.tr,
+                            subtitle: 'Companion tools will appear here once published.'.tr,
                           ),
                         );
                       }
@@ -255,7 +256,7 @@ class _AppCard extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text('Open', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    label: Text('Open'.tr, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                   ),
                 ),
               ],

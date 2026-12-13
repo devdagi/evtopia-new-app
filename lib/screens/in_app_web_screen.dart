@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../utils/safe_url.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Opens http(s) links inside the app instead of an external browser.
 class InAppWebScreen extends StatefulWidget {
@@ -80,7 +81,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
             onPressed: _handleBack,
           ),
           title: Text(
-            widget.title?.trim().isNotEmpty == true ? widget.title!.trim() : 'Open link',
+            widget.title?.trim().isNotEmpty == true ? widget.title!.trim() : 'Open link'.tr,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

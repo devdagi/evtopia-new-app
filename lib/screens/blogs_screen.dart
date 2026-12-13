@@ -13,6 +13,7 @@ import '../utils/force_refresh.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../core/i18n/app_strings.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
 // Magazine layout: soft grey page, featured story, compact article cards,
@@ -52,7 +53,7 @@ int? _readMinutes(PostModel post) {
 /// Date, reading time and a second category, shown with dots between them.
 List<String> _metaParts(PostModel post) => [
       if ((post.createdAt ?? '').isNotEmpty) post.createdAt!,
-      if (_readMinutes(post) != null) '${_readMinutes(post)} min read',
+      if (_readMinutes(post) != null) '{n} min read'.trf({'n': _readMinutes(post)}),
       if (post.categories.length > 1) post.categories[1],
     ];
 
@@ -72,10 +73,10 @@ List<String> _metaParts(PostModel post) => [
 String _ago(DateTime? at) {
   if (at == null) return '…';
   final d = DateTime.now().difference(at);
-  if (d.inSeconds < 10) return 'just now';
-  if (d.inMinutes < 1) return '${d.inSeconds}s ago';
-  if (d.inHours < 1) return '${d.inMinutes}m ago';
-  return '${d.inHours}h ago';
+  if (d.inSeconds < 10) return 'just now'.tr;
+  if (d.inMinutes < 1) return '{n}s ago'.trf({'n': d.inSeconds});
+  if (d.inHours < 1) return '{n}m ago'.trf({'n': d.inMinutes});
+  return '{n}h ago'.trf({'n': d.inHours});
 }
 
 /// Lists all blogs (paginated).
@@ -221,13 +222,13 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                             ),
                             const SizedBox(height: 46),
                             Text(
-                              selectedCat?.name ?? 'Knowledge Hub',
+                              selectedCat?.name ?? 'Knowledge Hub'.tr,
                               style: const TextStyle(color: Colors.white, fontSize: 40, height: 1.05, fontWeight: FontWeight.w400, letterSpacing: -1.4),
                             ),
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                Text('Last update ', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 14)),
+                                Text('Last update '.tr, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 14)),
                                 Text(_ago(_updatedAt), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
                               ],
                             ),
@@ -249,7 +250,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                     textInputAction: TextInputAction.search,
                     style: TextStyle(color: t.text, fontSize: 15),
                     decoration: InputDecoration(
-                      hintText: 'Search articles',
+                      hintText: 'Search articles'.tr,
                       hintStyle: TextStyle(color: t.faint),
                       prefixIcon: Icon(Icons.search_rounded, color: t.faint),
                       suffixIcon: _searchCtrl.text.isEmpty
@@ -275,7 +276,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                       children: [
-                        _CategoryChip(label: 'All', selected: selected == null, onTap: () => _pickCategory(null)),
+                        _CategoryChip(label: 'All'.tr, selected: selected == null, onTap: () => _pickCategory(null)),
                         for (final c in cats)
                           _CategoryChip(label: '${c.name}  ${c.count}', selected: selected == c.slug, onTap: () => _pickCategory(c.slug)),
                       ],
@@ -298,7 +299,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: searching || selected != null
-                            ? const _EmptyState(message: 'No articles found')
+                            ? _EmptyState(message: 'No articles found'.tr)
                             : const _EmptyState(),
                       ),
                     ];
@@ -309,10 +310,10 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
 
                   return [
                     if (featured == null && rest.isEmpty)
-                      const SliverToBoxAdapter(
+                      SliverToBoxAdapter(
                         child: Padding(
                           padding: EdgeInsets.all(32),
-                          child: _EmptyState(message: 'No articles found'),
+                          child: _EmptyState(message: 'No articles found'.tr),
                         ),
                       )
                     else ...[
@@ -334,7 +335,7 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(22, 28, 20, 14),
                             child: Text(
-                              searching ? '${notifier.total} result${notifier.total == 1 ? '' : 's'}' : 'Latest',
+                              searching ? (notifier.total == 1 ? '{n} result' : '{n} results').trf({'n': notifier.total}) : 'Latest'.tr,
                               style: TextStyle(color: t.text, fontSize: 26, fontWeight: FontWeight.w400, letterSpacing: -0.8),
                             ),
                           ),
@@ -480,7 +481,7 @@ class _ArticleCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final amharic = ref.watch(articleLanguageProvider) == 'am';
     final t = _Tone(context);
-    final category = post.categories.isNotEmpty ? post.categories.first : 'EVTOPIA Knowledge';
+    final category = post.categories.isNotEmpty ? post.categories.first : 'EVTOPIA Knowledge'.tr;
     final badge = _categoryBadge(category);
     final meta = _metaParts(post);
     final width = MediaQuery.sizeOf(context).width;
@@ -490,8 +491,8 @@ class _ArticleCard extends ConsumerWidget {
     final videos = post.videoLinks?.length ?? 0;
     final pdfs = post.pdfs?.length ?? 0;
     final extras = [
-      if (videos > 0) '$videos video${videos == 1 ? '' : 's'}',
-      if (pdfs > 0) '$pdfs PDF${pdfs == 1 ? '' : 's'}',
+      if (videos > 0) (videos == 1 ? '{n} video' : '{n} videos').trf({'n': videos}),
+      if (pdfs > 0) (pdfs == 1 ? '{n} PDF' : '{n} PDFs').trf({'n': pdfs}),
     ];
     final pillText = extras.isNotEmpty ? extras.join(' + ') : (post.shortDescription ?? '').trim();
     final thumbs = <String>[
@@ -606,7 +607,7 @@ class _ArticleCard extends ConsumerWidget {
                               ],
                               Flexible(
                                 child: Text(
-                                  pillText.isEmpty ? (amharic ? 'ሙሉውን ያንብቡ' : 'Read the full story') : pillText,
+                                  pillText.isEmpty ? (amharic ? 'ሙሉውን ያንብቡ' : 'Read the full story'.tr) : pillText,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w500),
@@ -625,7 +626,7 @@ class _ArticleCard extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(amharic ? 'ያንብቡ' : 'Read', style: TextStyle(color: t.onInk, fontSize: 15, fontWeight: FontWeight.w600)),
+                          Text(amharic ? 'ያንብቡ' : 'Read'.tr, style: TextStyle(color: t.onInk, fontSize: 15, fontWeight: FontWeight.w600)),
                           const SizedBox(width: 6),
                           Icon(Icons.north_east_rounded, size: 17, color: t.onInk),
                         ],
@@ -661,7 +662,7 @@ class _EmptyState extends StatelessWidget {
             child: Icon(Icons.auto_stories_rounded, size: 38, color: t.faint),
           ),
           const SizedBox(height: 16),
-          Text(message, textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 15, fontWeight: FontWeight.w600)),
+          Text(message.tr, textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 15, fontWeight: FontWeight.w600)),
         ],
       ).animate().fadeIn().scale(begin: const Offset(0.95, 0.95)),
     );
@@ -691,7 +692,7 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             Text("Couldn't load stories", style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('Check your connection and try again.', style: TextStyle(color: t.muted, fontSize: 13.5)),
+            Text('Check your connection and try again.'.tr, style: TextStyle(color: t.muted, fontSize: 13.5)),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: onRetry,
@@ -701,7 +702,7 @@ class _ErrorState extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text('Retry'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
         ),

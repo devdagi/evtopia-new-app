@@ -9,6 +9,7 @@ import '../core/network/api_client.dart';
 import '../models/app_update_model.dart';
 import '../services/app_update_service.dart';
 import 'app_update_prompt.dart';
+import '../core/i18n/app_strings.dart';
 
 final _appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(ApiClient()),
@@ -75,7 +76,7 @@ class _AppUpdateCheckerState extends ConsumerState<AppUpdateChecker> {
       await showGeneralDialog<void>(
         context: dialogContext,
         barrierDismissible: !update.forceUpdate,
-        barrierLabel: 'Dismiss update prompt',
+        barrierLabel: 'Dismiss update prompt'.tr,
         barrierColor: Colors.black.withValues(alpha: 0.55),
         transitionDuration: const Duration(milliseconds: 320),
         pageBuilder: (builderContext, animation, secondaryAnimation) {

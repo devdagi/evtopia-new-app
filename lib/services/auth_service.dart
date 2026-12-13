@@ -10,6 +10,7 @@ import '../models/user_model.dart';
 import '../models/auth_response_model.dart';
 import '../utils/api_error.dart';
 import 'fcm_service.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Result of an auth operation (success with user + token, or error message).
 class AuthResult {
@@ -104,7 +105,7 @@ class AuthService {
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
         }
       }
-      return AuthResult.failure('Registration failed. Please try again.');
+      return AuthResult.failure('Registration failed. Please try again.'.tr);
     } on DioException catch (e) {
       return _handleDioError(e);
     }
@@ -118,12 +119,12 @@ class AuthService {
     try {
       final trimmed = emailOrPhone.trim();
       if (trimmed.isEmpty) {
-        return AuthResult.failure('Please enter your email or phone number.');
+        return AuthResult.failure('Please enter your email or phone number.'.tr);
       }
       
       // CRITICAL: Do not trim password — spaces may be intentional.
       if (password.isEmpty) {
-        return AuthResult.failure('Please enter your password.');
+        return AuthResult.failure('Please enter your password.'.tr);
       }
       
       final isEmail = trimmed.contains('@');
@@ -158,7 +159,7 @@ class AuthService {
           return AuthResult.success(auth.user, auth.token, emailVerified: emailVerified);
         }
       }
-      return AuthResult.failure('Login failed. Please try again.');
+      return AuthResult.failure('Login failed. Please try again.'.tr);
     } on DioException catch (e) {
       return _handleDioError(e);
     }
@@ -174,10 +175,10 @@ class AuthService {
       if (response.statusCode == 200) {
         return null; // success
       }
-      return _message(response.data!) ?? 'Failed to send OTP.';
+      return _message(response.data!) ?? 'Failed to send OTP.'.tr;
     } on DioException catch (e) {
       final res = _handleDioError(e);
-      return res.errorMessage ?? 'Failed to send OTP.';
+      return res.errorMessage ?? 'Failed to send OTP.'.tr;
     }
   }
 
@@ -216,7 +217,7 @@ class AuthService {
           );
         }
       }
-      return AuthResult.failure('Failed to verify OTP.');
+      return AuthResult.failure('Failed to verify OTP.'.tr);
     } on DioException catch (e) {
       return _handleDioError(e);
     }
@@ -400,7 +401,7 @@ class AuthService {
             return AuthResult.success(user, _api.token ?? '');
           }
         }
-        return AuthResult.failure('Profile update failed.');
+        return AuthResult.failure('Profile update failed.'.tr);
       }
 
       final response = await _api.dio.post<Map<String, dynamic>>(
@@ -429,7 +430,7 @@ class AuthService {
           return AuthResult.success(user, _api.token ?? '');
         }
       }
-      return AuthResult.failure('Profile update failed.');
+      return AuthResult.failure('Profile update failed.'.tr);
     } on DioException catch (e) {
       return _handleDioError(e);
     }
@@ -456,7 +457,7 @@ class AuthService {
         // Ideally reload user, but for now just success indicator
         return const AuthResult.success(null, ''); 
       }
-      return AuthResult.failure(_message(response.data!) ?? 'Failed to change password.');
+      return AuthResult.failure(_message(response.data!) ?? 'Failed to change password.'.tr);
     } on DioException catch (e) {
       return _handleDioError(e);
     }
@@ -529,7 +530,7 @@ class AuthService {
           }
         }
         final message = errors.isEmpty
-            ? (data['message'] as String?) ?? 'Validation failed.'
+            ? (data['message'] as String?) ?? 'Validation failed.'.tr
             : errors.entries
                 .map((e) => '${e.key}: ${e.value.join(", ")}')
                 .join('\n');
@@ -539,6 +540,6 @@ class AuthService {
 
     if (msg.isNotEmpty) return AuthResult.failure(msg);
 
-    return AuthResult.failure('Something went wrong.');
+    return AuthResult.failure('Something went wrong.'.tr);
   }
 }

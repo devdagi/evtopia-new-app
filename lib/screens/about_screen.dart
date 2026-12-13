@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:gap/gap.dart';
+import '../core/i18n/app_strings.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -50,7 +51,7 @@ class AboutScreen extends StatelessWidget {
               ],
               centerTitle: true,
               title: Text(
-                'About Evtopia',
+                'About Evtopia'.tr,
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
@@ -121,8 +122,8 @@ class AboutScreen extends StatelessWidget {
                             color: Colors.white.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: const Text(
-                            'Innovation Driven By Ethiopia',
+                          child: Text(
+                            'Innovation Driven By Ethiopia'.tr,
                             style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.8),
                           ),
                         ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.5, end: 0),
@@ -150,10 +151,10 @@ class AboutScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildSectionHeader('WHO WE ARE'),
+                          _buildSectionHeader('WHO WE ARE'.tr),
                           const Gap(16),
                           Text(
-                            'Evtopia is an integrated electric mobility ecosystem dedicated to supporting Ethiopia\'s transition to electric vehicles (EVs) through education, technology, and practical solutions.',
+                            'Evtopia is an integrated electric mobility ecosystem dedicated to supporting Ethiopia\'s transition to electric vehicles (EVs) through education, technology, and practical solutions.'.tr,
                             style: theme.textTheme.bodyLarge?.copyWith(
                               height: 1.7,
                               fontSize: 17,
@@ -175,7 +176,7 @@ class AboutScreen extends StatelessWidget {
                                 const Gap(16),
                                 Expanded(
                                   child: Text(
-                                    'The name "Evtopia" combines "EV" with "Topia," inspired by Ethiopia, symbolizing a sustainable future.',
+                                    'The name "Evtopia" combines "EV" with "Topia," inspired by Ethiopia, symbolizing a sustainable future.'.tr,
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       fontStyle: FontStyle.italic,
                                       color: primaryGreen,
@@ -193,7 +194,7 @@ class AboutScreen extends StatelessWidget {
                     const Gap(40),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: _buildSectionHeader('OUR FOUNDER\'S MISSION'),
+                      child: _buildSectionHeader('OUR FOUNDER\'S MISSION'.tr),
                     ),
                     const Gap(16),
                     _buildFounderCard(context),
@@ -201,7 +202,7 @@ class AboutScreen extends StatelessWidget {
                     const Gap(40),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: _buildSectionHeader('CORE ECOSYSTEM'),
+                      child: _buildSectionHeader('CORE ECOSYSTEM'.tr),
                     ),
                     const Gap(20),
                     _buildFeatureGrid(context),
@@ -217,12 +218,12 @@ class AboutScreen extends StatelessWidget {
                           children: [
                             Image.asset('assets/png/logo.png', height: 30, color: colorScheme.onSurface),
                             const Gap(8),
-                            const Text(
-                              '© 2026 Evtopia. All rights reserved.',
+                            Text(
+                              '© 2026 Evtopia. All rights reserved.'.tr,
                               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                             ),
-                            const Text(
-                              'Designed for a cleaner future.',
+                            Text(
+                              'Designed for a cleaner future.'.tr,
                               style: TextStyle(fontSize: 10, letterSpacing: 0.5),
                             ),
                           ],
@@ -286,7 +287,7 @@ class AboutScreen extends StatelessWidget {
           const Icon(Icons.format_quote_rounded, color: Color(0xFF2E7D32), size: 40),
           const Gap(16),
           Text(
-            'Evtopia aims to make electric mobility accessible, trustworthy, and sustainable in Ethiopia by building both human capacity and digital infrastructure.',
+            'Evtopia aims to make electric mobility accessible, trustworthy, and sustainable in Ethiopia by building both human capacity and digital infrastructure.'.tr,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               height: 1.6,
@@ -305,8 +306,8 @@ class AboutScreen extends StatelessWidget {
                 color: Colors.black12,
               ),
               const Gap(12),
-              const Text(
-                'Isehak Kedir',
+              Text(
+                'Isehak Kedir'.tr,
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF2E7D32)),
               ),
               const Gap(12),
@@ -317,8 +318,8 @@ class AboutScreen extends StatelessWidget {
               ),
             ],
           ),
-          const Text(
-            'Founder of Evtopia',
+          Text(
+            'Founder of Evtopia'.tr,
             style: TextStyle(fontSize: 12, color: Colors.black45, fontWeight: FontWeight.w500),
           ),
         ],
@@ -328,10 +329,10 @@ class AboutScreen extends StatelessWidget {
 
   Widget _buildFeatureGrid(BuildContext context) {
     final features = [
-      {'icon': Icons.school_rounded, 'title': 'Education', 'desc': 'Simplifying EV tech via Evtopia Media.'},
-      {'icon': Icons.shopping_basket_rounded, 'title': 'Marketplace', 'desc': 'Trusted listings for EVs & parts.'},
-      {'icon': Icons.settings_suggest_rounded, 'title': 'Services', 'desc': 'Specialized repair & diagnostic hub.'},
-      {'icon': Icons.hub_rounded, 'title': 'Infrastructure', 'desc': 'Charging networks & community growth.'},
+      {'icon': Icons.school_rounded, 'title': 'Education'.tr, 'desc': 'Simplifying EV tech via Evtopia Media.'.tr},
+      {'icon': Icons.shopping_basket_rounded, 'title': 'Marketplace'.tr, 'desc': 'Trusted listings for EVs & parts.'.tr},
+      {'icon': Icons.settings_suggest_rounded, 'title': 'Services'.tr, 'desc': 'Specialized repair & diagnostic hub.'.tr},
+      {'icon': Icons.hub_rounded, 'title': 'Infrastructure'.tr, 'desc': 'Charging networks & community growth.'.tr},
     ];
 
     return Padding(
@@ -416,12 +417,12 @@ class AboutScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Connect with Us',
+          Text(
+            'Connect with Us'.tr,
             style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
           ),
           const Gap(20),
-          _buildDarkContactRow(Icons.location_on_rounded, 'Kera, Addis Ababa, Ethiopia'),
+          _buildDarkContactRow(Icons.location_on_rounded, 'Kera, Addis Ababa, Ethiopia'.tr),
           const Gap(16),
           _buildDarkContactRow(Icons.alternate_email_rounded, 'info@evtopia.co'),
           const Gap(24),
@@ -434,7 +435,7 @@ class AboutScreen extends StatelessWidget {
                 foregroundColor: const Color(0xFF2E7D32),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              child: const Text('Visit Website', style: TextStyle(fontWeight: FontWeight.w800)),
+              child: Text('Visit Website'.tr, style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],

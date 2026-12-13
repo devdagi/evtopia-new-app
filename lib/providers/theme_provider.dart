@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/i18n/app_strings.dart';
 
 const _themeModeKey = 'app_theme_mode';
 
@@ -10,9 +11,9 @@ enum AppThemePreference {
   dark;
 
   String get label => switch (this) {
-        AppThemePreference.system => 'System',
-        AppThemePreference.light => 'Light',
-        AppThemePreference.dark => 'Dark',
+        AppThemePreference.system => 'System'.tr,
+        AppThemePreference.light => 'Light'.tr,
+        AppThemePreference.dark => 'Dark'.tr,
       };
 
   IconData get icon => switch (this) {

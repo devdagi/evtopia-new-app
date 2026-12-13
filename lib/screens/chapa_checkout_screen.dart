@@ -3,6 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/constants/api_constants.dart';
 import '../utils/safe_url.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Chapa's payment page inside the app. Pops `true` when Chapa sends the reader back
 /// (payment finished on Chapa's side), `false` when the reader closes it.
@@ -64,11 +65,11 @@ class _ChapaCheckoutScreenState extends State<ChapaCheckoutScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Leave payment?'),
-        content: const Text('If you already paid, we will check it when you close this page.'),
+        title: Text('Leave payment?'.tr),
+        content: Text('If you already paid, we will check it when you close this page.'.tr),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Leave')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Stay'.tr)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Leave'.tr)),
         ],
       ),
     );
@@ -84,8 +85,8 @@ class _ChapaCheckoutScreenState extends State<ChapaCheckoutScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'Close', onPressed: _close),
-          title: const Text('Pay with Chapa'),
+          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'Close'.tr, onPressed: _close),
+          title: Text('Pay with Chapa'.tr),
         ),
         body: Stack(
           children: [

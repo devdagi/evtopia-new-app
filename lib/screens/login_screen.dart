@@ -8,16 +8,17 @@ import '../providers/theme_provider.dart';
 import '../utils/otp_verify_cooldown.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/theme_mode_tile.dart';
+import '../core/i18n/app_strings.dart';
 
 enum LoginStep { choose, email, otp }
 
-const _hubItems = <(IconData, String)>[
-  (Icons.shopping_bag_rounded, 'Buy'),
-  (Icons.sell_rounded, 'Sell'),
-  (Icons.menu_book_rounded, 'Learn'),
-  (Icons.build_circle_outlined, 'Service'),
-  (Icons.hub_rounded, 'Connect'),
-  (Icons.notifications_rounded, 'Notify'),
+List<(IconData, String)> get _hubItems => <(IconData, String)>[
+  (Icons.shopping_bag_rounded, 'Buy'.tr),
+  (Icons.sell_rounded, 'Sell'.tr),
+  (Icons.menu_book_rounded, 'Learn'.tr),
+  (Icons.build_circle_outlined, 'Service'.tr),
+  (Icons.hub_rounded, 'Connect'.tr),
+  (Icons.notifications_rounded, 'Notify'.tr),
 ];
 
 const _evGreen = Color(0xFF10b981);
@@ -164,7 +165,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid email address.')),
+        SnackBar(content: Text('Please enter a valid email address.'.tr)),
       );
       return;
     }
@@ -215,7 +216,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     } else {
       _startVerifyCooldown(result.retryAfterSeconds ?? 10);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.errorMessage ?? 'Verification failed.')),
+        SnackBar(content: Text(result.errorMessage ?? 'Verification failed.'.tr)),
       );
     }
   }
@@ -264,7 +265,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                     child: Padding(
                       padding: const EdgeInsets.only(right: 8, top: 4),
                       child: IconButton(
-                        tooltip: 'Appearance',
+                        tooltip: 'Appearance'.tr,
                         onPressed: () => ThemeModeTile.showPicker(context, ref),
                         icon: Icon(
                           ref.watch(themePreferenceProvider).icon,
@@ -323,7 +324,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Free to join · No credit card',
+                            'Free to join · No credit card'.tr,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontSize: 13,
@@ -386,8 +387,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: const Text(
-                      'Join EVTOPIA Free',
+                    child: Text(
+                      'Join EVTOPIA Free'.tr,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -429,8 +430,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: const Text(
-                      'Browse as Guest',
+                    child: Text(
+                      'Browse as Guest'.tr,
                       style: TextStyle(
                         color: AuthUiCommon.primaryGreen,
                         fontSize: 15,
@@ -497,7 +498,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     return Text(
-                      'EVtopia',
+                      'EVtopia'.tr,
                       style: titleStyle?.copyWith(color: _evGreenDark),
                     );
                   },
@@ -514,7 +515,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: Text(
-        'Ethiopia\'s Electric Mobility Ecosystem',
+        'Ethiopia\'s Electric Mobility Ecosystem'.tr,
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w600,
           color: theme.colorScheme.onSurfaceVariant,
@@ -693,7 +694,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Enter your email',
+          'Enter your email'.tr,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
             color: cs.onSurface,
@@ -702,7 +703,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         ),
         const SizedBox(height: 12),
         Text(
-          'We will send a verification code',
+          'We will send a verification code'.tr,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: cs.onSurfaceVariant,
           ),
@@ -783,8 +784,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                       strokeWidth: 2,
                     ),
                   )
-                : const Text(
-                    'Send Code',
+                : Text(
+                    'Send Code'.tr,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -800,7 +801,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             _animateStepIn();
           },
           child: Text(
-            '← Back',
+            '← Back'.tr,
             style: TextStyle(
               color: cs.onSurfaceVariant,
               fontSize: 15,
@@ -818,7 +819,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Check your inbox',
+          'Check your inbox'.tr,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
             color: cs.onSurface,
@@ -827,7 +828,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         ),
         const SizedBox(height: 12),
         Text(
-          'Enter the 6-digit code sent to',
+          'Enter the 6-digit code sent to'.tr,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: cs.onSurfaceVariant,
           ),
@@ -903,7 +904,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         const SizedBox(height: 32),
         if (_verifyCooldown > 0)
           Text(
-            'Wait ${_verifyCooldown}s before trying again',
+            'Wait {n}s before trying again'.trf({'n': _verifyCooldown}),
             style: TextStyle(
               color: cs.error,
               fontSize: 14,
@@ -918,7 +919,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           )
         else if (_resendCooldown > 0)
           Text(
-            'Resend code in ${_resendCooldown}s',
+            'Resend code in {n}s'.trf({'n': _resendCooldown}),
             style: TextStyle(
               color: cs.onSurfaceVariant,
               fontSize: 14,
@@ -927,8 +928,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         else
           TextButton(
             onPressed: _sendOtp,
-            child: const Text(
-              'Resend code',
+            child: Text(
+              'Resend code'.tr,
               style: TextStyle(
                 color: Color(0xFF10b981),
                 fontSize: 15,
@@ -949,7 +950,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             _animateStepIn();
           },
           child: Text(
-            '← Change email',
+            '← Change email'.tr,
             style: TextStyle(
               color: cs.onSurfaceVariant,
               fontSize: 15,

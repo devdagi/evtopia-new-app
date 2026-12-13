@@ -12,6 +12,7 @@ import '../models/service_detail_model.dart';
 import '../models/service_model.dart';
 import '../models/shop_model.dart';
 import '../utils/force_refresh.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Fetches home, services, and blogs from evtopia-ecom API.
 class HomeService {
@@ -245,11 +246,11 @@ class HomeService {
       final url = data is Map ? data['checkout_url']?.toString() : null;
       final txRef = data is Map ? data['tx_ref']?.toString() : null;
       if (url == null || url.isEmpty || txRef == null || txRef.isEmpty) {
-        throw ArticlePurchaseException('Could not open Chapa. Please try again.');
+        throw ArticlePurchaseException('Could not open Chapa. Please try again.'.tr);
       }
       return ArticleCheckout(checkoutUrl: url, txRef: txRef);
     } on DioException catch (e) {
-      throw _purchaseError(e, 'Could not open Chapa. Check your connection and try again.');
+      throw _purchaseError(e, 'Could not open Chapa. Check your connection and try again.'.tr);
     }
   }
 
@@ -264,7 +265,7 @@ class HomeService {
         purchase: data is Map ? ArticlePurchaseInfo.fromJson(data['purchase']) : null,
       );
     } on DioException catch (e) {
-      throw _purchaseError(e, 'Could not check the payment. Please try again.');
+      throw _purchaseError(e, 'Could not check the payment. Please try again.'.tr);
     }
   }
 
@@ -279,7 +280,7 @@ class HomeService {
       }
       message ??= body['message']?.toString();
     }
-    if (e.response?.statusCode == 401) message = 'Please sign in again to pay.';
+    if (e.response?.statusCode == 401) message = 'Please sign in again to pay.'.tr;
     return ArticlePurchaseException(
       message ?? fallback,
       alreadyUnlocked: e.response?.statusCode == 409,
@@ -308,11 +309,11 @@ class HomeService {
       }
       final data = _toMapStringDynamic(response.data!['data']);
       if (data == null) {
-        throw StateError('Invalid blog details response');
+        throw StateError('Invalid blog details response'.tr);
       }
       final postJson = _toMapStringDynamic(data['post']);
       if (postJson == null) {
-        throw StateError('Blog post missing in response');
+        throw StateError('Blog post missing in response'.tr);
       }
       final post = PostModel.fromJson(postJson);
       final relatedList = data['related_posts'];
@@ -413,11 +414,11 @@ class HomeService {
       }
       final data = _toMapStringDynamic(response.data!['data']);
       if (data == null) {
-        throw StateError('Invalid product details response');
+        throw StateError('Invalid product details response'.tr);
       }
       final product = _toMapStringDynamic(data['product']);
       if (product == null) {
-        throw StateError('Product missing in response');
+        throw StateError('Product missing in response'.tr);
       }
       final main = ProductDetailModel.fromJson(product);
       final relatedList = data['related_products'];
@@ -552,11 +553,11 @@ class HomeService {
       }
       final data = _toMapStringDynamic(response.data!['data']);
       if (data == null) {
-        throw StateError('Invalid service details response');
+        throw StateError('Invalid service details response'.tr);
       }
       final product = _toMapStringDynamic(data['product']);
       if (product == null) {
-        throw StateError('Service missing in response');
+        throw StateError('Service missing in response'.tr);
       }
       final main = ServiceDetailModel.fromJson(product);
       final relatedList = data['related_products'];

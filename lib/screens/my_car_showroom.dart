@@ -70,7 +70,7 @@ class _ShowroomCardState extends State<_ShowroomCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'At the EVTOPIA showroom',
+                    'At the EVTOPIA showroom'.tr,
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.muted),
                   ),
                 ),
@@ -163,12 +163,12 @@ class _ShowroomCardState extends State<_ShowroomCard> {
                 child: Row(
                   children: [
                     Text(
-                      v.waitingForPayment ? 'To pay' : (v.paid ? 'Paid' : 'Bill so far'),
+                      v.waitingForPayment ? 'To pay'.tr : (v.paid ? 'Paid'.tr : 'Bill so far'.tr),
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.muted),
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${v.items.length} ${v.items.length == 1 ? 'service' : 'services'}',
+                      (v.items.length == 1 ? '{n} service' : '{n} services').trf({'n': v.items.length}),
                       style: TextStyle(fontSize: 12, color: p.faint),
                     ),
                     const Spacer(),
@@ -212,7 +212,7 @@ class _ShowroomCardState extends State<_ShowroomCard> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      v.reports.isNotEmpty ? 'Details, timeline and reports' : 'Visit details and timeline',
+                      v.reports.isNotEmpty ? 'Details, timeline and reports'.tr : 'Visit details and timeline'.tr,
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.accent),
                     ),
                   ),
@@ -229,9 +229,9 @@ class _ShowroomCardState extends State<_ShowroomCard> {
 
 /// What the customer reads under the step the car is at now.
 String _nowCaption(ShowroomVisit v) {
-  if (v.inService) return 'In progress';
-  if (v.waitingForPayment) return 'Pay now';
-  if (v.paid) return 'Pick it up';
+  if (v.inService) return 'In progress'.tr;
+  if (v.waitingForPayment) return 'Pay now'.tr;
+  if (v.paid) return 'Pick it up'.tr;
   return '';
 }
 
@@ -433,11 +433,11 @@ class _BillLines extends StatelessWidget {
           child: Divider(height: 1, color: p.border),
         ),
         if (v.discountLabel != null) ...[
-          line('Subtotal', v.subtotalLabel, color: p.muted),
-          line('Discount', '− ${v.discountLabel}', color: p.accent),
+          line('Subtotal'.tr, v.subtotalLabel, color: p.muted),
+          line('Discount'.tr, '− ${v.discountLabel}', color: p.accent),
         ],
-        line('Total', v.totalLabel, bold: true),
-        if (v.paymentLabel != null) line('Paid by', v.paymentLabel!, color: p.muted),
+        line('Total'.tr, v.totalLabel, bold: true),
+        if (v.paymentLabel != null) line('Paid by'.tr, v.paymentLabel!, color: p.muted),
       ],
     );
   }
@@ -455,7 +455,7 @@ class _ShowroomHistoryTile extends StatelessWidget {
     final p = _Palette(context);
     final v = visit;
     final names = [
-      if (v.reports.isNotEmpty) '${v.reports.length} ${v.reports.length == 1 ? 'report' : 'reports'}',
+      if (v.reports.isNotEmpty) (v.reports.length == 1 ? '{n} report' : '{n} reports').trf({'n': v.reports.length}),
       v.items.map((i) => i.name).join(', '),
     ].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
@@ -579,7 +579,7 @@ class _ShowroomVisitPage extends ConsumerWidget {
                 child: SizedBox(
                   height: 54,
                   child: FilledButton.icon(
-                    onPressed: () => openLinkInApp(context, v.receiptUrl!, title: 'Receipt ${v.code ?? ''}'.trim()),
+                    onPressed: () => openLinkInApp(context, v.receiptUrl!, title: 'Receipt {code}'.trf({'code': v.code ?? ''}).trim()),
                     style: FilledButton.styleFrom(
                       backgroundColor: p.accent,
                       foregroundColor: p.onAccent,
@@ -587,7 +587,7 @@ class _ShowroomVisitPage extends ConsumerWidget {
                       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),
                     icon: const Icon(Icons.receipt_long_rounded),
-                    label: const Text('View receipt'),
+                    label: Text('View receipt'.tr),
                   ),
                 ),
               ),
@@ -600,13 +600,13 @@ class _ShowroomVisitPage extends ConsumerWidget {
               // ── Top bar ──
               Row(
                 children: [
-                  _SquareButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                  _SquareButton(icon: Icons.arrow_back_rounded, tooltip: 'Back'.tr, onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Showroom visit', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                        Text('Showroom visit'.tr, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
                         if (v.code != null) Text(v.code!, style: TextStyle(fontSize: 13, color: p.muted, fontWeight: FontWeight.w600)),
                       ],
                     ),
@@ -645,7 +645,7 @@ class _ShowroomVisitPage extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(carName.isEmpty ? 'Your EV' : carName,
+                              Text(carName.isEmpty ? 'Your EV'.tr : carName,
                                   style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: p.text, letterSpacing: -0.3)),
                               const SizedBox(height: 6),
                               Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -678,7 +678,7 @@ class _ShowroomVisitPage extends ConsumerWidget {
                           Icon(Icons.verified_rounded, size: 16, color: p.accent),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text('Saved in your My EV garage',
+                            child: Text('Saved in your My EV garage'.tr,
                                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.accent)),
                           ),
                         ],
@@ -691,20 +691,20 @@ class _ShowroomVisitPage extends ConsumerWidget {
               // ── On arrival ──
               if (v.km != null || v.batteryPercent != null)
                 section(
-                  'When it arrived',
+                  'When it arrived'.tr,
                   Row(
                     children: [
                       if (v.batteryPercent != null)
-                        Expanded(child: _Fact(icon: Icons.battery_charging_full_rounded, label: 'Battery', value: '${v.batteryPercent}%')),
+                        Expanded(child: _Fact(icon: Icons.battery_charging_full_rounded, label: 'Battery'.tr, value: '${v.batteryPercent}%')),
                       if (v.km != null)
-                        Expanded(child: _Fact(icon: Icons.speed_rounded, label: 'Odometer', value: '${_thousands(v.km!)} km')),
+                        Expanded(child: _Fact(icon: Icons.speed_rounded, label: 'Odometer'.tr, value: '${_thousands(v.km!)} km')),
                     ],
                   ),
                 ),
 
               // ── Timeline ──
               section(
-                'Timeline',
+                'Timeline'.tr,
                 Column(
                   children: [
                     for (var i = 0; i < v.steps.length; i++)
@@ -722,7 +722,7 @@ class _ShowroomVisitPage extends ConsumerWidget {
               // ── Diagnose reports ──
               if (v.reports.isNotEmpty || v.reportsPending > 0)
                 section(
-                  'Diagnose reports',
+                  'Diagnose reports'.tr,
                   Column(
                     children: [
                       for (final r in v.reports)
@@ -740,8 +740,8 @@ class _ShowroomVisitPage extends ConsumerWidget {
                               Expanded(
                                 child: Text(
                                   v.reportsPending == 1
-                                      ? 'A report from this visit is being checked by EVTOPIA. You will get a notification when it is ready.'
-                                      : '${v.reportsPending} reports from this visit are being checked by EVTOPIA. You will get a notification when they are ready.',
+                                      ? 'A report from this visit is being checked by EVTOPIA. You will get a notification when it is ready.'.tr
+                                      : '{n} reports from this visit are being checked by EVTOPIA. You will get a notification when they are ready.'.trf({'n': v.reportsPending}),
                                   style: TextStyle(fontSize: 13.5, color: p.muted, height: 1.4),
                                 ),
                               ),
@@ -755,7 +755,7 @@ class _ShowroomVisitPage extends ConsumerWidget {
               // ── Bill ──
               if (v.items.isNotEmpty)
                 section(
-                  v.paid || v.collected ? 'Bill (paid)' : 'Bill',
+                  v.paid || v.collected ? 'Bill (paid)'.tr : 'Bill'.tr,
                   _BillLines(visit: v),
                 ),
             ],
@@ -773,12 +773,12 @@ String _whenFull(DateTime? t) => t == null ? '' : '${_monthDayYear(t.toIso8601St
 
 void _openVisitPdf(BuildContext context, String? url, String? title) {
   if (url == null || url.trim().isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This report PDF is not available yet.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('This report PDF is not available yet.'.tr)));
     return;
   }
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => _InAppReportViewerScreen(url: url, title: title?.trim().isNotEmpty == true ? title! : 'Diagnostic Report'),
+      builder: (_) => _InAppReportViewerScreen(url: url, title: title?.trim().isNotEmpty == true ? title! : 'Diagnostic Report'.tr),
     ),
   );
 }
@@ -893,9 +893,9 @@ class _VisitReportTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = _Palette(context);
-    final title = report.title?.trim().isNotEmpty == true ? report.title!.trim() : 'Diagnose report';
+    final title = report.title?.trim().isNotEmpty == true ? report.title!.trim() : 'Diagnose report'.tr;
     final meta = [
-      if (report.batteryHealth != null) 'Battery ${report.batteryHealth}%',
+      if (report.batteryHealth != null) 'Battery {n}%'.trf({'n': report.batteryHealth}),
       _monthDayYear(report.diagnoseDate),
     ].where((s) => s.isNotEmpty).join(' · ');
     return Padding(

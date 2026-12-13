@@ -18,12 +18,12 @@ class _Look {
 
   static _Look of(ShowroomVisit v) {
     if (v.waitingForPayment) {
-      return const _Look(Color(0xFFFFC94D), Color(0xFFFF9F1C), 'See bill', Icons.payments_rounded);
+      return _Look(Color(0xFFFFC94D), Color(0xFFFF9F1C), 'See bill'.tr, Icons.payments_rounded);
     }
     if (v.paid) {
-      return const _Look(Color(0xFF7DD3FC), Color(0xFF2E9BFF), 'View receipt', Icons.key_rounded);
+      return _Look(Color(0xFF7DD3FC), Color(0xFF2E9BFF), 'View receipt'.tr, Icons.key_rounded);
     }
-    return const _Look(Color(0xFFB8F36B), Color(0xFF22C55E), 'Track progress', Icons.electric_car_rounded);
+    return _Look(Color(0xFFB8F36B), Color(0xFF22C55E), 'Track progress'.tr, Icons.electric_car_rounded);
   }
 }
 
@@ -80,10 +80,10 @@ class _CoverPanelState extends State<_CoverPanel> {
     } else if (v.paid) {
       ringCenter = Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.check_rounded, color: look.accent, size: 30),
-        const Text('Paid', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white60)),
+        Text('Paid'.tr, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white60)),
       ]);
     } else {
-      ringCenter = _RingText(value: _short(v.checkedInAt), label: 'in service');
+      ringCenter = _RingText(value: _short(v.checkedInAt), label: 'in service'.tr);
     }
 
     return Container(
@@ -220,7 +220,7 @@ class _CoverPanelState extends State<_CoverPanel> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text('Details', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                                  Text('Details'.tr, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white)),
                                   const SizedBox(width: 2),
                                   AnimatedRotation(
                                     turns: _open ? 0.5 : 0,
@@ -605,15 +605,15 @@ class _DarkDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[
-      const Padding(
+      Padding(
         padding: EdgeInsets.only(bottom: 6),
-        child: Text('SERVICES', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: Colors.white54)),
+        child: Text('SERVICES'.tr, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: Colors.white54)),
       ),
     ];
     if (visit.items.isEmpty) {
-      rows.add(const Padding(
+      rows.add(Padding(
         padding: EdgeInsets.symmetric(vertical: 6),
-        child: Text('The team will add the services here as they work on your car.',
+        child: Text('The team will add the services here as they work on your car.'.tr,
             style: TextStyle(fontSize: 12.5, height: 1.4, color: Colors.white70)),
       ));
     } else {
@@ -638,14 +638,14 @@ class _DarkDetails extends StatelessWidget {
       rows.add(Padding(
           padding: const EdgeInsets.symmetric(vertical: 6), child: Container(height: 1, color: Colors.white.withValues(alpha: 0.1))));
       if (visit.discountLabel != null) {
-        rows.add(_line('Subtotal', visit.subtotalLabel));
-        rows.add(_line('Discount', '− ${visit.discountLabel}'));
+        rows.add(_line('Subtotal'.tr, visit.subtotalLabel));
+        rows.add(_line('Discount'.tr, '− ${visit.discountLabel}'));
       }
       rows.add(Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Row(
           children: [
-            Text(visit.inService ? 'Total so far' : 'Total',
+            Text(visit.inService ? 'Total so far'.tr : 'Total'.tr,
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
             const Spacer(),
             Text(visit.totalLabel, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: accent, letterSpacing: -0.3)),

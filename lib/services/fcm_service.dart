@@ -13,6 +13,7 @@ import '../core/constants/api_constants.dart';
 import '../core/navigation/notification_router.dart';
 import '../core/network/api_client.dart';
 import '../firebase_options.dart';
+import '../core/i18n/app_strings.dart';
 
 const String _highImportanceChannelId = 'high_importance_channel';
 
@@ -42,10 +43,10 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final androidPlugin = plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
   await androidPlugin?.createNotificationChannel(
-    const AndroidNotificationChannel(
+    AndroidNotificationChannel(
       _highImportanceChannelId,
-      'High Importance Notifications',
-      description: 'Used for important notifications.',
+      'High Importance Notifications'.tr,
+      description: 'Used for important notifications.'.tr,
       importance: Importance.high,
     ),
   );
@@ -53,11 +54,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     message.hashCode,
     title,
     body,
-    const NotificationDetails(
+    NotificationDetails(
       android: AndroidNotificationDetails(
         _highImportanceChannelId,
-        'High Importance Notifications',
-        channelDescription: 'Used for important notifications.',
+        'High Importance Notifications'.tr,
+        channelDescription: 'Used for important notifications.'.tr,
         importance: Importance.high,
         priority: Priority.high,
       ),
@@ -179,10 +180,10 @@ class FcmService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(
-      const AndroidNotificationChannel(
+      AndroidNotificationChannel(
         _highImportanceChannelId,
-        'High Importance Notifications',
-        description: 'Used for important notifications.',
+        'High Importance Notifications'.tr,
+        description: 'Used for important notifications.'.tr,
         importance: Importance.high,
       ),
     );
@@ -211,11 +212,11 @@ class FcmService {
       message.hashCode,
       title,
       body,
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
           _highImportanceChannelId,
-          'High Importance Notifications',
-          channelDescription: 'Used for important notifications.',
+          'High Importance Notifications'.tr,
+          channelDescription: 'Used for important notifications.'.tr,
           importance: Importance.high,
           priority: Priority.high,
         ),

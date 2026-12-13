@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/network/api_client.dart';
+import 'providers/app_language_provider.dart';
 import 'firebase_options.dart';
 import 'services/fcm_service.dart';
 
@@ -56,6 +57,8 @@ Future<void> main() async {
       }
       return true;
     };
+
+    await loadAppLanguage();
 
     try {
       await ApiClient.init();

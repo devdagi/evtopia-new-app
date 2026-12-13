@@ -1,3 +1,4 @@
+import '../core/i18n/app_strings.dart';
 /// Public dealer / showroom from GET /api/dealers and related endpoints.
 class DealerModel {
   const DealerModel({
@@ -267,14 +268,14 @@ class DealerBranch {
   final Map<String, DealerDayHours> businessHours;
 
   static const dayOrder = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-  static const dayLabels = {
-    'mon': 'Monday',
-    'tue': 'Tuesday',
-    'wed': 'Wednesday',
-    'thu': 'Thursday',
-    'fri': 'Friday',
-    'sat': 'Saturday',
-    'sun': 'Sunday',
+  static Map<String, String> get dayLabels => {
+    'mon': 'Monday'.tr,
+    'tue': 'Tuesday'.tr,
+    'wed': 'Wednesday'.tr,
+    'thu': 'Thursday'.tr,
+    'fri': 'Friday'.tr,
+    'sat': 'Saturday'.tr,
+    'sun': 'Sunday'.tr,
   };
 
   String get todayKey {
@@ -321,12 +322,12 @@ class DealerBranch {
     if (open == null) return null;
     if (open) {
       final close = todayHours?.close;
-      return close != null ? 'Open · closes $close' : 'Open now';
+      return close != null ? 'Open · closes {time}'.trf({'time': close}) : 'Open now'.tr;
     }
     final row = todayHours;
-    if (row?.closed == true) return 'Closed today';
+    if (row?.closed == true) return 'Closed today'.tr;
     final openAt = row?.open;
-    return openAt != null ? 'Closed · opens $openAt' : 'Closed';
+    return openAt != null ? 'Closed · opens {time}'.trf({'time': openAt}) : 'Closed'.tr;
   }
 
   List<({String day, String label, bool closed, String? open, String? close, bool isToday})>

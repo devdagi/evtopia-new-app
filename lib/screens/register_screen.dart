@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
+import '../core/i18n/app_strings.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -66,7 +67,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           name: _nameController.text.trim(),
           phone: phone,
           phoneCode: phoneCode,
-          country: 'Ethiopia',
+          country: 'Ethiopia'.tr,
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
@@ -88,8 +89,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           child: Form(
             key: _formKey,
             child: AuthScaffold(
-              title: 'Create account',
-              subtitle: 'Join Evtopia with your details',
+              title: 'Create account'.tr,
+              subtitle: 'Join Evtopia with your details'.tr,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               children: [
                 if (authState.errorMessage != null) ...[
@@ -101,14 +102,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   textCapitalization: TextCapitalization.words,
                   decoration: AuthUiCommon.inputDecoration(context,
-                    labelText: 'Name',
-                    hintText: 'John Doe',
+                    labelText: 'Name'.tr,
+                    hintText: 'John Doe'.tr,
                     prefixIcon: const Icon(
                       Icons.person_outline,
                       color: AuthUiCommon.primaryGreen,
                     ),
                   ),
-                  validator: (v) => Validation.required(v, 'Name'),
+                  validator: (v) => Validation.required(v, 'Name'.tr),
                   enabled: !authState.isLoading,
                 ),
                 const SizedBox(height: 16),
@@ -123,7 +124,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         textInputAction: TextInputAction.next,
                         textAlign: TextAlign.center,
                         decoration: AuthUiCommon.inputDecoration(context,
-                          labelText: 'Code',
+                          labelText: 'Code'.tr,
                           hintText: '+251',
                         ),
                         enabled: !authState.isLoading,
@@ -136,7 +137,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
                         decoration: AuthUiCommon.inputDecoration(context,
-                          labelText: 'Phone',
+                          labelText: 'Phone'.tr,
                           hintText: '912345678',
                           prefixIcon: const Icon(
                             Icons.phone_outlined,
@@ -155,7 +156,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration: AuthUiCommon.inputDecoration(context,
-                    labelText: 'Email',
+                    labelText: 'Email'.tr,
                     hintText: 'user@example.com',
                     prefixIcon: const Icon(
                       Icons.email_outlined,
@@ -172,8 +173,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
                   decoration: AuthUiCommon.inputDecoration(context,
-                    labelText: 'Password',
-                    hintText: '8+ chars, letter, number, symbol',
+                    labelText: 'Password'.tr,
+                    hintText: '8+ chars, letter, number, symbol'.tr,
                     prefixIcon: const Icon(
                       Icons.lock_outline,
                       color: AuthUiCommon.primaryGreen,
@@ -206,8 +207,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text(
-                          'Create account',
+                      : Text(
+                          'Create account'.tr,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -219,7 +220,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'Already have an account? ',
+                      'Already have an account? '.tr,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.black54,
                         fontWeight: FontWeight.w500,
@@ -239,7 +240,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         foregroundColor: AuthUiCommon.primaryGreen,
                         textStyle: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      child: const Text('Sign in'),
+                      child: Text('Sign in'.tr),
                     ),
                   ],
                 ),

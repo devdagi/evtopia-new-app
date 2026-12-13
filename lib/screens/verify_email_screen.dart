@@ -6,6 +6,7 @@ import '../utils/otp_verify_cooldown.dart';
 import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/modern_background.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Verify email via OTP. Opened from profile ("Verify my email").
 class VerifyEmailScreen extends ConsumerStatefulWidget {
@@ -63,8 +64,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     if (email == null || email.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Email not found. Please log in again.'),
+          SnackBar(
+            content: Text('Email not found. Please log in again.'.tr),
             backgroundColor: Colors.orange,
           ),
         );
@@ -88,7 +89,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Email verified. You can now log in.'),
+              content: Text('Email verified. You can now log in.'.tr),
               backgroundColor: AuthUiCommon.primaryGreen,
             ),
           );
@@ -98,7 +99,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Email verified. Welcome!'),
+              content: Text('Email verified. Welcome!'.tr),
               backgroundColor: AuthUiCommon.primaryGreen,
             ),
           );
@@ -107,7 +108,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       }
     } else {
       _verifyCooldownController.start(result.retryAfterSeconds ?? 10);
-      setState(() => _errorMessage = result.errorMessage ?? 'Verification failed.');
+      setState(() => _errorMessage = result.errorMessage ?? 'Verification failed.'.tr);
     }
   }
 
@@ -127,7 +128,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('OTP sent. Check your email.'),
+          content: Text('OTP sent. Check your email.'.tr),
           backgroundColor: AuthUiCommon.primaryGreen,
         ),
       );
@@ -144,7 +145,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Verify Email'),
+        title: Text('Verify Email'.tr),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.of(context).pop(),
@@ -154,8 +155,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         child: Form(
           key: _formKey,
           child: AuthScaffold(
-            title: 'Verify Email',
-            subtitle: 'We sent a verification code to $email. Enter it below.',
+            title: 'Verify Email'.tr,
+            subtitle: 'We sent a verification code to {email}. Enter it below.'.trf({'email': email}),
             children: [
               if (_errorMessage != null) ...[
                 AuthErrorBanner(message: _errorMessage!),
@@ -168,8 +169,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 maxLength: 6,
                 onFieldSubmitted: (_) => _submit(),
                 decoration: AuthUiCommon.inputDecoration(context,
-                  labelText: 'Verification code',
-                  hintText: '6-digit code',
+                  labelText: 'Verification code'.tr,
+                  hintText: '6-digit code'.tr,
                   counterText: '',
                   prefixIcon: const Icon(
                     Icons.pin_outlined,
@@ -188,7 +189,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               if (_verifyCooldown > 0) ...[
                 const SizedBox(height: 12),
                 Text(
-                  'Wait ${_verifyCooldown}s before trying again',
+                  'Wait {n}s before trying again'.trf({'n': _verifyCooldown}),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.error,
                     fontWeight: FontWeight.w600,
@@ -209,7 +210,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Verify Account'),
+                    : Text('Verify Account'.tr),
               ),
               const SizedBox(height: 8),
               TextButton(

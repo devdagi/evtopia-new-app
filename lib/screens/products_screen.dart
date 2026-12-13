@@ -17,6 +17,7 @@ import '../widgets/dealer_badge.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
+import '../core/i18n/app_strings.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
 // Modern marketplace look: soft grey page, white cards, one green accent.
@@ -128,12 +129,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     'Mercedes',
   ];
 
-  static const _sortOptions = [
-    _SortOption('Newest', Icons.auto_awesome_rounded, sortBy: 'newest', sortType: null),
-    _SortOption('Popular', Icons.local_fire_department_rounded, sortBy: null, sortType: 'popular_products'),
-    _SortOption('Most liked', Icons.favorite_rounded, sortBy: 'most_liked', sortType: null),
-    _SortOption('Price: low to high', Icons.trending_up_rounded, sortBy: 'low_to_high', sortType: null),
-    _SortOption('Price: high to low', Icons.trending_down_rounded, sortBy: 'heigh_to_low', sortType: null),
+  static List<_SortOption> get _sortOptions => [
+    _SortOption('Newest'.tr, Icons.auto_awesome_rounded, sortBy: 'newest', sortType: null),
+    _SortOption('Popular'.tr, Icons.local_fire_department_rounded, sortBy: null, sortType: 'popular_products'),
+    _SortOption('Most liked'.tr, Icons.favorite_rounded, sortBy: 'most_liked', sortType: null),
+    _SortOption('Price: low to high'.tr, Icons.trending_up_rounded, sortBy: 'low_to_high', sortType: null),
+    _SortOption('Price: high to low'.tr, Icons.trending_down_rounded, sortBy: 'heigh_to_low', sortType: null),
   ];
 
   @override
@@ -289,7 +290,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   Future<void> _toggleFavorite(ProductModel product) async {
     if (!ref.read(authProvider).isAuthenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Login to save EV's")),
+        SnackBar(content: Text("Login to save EV's".tr)),
       );
       return;
     }
@@ -468,7 +469,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             padding: const EdgeInsets.only(bottom: 84),
             child: FloatingActionButton.small(
               heroTag: 'evs-top',
-              tooltip: 'Back to top',
+              tooltip: 'Back to top'.tr,
               onPressed: _scrollToTop,
               backgroundColor: t.card,
               foregroundColor: t.ink,
@@ -503,7 +504,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Explore EVs',
+                              'Explore EVs'.tr,
                               style: TextStyle(
                                 color: t.ink,
                                 fontSize: 28,
@@ -514,7 +515,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              _total > 0 ? '$_total electric cars to explore' : 'Discover and compare electric cars',
+                              _total > 0 ? '{n} electric cars to explore'.trf({'n': _total}) : 'Discover and compare electric cars'.tr,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: t.muted, fontSize: 13.5),
@@ -527,7 +528,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                         final count = ref.watch(notificationProvider).unreadCount;
                         return _OutlineCircleButton(
                           icon: Icons.notifications_none_rounded,
-                          tooltip: 'Notifications',
+                          tooltip: 'Notifications'.tr,
                           badge: count,
                           onTap: () => Navigator.of(context).pushNamed('/notifications'),
                         );
@@ -585,14 +586,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             if (anyActive) ...[
                               _QuickChip(
                                 icon: Icons.close_rounded,
-                                label: 'Clear',
+                                label: 'Clear'.tr,
                                 onTap: _resetAll,
                               ),
                               const SizedBox(width: 8),
                             ],
                             _QuickChip(
                               icon: Icons.directions_car_filled_outlined,
-                              label: _selectedBrand ?? 'Brand',
+                              label: _selectedBrand ?? 'Brand'.tr,
                               active: _selectedBrand != null,
                               dropdown: true,
                               onTap: _showBrandSheet,
@@ -600,7 +601,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             const SizedBox(width: 8),
                             _QuickChip(
                               icon: Icons.payments_outlined,
-                              label: _hasActiveFilters ? _priceLabel() : 'Price',
+                              label: _hasActiveFilters ? _priceLabel() : 'Price'.tr,
                               active: _hasActiveFilters,
                               dropdown: true,
                               onTap: _showFilter,
@@ -608,7 +609,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             const SizedBox(width: 8),
                             _QuickChip(
                               icon: Icons.swap_vert_rounded,
-                              label: _activeSort?.label ?? 'Sort',
+                              label: _activeSort?.label ?? 'Sort'.tr,
                               active: _activeSort != null,
                               dropdown: true,
                               onTap: _showSort,
@@ -624,7 +625,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               // ── Default view: brands + popular carousel ──
               if (defaultView) ...[
                 SliverToBoxAdapter(
-                  child: _SectionTitle(title: 'Top brands', action: 'See all', onAction: _showBrandSheet),
+                  child: _SectionTitle(title: 'Top brands'.tr, action: 'See all'.tr, onAction: _showBrandSheet),
                 ),
                 SliverToBoxAdapter(
                   child: SizedBox(
@@ -647,7 +648,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                   ),
                 ),
                 if (_popular.isNotEmpty) ...[
-                  const SliverToBoxAdapter(child: _SectionTitle(title: 'Popular right now')),
+                  SliverToBoxAdapter(child: _SectionTitle(title: 'Popular right now'.tr)),
                   SliverToBoxAdapter(
                     child: SizedBox(
                       height: 238,
@@ -682,7 +683,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              defaultView ? 'All EVs' : 'Results',
+                              defaultView ? 'All EVs'.tr : 'Results'.tr,
                               style: TextStyle(color: t.ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                             ),
                             const SizedBox(height: 2),
@@ -690,8 +691,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                               showSkeleton
                                   ? 'Loading…'
                                   : (_search.trim().isNotEmpty
-                                      ? '$_total found for "${_search.trim()}"'
-                                      : '$_total ${_total == 1 ? 'car' : 'cars'}'),
+                                      ? '{n} found for "{q}"'.trf({'n': _total, 'q': _search.trim()})
+                                      : (_total == 1 ? '{n} car' : '{n} cars').trf({'n': _total})),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: t.muted, fontSize: 12.5),
@@ -811,8 +812,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final hasMin = _minPrice > 0;
     final hasMax = _maxPrice < 10000000;
     if (hasMin && hasMax) return '${short(_minPrice)} – ${short(_maxPrice)}';
-    if (hasMin) return 'From ${short(_minPrice)}';
-    return 'Under ${short(_maxPrice)}';
+    if (hasMin) return 'From {p}'.trf({'p': short(_minPrice)});
+    return 'Under {p}'.trf({'p': short(_maxPrice)});
   }
 }
 
@@ -885,7 +886,7 @@ class _SearchField extends StatelessWidget {
               cursorColor: t.accent,
               style: TextStyle(color: t.ink, fontSize: 15, fontWeight: FontWeight.w500),
               decoration: InputDecoration(
-                hintText: 'Search brand or model',
+                hintText: 'Search brand or model'.tr,
                 hintStyle: TextStyle(color: t.faint, fontSize: 15),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -901,7 +902,7 @@ class _SearchField extends StatelessWidget {
           ),
           if (controller.text.isNotEmpty)
             IconButton(
-              tooltip: 'Clear search',
+              tooltip: 'Clear search'.tr,
               onPressed: onClear,
               icon: Icon(Icons.cancel_rounded, size: 20, color: t.faint),
             ),
@@ -947,7 +948,7 @@ class _QuickChip extends StatelessWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 150),
                 child: Text(
-                  label,
+                  label.tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -1067,7 +1068,7 @@ class _BrandTile extends StatelessWidget {
             _BrandAvatar(label: label, logoUrl: logoUrl, selected: selected),
             const SizedBox(height: 7),
             Text(
-              label,
+              label.tr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -1112,7 +1113,7 @@ class _BrandSheet extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 18),
-          Text('Choose a brand', style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text('Choose a brand'.tr, style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
           GridView.count(
             crossAxisCount: 4,
@@ -1226,7 +1227,7 @@ class _EvGridCard extends StatelessWidget {
                             child: Text(
                               product.isDealerListing && product.dealerName != null
                                   ? product.dealerName!
-                                  : (product.brand ?? 'Electric vehicle'),
+                                  : (product.brand ?? 'Electric vehicle'.tr),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: t.muted, fontSize: 12),
@@ -1236,14 +1237,14 @@ class _EvGridCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'ETB ${formatPrice(price)}',
+                      '${'ETB'.tr} ${formatPrice(price)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.ink, fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                     ),
                     if (hasDiscount)
                       Text(
-                        'ETB ${formatPrice(product.price)}',
+                        '${'ETB'.tr} ${formatPrice(product.price)}',
                         maxLines: 1,
                         style: TextStyle(color: t.faint, fontSize: 11, decoration: TextDecoration.lineThrough),
                       )
@@ -1310,7 +1311,7 @@ class _PopularCard extends StatelessWidget {
                                 const Icon(Icons.local_fire_department_rounded, size: 13, color: Color(0xFFFFB347)),
                                 const SizedBox(width: 4),
                                 Text(
-                                  '#$rank Popular',
+                                  '#{n} Popular'.trf({'n': rank}),
                                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                                 ),
                               ],
@@ -1339,7 +1340,7 @@ class _PopularCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'ETB ${formatPrice(price)}',
+                              '${'ETB'.tr} ${formatPrice(price)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: t.accent, fontSize: 14.5, fontWeight: FontWeight.w800),
@@ -1463,8 +1464,8 @@ class _LayoutToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          seg(Icons.grid_view_rounded, !wide, false, 'Grid view'),
-          seg(Icons.view_agenda_rounded, wide, true, 'Large view'),
+          seg(Icons.grid_view_rounded, !wide, false, 'Grid view'.tr),
+          seg(Icons.view_agenda_rounded, wide, true, 'Large view'.tr),
         ],
       ),
     );
@@ -1573,11 +1574,11 @@ class _EvWideCard extends StatelessWidget {
 
     String clean(String? v) => v?.trim() ?? '';
     final specs = <_Spec>[
-      if (clean(product.drivingRange).isNotEmpty) _Spec(Icons.route_rounded, 'Range', clean(product.drivingRange)),
-      if (clean(product.batteryCapacity).isNotEmpty) _Spec(Icons.battery_charging_full_rounded, 'Battery', clean(product.batteryCapacity)),
+      if (clean(product.drivingRange).isNotEmpty) _Spec(Icons.route_rounded, 'Range'.tr, clean(product.drivingRange)),
+      if (clean(product.batteryCapacity).isNotEmpty) _Spec(Icons.battery_charging_full_rounded, 'Battery'.tr, clean(product.batteryCapacity)),
       if (clean(product.accelerationTime).isNotEmpty) _Spec(Icons.speed_rounded, '0–100', clean(product.accelerationTime)),
-      if (clean(product.peakPower).isNotEmpty) _Spec(Icons.bolt_rounded, 'Power', clean(product.peakPower)),
-      if (product.year != null) _Spec(Icons.calendar_today_rounded, 'Year', '${product.year}'),
+      if (clean(product.peakPower).isNotEmpty) _Spec(Icons.bolt_rounded, 'Power'.tr, clean(product.peakPower)),
+      if (product.year != null) _Spec(Icons.calendar_today_rounded, 'Year'.tr, '${product.year}'),
     ].take(3).toList();
 
     return GestureDetector(
@@ -1715,7 +1716,7 @@ class _EvWideCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      product.isDealerListing && product.dealerName != null ? 'Sold by ${product.dealerName}' : 'Price',
+                      product.isDealerListing && product.dealerName != null ? 'Sold by {name}'.trf({'name': product.dealerName}) : 'Price'.tr,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.muted, fontSize: 12),
@@ -1727,7 +1728,7 @@ class _EvWideCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            'ETB ${formatPrice(price)}',
+                            '${'ETB'.tr} ${formatPrice(price)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.6),
@@ -1752,7 +1753,7 @@ class _EvWideCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('View', style: TextStyle(color: t.onAccent, fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text('View'.tr, style: TextStyle(color: t.onAccent, fontSize: 14, fontWeight: FontWeight.w700)),
                     const SizedBox(width: 4),
                     Icon(Icons.arrow_forward_rounded, size: 17, color: t.onAccent),
                   ],
@@ -1834,7 +1835,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            "We couldn't find any electric vehicles matching your search or filters.",
+            "We couldn't find any electric vehicles matching your search or filters.".tr,
             textAlign: TextAlign.center,
             style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.4),
           ),
@@ -1848,7 +1849,7 @@ class _EmptyState extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Reset all filters', style: TextStyle(fontWeight: FontWeight.w700)),
+            label: Text('Reset all filters'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -1887,7 +1888,7 @@ class _SortSheet extends StatelessWidget {
           const SizedBox(height: 18),
           Row(
             children: [
-              Text('Sort by', style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text('Sort by'.tr, style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
               const Spacer(),
               if (active != null)
                 TextButton(
@@ -1896,7 +1897,7 @@ class _SortSheet extends StatelessWidget {
                     onSelect(null);
                   },
                   style: TextButton.styleFrom(foregroundColor: t.accent),
-                  child: const Text('Clear', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text('Clear'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
             ],
           ),
@@ -1987,7 +1988,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   InputDecoration _field(_Tone t, String label, String hint) => InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixText: 'ETB ',
+        prefixText: 'ETB '.tr,
         filled: true,
         fillColor: t.stage,
         labelStyle: TextStyle(color: t.muted),
@@ -2003,11 +2004,11 @@ class _FilterSheetState extends State<_FilterSheet> {
   @override
   Widget build(BuildContext context) {
     final t = _Tone(context);
-    const presets = <(String, double, double)>[
-      ('Under 2M', 0.0, 2000000.0),
+    final presets = <(String, double, double)>[
+      ('Under 2M'.tr, 0.0, 2000000.0),
       ('2M – 5M', 2000000.0, 5000000.0),
       ('5M – 8M', 5000000.0, 8000000.0),
-      ('Over 8M', 8000000.0, 10000000.0),
+      ('Over 8M'.tr, 8000000.0, 10000000.0),
     ];
 
     return Container(
@@ -2030,7 +2031,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           const SizedBox(height: 18),
           Row(
             children: [
-              Text('Filters', style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text('Filters'.tr, style: TextStyle(color: t.ink, fontSize: 20, fontWeight: FontWeight.w800)),
               const Spacer(),
               TextButton(
                 onPressed: () {
@@ -2038,12 +2039,12 @@ class _FilterSheetState extends State<_FilterSheet> {
                   widget.onReset();
                 },
                 style: TextButton.styleFrom(foregroundColor: t.accent),
-                child: const Text('Reset', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: Text('Reset'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Text('Price range (ETB)', style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+          Text('Price range (ETB)'.tr, style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           GridView.count(
             crossAxisCount: 2,
@@ -2070,7 +2071,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   keyboardType: TextInputType.number,
                   onChanged: (_) => setState(() {}),
                   style: TextStyle(color: t.ink, fontWeight: FontWeight.w600),
-                  decoration: _field(t, 'Min price', '0'),
+                  decoration: _field(t, 'Min price'.tr, '0'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -2080,7 +2081,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   keyboardType: TextInputType.number,
                   onChanged: (_) => setState(() {}),
                   style: TextStyle(color: t.ink, fontWeight: FontWeight.w600),
-                  decoration: _field(t, 'Max price', 'Any'),
+                  decoration: _field(t, 'Max price'.tr, 'Any'.tr),
                 ),
               ),
             ],
@@ -2100,7 +2101,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 foregroundColor: t.onControl,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               ),
-              child: const Text('Show results', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+              child: Text('Show results'.tr, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
             ),
           ),
         ],

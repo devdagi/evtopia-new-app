@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/theme_provider.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Profile tile to switch between light, dark, and system theme.
 class ThemeModeTile extends ConsumerWidget {
@@ -41,7 +42,7 @@ class ThemeModeTile extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Appearance',
+                      'Appearance'.tr,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -102,7 +103,7 @@ void showThemePickerSheet(BuildContext context, WidgetRef ref) {
               ),
               const SizedBox(height: 16),
               Text(
-                'Choose theme',
+                'Choose theme'.tr,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

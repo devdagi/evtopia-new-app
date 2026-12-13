@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/force_refresh.dart';
 import '../widgets/skeleton_loader.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Notifications list: pull to refresh, mark as read on tap, mark all read, delete.
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -42,15 +43,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Notifications')),
-        body: const Center(child: Text('Please log in to see notifications.')),
+        appBar: AppBar(title: Text('Notifications'.tr)),
+        body: Center(child: Text('Please log in to see notifications.'.tr)),
       );
     }
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text('Notifications'.tr),
         actions: [
           if (notifState.unreadCount > 0)
             TextButton(
@@ -59,7 +60,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     .read(notificationProvider.notifier)
                     .markAllAsRead(user.id);
               },
-              child: const Text('Mark all read'),
+              child: Text('Mark all read'.tr),
             ),
         ],
       ),
@@ -78,7 +79,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       const SizedBox(height: 16),
                       FilledButton(
                         onPressed: _load,
-                        child: const Text('Retry'),
+                        child: Text('Retry'.tr),
                       ),
                     ],
                   ),
@@ -95,7 +96,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'No notifications yet',
+                            'No notifications yet'.tr,
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

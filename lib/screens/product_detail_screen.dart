@@ -17,6 +17,7 @@ import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Product detail screen (from old app: floating app bar, image gallery, description card, specs, share, contact).
 class ProductDetailScreen extends ConsumerStatefulWidget {
@@ -65,7 +66,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     Icon(Icons.error_outline, size: 48, color: colorScheme.error),
                     const SizedBox(height: 16),
                     Text(
-                      'Product not found',
+                      'Product not found'.tr,
                       style: theme.textTheme.bodyLarge,
                       textAlign: TextAlign.center,
                     ),
@@ -75,11 +76,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         await ForceRefresh.clearImageCaches();
                         ref.invalidate(productDetailProvider(widget.productId));
                       },
-                      child: const Text('Retry'),
+                      child: Text('Retry'.tr),
                     ),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Back'),
+                      child: Text('Back'.tr),
                     ),
                   ],
                 ),
@@ -181,7 +182,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 Icon(Icons.error_outline, size: 48, color: colorScheme.error),
                 const SizedBox(height: 16),
                 Text(
-                  'Failed to load product',
+                  'Failed to load product'.tr,
                   style: theme.textTheme.bodyLarge,
                   textAlign: TextAlign.center,
                 ),
@@ -191,11 +192,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     await ForceRefresh.clearImageCaches();
                     ref.invalidate(productDetailProvider(widget.productId));
                   },
-                  child: const Text('Retry'),
+                  child: Text('Retry'.tr),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Back'),
+                  child: Text('Back'.tr),
                 ),
               ],
             ),
@@ -237,7 +238,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'Share Listing',
+              'Share Listing'.tr,
               style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.5,
@@ -269,7 +270,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                       await Clipboard.setData(ClipboardData(text: shareLink));
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(content: Text('Link copied to clipboard')),
+                          SnackBar(content: Text('Link copied to clipboard'.tr)),
                         );
                       }
                     },
@@ -284,7 +285,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             ),
             const SizedBox(height: 28),
             Text(
-              'SHARE VIA',
+              'SHARE VIA'.tr,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
@@ -307,7 +308,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   },
                 ),
                 _ShareOption(
-                  label: 'Email',
+                  label: 'Email'.tr,
                   icon: const Icon(Icons.alternate_email_rounded, size: 28, color: _primaryGreen),
                   onTap: () {
                     launchAllowedUrl(
@@ -362,7 +363,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'Contact Seller',
+              'Contact Seller'.tr,
               style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.5,
@@ -393,7 +394,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     ),
                     child: const Icon(Icons.phone_iphone_rounded, color: _primaryGreen),
                   ),
-                  title: const Text('Call Seller', style: TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text('Call Seller'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(product.sellerPhone!),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                   onTap: () {
@@ -417,7 +418,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     ),
                     child: const Icon(Icons.mail_outline_rounded, color: _primaryGreen),
                   ),
-                  title: const Text('Email Seller', style: TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text('Email Seller'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(product.sellerEmail!),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                   onTap: () {
@@ -1071,7 +1072,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Price',
+                      'Price'.tr,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -1112,7 +1113,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                     children: [
                       const SizedBox(height: 15),
                       Text(
-                        'Original: ETB ${p.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}',
+                        '${'Original:'.tr} ${'ETB'.tr} ${p.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           decoration: TextDecoration.lineThrough,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -1134,13 +1135,13 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Overview',
+                  'Overview'.tr,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 AnimatedCrossFade(
                   firstChild: Text(
-                    shortDesc.isEmpty ? 'No description available for this electric vehicle.' : shortDesc,
+                    shortDesc.isEmpty ? 'No description available for this electric vehicle.'.tr : shortDesc,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.6,
@@ -1149,7 +1150,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   secondChild: Text(
-                    shortDesc.isEmpty ? 'No description available for this electric vehicle.' : shortDesc,
+                    shortDesc.isEmpty ? 'No description available for this electric vehicle.'.tr : shortDesc,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.6,
@@ -1164,7 +1165,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        _expanded ? 'Show Less' : 'Read More',
+                        _expanded ? 'Show Less'.tr : 'Read More'.tr,
                         style: TextStyle(
                           color: _primaryGreen,
                           fontWeight: FontWeight.bold,
@@ -1181,7 +1182,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                       child: OutlinedButton.icon(
                         onPressed: widget.onShare,
                         icon: const Icon(Icons.ios_share_rounded, size: 18),
-                        label: const Text('SHARE'),
+                        label: Text('SHARE'.tr),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _primaryGreen,
                           side: BorderSide(color: _primaryGreen.withValues(alpha: 0.5)),
@@ -1209,7 +1210,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard> {
                           child: FilledButton.icon(
                             onPressed: widget.onGetInTouch,
                             icon: const Icon(Icons.chat_bubble_rounded, size: 18),
-                            label: const Text('CONTACT SELLER'),
+                            label: Text('CONTACT SELLER'.tr),
                             style: FilledButton.styleFrom(
                               backgroundColor: _primaryGreen,
                               foregroundColor: Colors.white,
@@ -1272,7 +1273,7 @@ class _SpecsCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                'Specifications',
+                'Specifications'.tr,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.2,
@@ -1292,25 +1293,25 @@ class _SpecsCard extends StatelessWidget {
               if (product.drivingRange != null && product.drivingRange!.isNotEmpty)
                 _SpecChip(
                   icon: Icons.electric_car_rounded,
-                  label: 'Range',
+                  label: 'Range'.tr,
                   value: '${product.drivingRange} km',
                 ),
               if (product.batteryCapacity != null && product.batteryCapacity!.isNotEmpty)
                 _SpecChip(
                   icon: Icons.battery_saver_rounded,
-                  label: 'Battery',
+                  label: 'Battery'.tr,
                   value: '${product.batteryCapacity} kWh',
                 ),
               if (product.peakPower != null && product.peakPower!.isNotEmpty)
                 _SpecChip(
                   icon: Icons.bolt_rounded,
-                  label: 'Power',
+                  label: 'Power'.tr,
                   value: '${product.peakPower} kW',
                 ),
               if (product.year != null)
                 _SpecChip(
                   icon: Icons.event_available_rounded,
-                  label: 'Year',
+                  label: 'Year'.tr,
                   value: product.year.toString(),
                 ),
             ],
@@ -1411,7 +1412,7 @@ class _ProductDetailsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Product Details',
+            'Product Details'.tr,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w900,
               fontSize: 18,
@@ -1452,7 +1453,7 @@ class _SimilarProductsSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Text(
-            'Similar Products',
+            'Similar Products'.tr,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w900,
               letterSpacing: -0.2,
@@ -1612,7 +1613,7 @@ class _SimilarProductCard extends StatelessWidget {
                   if (showDiscount) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'ETB ${product.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}',
+                      '${'ETB'.tr} ${product.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         decoration: TextDecoration.lineThrough,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -1668,7 +1669,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
     final auth = ref.read(authProvider);
     if (!auth.isAuthenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Login to like this EV'), behavior: SnackBarBehavior.floating),
+        SnackBar(content: Text('Login to like this EV'.tr), behavior: SnackBarBehavior.floating),
       );
       return;
     }
@@ -1743,7 +1744,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                 return OutlinedButton.icon(
                   onPressed: () => _showContactSheet(context, phone: phone, email: email, contact: contact, isSeller: hasSellerContact),
                   icon: const Icon(Icons.contact_phone_rounded, size: 22),
-                  label: Text(hasSellerContact ? 'Contact Seller' : 'Contact Us'),
+                  label: Text(hasSellerContact ? 'Contact Seller'.tr : 'Contact Us'.tr),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _primaryGreen,
                     side: const BorderSide(color: _primaryGreen),
@@ -1756,7 +1757,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
               error: (_, __) => OutlinedButton.icon(
                 onPressed: () => _showContactSheet(context, phone: product.sellerPhone ?? '', email: product.sellerEmail ?? '', contact: null, isSeller: product.sellerPhone != null),
                 icon: const Icon(Icons.contact_phone_rounded, size: 22),
-                label: const Text('Contact Seller'),
+                label: Text('Contact Seller'.tr),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _primaryGreen,
                   side: const BorderSide(color: _primaryGreen),
@@ -1805,7 +1806,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                 ),
               ),
               Text(
-                'Get in Touch',
+                'Get in Touch'.tr,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.5,
@@ -1813,7 +1814,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
               ),
               const SizedBox(height: 8),
               Text(
-                isSeller ? 'Contact the seller for this product.' : 'Our team is here to help you with your inquiry.',
+                isSeller ? 'Contact the seller for this product.'.tr : 'Our team is here to help you with your inquiry.'.tr,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -1836,7 +1837,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                       ),
                       child: const Icon(Icons.phone_rounded, color: _primaryGreen),
                     ),
-                    title: const Text('Phone', style: TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text('Phone'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(phone),
                     trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                     onTap: () async {
@@ -1861,7 +1862,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                       ),
                       child: const Icon(Icons.email_rounded, color: _primaryGreen),
                     ),
-                    title: const Text('Email', style: TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text('Email'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(email),
                     trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                     onTap: () async {
@@ -1873,7 +1874,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                 ),
               if (contact?.data.socialLinks.isNotEmpty == true) ...[
                 Text(
-                  'SOCIAL CHANNELS',
+                  'SOCIAL CHANNELS'.tr,
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
@@ -1925,7 +1926,7 @@ class _ContactBottomBarState extends ConsumerState<_ContactBottomBar> {
                   ),
                   textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1),
                 ),
-                child: const Text('DISMISS'),
+                child: Text('DISMISS'.tr),
               ),
             ],
           ),

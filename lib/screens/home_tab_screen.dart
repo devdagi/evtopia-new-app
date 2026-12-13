@@ -21,6 +21,7 @@ import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
 import 'dealers_screen.dart';
 import 'service_detail_screen.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Home tab content: Banner, Quick Actions, Latest Products, Top Liked EVs, Our Service, Blog.
 class HomeTabScreen extends ConsumerStatefulWidget {
@@ -83,12 +84,12 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Failed to load Home data',
+                  'Failed to load Home data'.tr,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Please check your network connection and try again.',
+                  'Please check your network connection and try again.'.tr,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
@@ -103,7 +104,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Try Again'),
+                  label: Text('Try Again'.tr),
                 ),
               ],
             ),
@@ -122,7 +123,7 @@ class _Content extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (data == null) {
-      return const Center(child: Text('No data available'));
+      return Center(child: Text('No data available'.tr));
     }
     final d = data!;
     final theme = Theme.of(context);
@@ -225,7 +226,7 @@ class _Content extends ConsumerWidget {
                                     color: colorScheme.onSurface,
                                     size: 22,
                                   ),
-                                  tooltip: 'Notifications',
+                                  tooltip: 'Notifications'.tr,
                                 ),
                               ),
                             );
@@ -243,7 +244,7 @@ class _Content extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                user != null ? 'Welcome back, ${user.name.split(' ').first} 👋' : 'Welcome to Evtopia 👋',
+                                user != null ? 'Welcome back, {name} 👋'.trf({'name': user.name.split(' ').first}) : 'Welcome to Evtopia 👋'.tr,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: colorScheme.onSurface,
@@ -251,7 +252,7 @@ class _Content extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Explore smart electric mobility',
+                                'Explore smart electric mobility'.tr,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -280,7 +281,7 @@ class _Content extends ConsumerWidget {
               children: [
                 _QuickActionButton(
                   icon: Icons.garage_outlined,
-                  label: 'My EV',
+                  label: 'My EV'.tr,
                   onTap: () {
                     if (!requireAuth(
                       context,
@@ -294,19 +295,19 @@ class _Content extends ConsumerWidget {
                 ),
                 _QuickActionButton(
                   icon: Icons.storefront_outlined,
-                  label: 'Showrooms',
+                  label: 'Showrooms'.tr,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const DealersScreen()),
                   ),
                 ),
                 _QuickActionButton(
                   icon: Icons.handyman_outlined,
-                  label: 'Services',
+                  label: 'Services'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/our-service'),
                 ),
                 _QuickActionButton(
                   icon: Icons.favorite_outline,
-                  label: 'Favorites',
+                  label: 'Favorites'.tr,
                   onTap: () {
                     if (!requireAuth(
                       context,
@@ -320,7 +321,7 @@ class _Content extends ConsumerWidget {
                 ),
                 _QuickActionButton(
                   icon: Icons.auto_stories_outlined,
-                  label: 'Insights',
+                  label: 'Insights'.tr,
                   onTap: () => mainTabRequestNotifier.value = 2,
                 ),
               ],
@@ -338,8 +339,8 @@ class _Content extends ConsumerWidget {
         if (d.popularProducts.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: _SectionHeader(
-              title: 'Most Viewed EVs',
-              subtitle: 'Trending based on customer views',
+              title: 'Most Viewed EVs'.tr,
+              subtitle: 'Trending based on customer views'.tr,
               icon: Icons.local_fire_department_rounded,
               onActionTap: () {
                 productSortTypeNotifier.value = 'popular_products';
@@ -374,17 +375,17 @@ class _Content extends ConsumerWidget {
         // Our services
         SliverToBoxAdapter(
           child: _SectionHeader(
-            title: 'Our Services',
-            subtitle: 'Professional EV maintenance & quick assistance',
+            title: 'Our Services'.tr,
+            subtitle: 'Professional EV maintenance & quick assistance'.tr,
             icon: Icons.handyman_rounded,
             onActionTap: () => Navigator.of(context).pushNamed('/our-service'),
           ),
         ),
         if (d.popularServices.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('No services available')),
+              child: Center(child: Text('No services available'.tr)),
             ),
           )
         else
@@ -413,8 +414,8 @@ class _Content extends ConsumerWidget {
         // Recently added EVs
         SliverToBoxAdapter(
           child: _SectionHeader(
-            title: 'Recently Added EVs',
-            subtitle: 'Explore the latest electric listings',
+            title: 'Recently Added EVs'.tr,
+            subtitle: 'Explore the latest electric listings'.tr,
             icon: Icons.fiber_new_rounded,
             onActionTap: () {
               productSortByNotifier.value = 'newest';
@@ -427,17 +428,17 @@ class _Content extends ConsumerWidget {
         // Knowledge & insights
         SliverToBoxAdapter(
           child: _SectionHeader(
-            title: 'Knowledge & Insights',
-            subtitle: 'Guides, EV news & technology stories',
+            title: 'Knowledge & Insights'.tr,
+            subtitle: 'Guides, EV news & technology stories'.tr,
             icon: Icons.auto_stories_rounded,
             onActionTap: () => mainTabRequestNotifier.value = 2,
           ),
         ),
         if (d.posts.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('No blog articles available')),
+              child: Center(child: Text('No blog articles available'.tr)),
             ),
           )
         else
@@ -566,7 +567,7 @@ class _BannerSectionState extends State<_BannerSection> {
                           child: url.isEmpty
                               ? Container(
                                   color: theme.colorScheme.surfaceContainerHighest,
-                                  child: Center(child: Text(b.title ?? 'Banner')),
+                                  child: Center(child: Text(b.title ?? 'Banner'.tr)),
                                 )
                               : LayoutBuilder(
                                   builder: (_, c) => OptimizedNetworkImage(
@@ -575,7 +576,7 @@ class _BannerSectionState extends State<_BannerSection> {
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => Container(
                                       color: theme.colorScheme.surfaceContainerHighest,
-                                      child: Center(child: Text(b.title ?? 'Banner')),
+                                      child: Center(child: Text(b.title ?? 'Banner'.tr)),
                                     ),
                                   ),
                                 ),
@@ -621,8 +622,8 @@ class _BannerSectionState extends State<_BannerSection> {
                                     color: const Color(0xFF2E7D32),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
-                                  child: const Text(
-                                    'Explore Now',
+                                  child: Text(
+                                    'Explore Now'.tr,
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 11,
@@ -764,10 +765,10 @@ class _SectionHeader extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('See all', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  Text('See all'.tr, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                   SizedBox(width: 2),
                   Icon(Icons.chevron_right_rounded, size: 18),
                 ],
@@ -783,7 +784,7 @@ class _SectionHeader extends StatelessWidget {
 
 String _priceOf(ProductModel p) {
   final hasDiscount = p.discountPrice != null && p.discountPrice! > 0;
-  return 'ETB ${formatPrice(hasDiscount ? p.discountPrice! : p.price)}';
+  return '${'ETB'.tr} ${formatPrice(hasDiscount ? p.discountPrice! : p.price)}';
 }
 
 String _compactCount(int n) => n > 999 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
@@ -889,7 +890,7 @@ class _CarCard extends StatelessWidget {
       infoText = '${product.year}';
     } else {
       infoIcon = Icons.visibility_outlined;
-      infoText = '${_compactCount(views)} views';
+      infoText = '{n} views'.trf({'n': _compactCount(views)});
     }
 
     return _CardShell(
@@ -1016,8 +1017,8 @@ class _TopLikedSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(topLikedProductsProvider);
     final header = _SectionHeader(
-      title: 'Community Favorites',
-      subtitle: 'Most liked EVs by the community',
+      title: 'Community Favorites'.tr,
+      subtitle: 'Most liked EVs by the community'.tr,
       icon: Icons.favorite_rounded,
       onActionTap: () {
         productSortByNotifier.value = 'most_liked';
@@ -1255,7 +1256,7 @@ class _ServiceCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        (service.shortDescription ?? '').isNotEmpty ? service.shortDescription! : 'Request service',
+                        (service.shortDescription ?? '').isNotEmpty ? service.shortDescription! : 'Request service'.tr,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: t.muted, fontSize: 11.5),
@@ -1392,7 +1393,7 @@ class _RecentCard extends StatelessWidget {
                   if (product.isDealerListing && product.dealerName != null) ...[
                     const SizedBox(height: 3),
                     Text(
-                      'Sold by ${product.dealerName}',
+                      'Sold by {name}'.trf({'name': product.dealerName}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.muted, fontSize: 11),
@@ -1407,7 +1408,7 @@ class _RecentCard extends StatelessWidget {
                   ),
                   if (showDiscount)
                     Text(
-                      'ETB ${formatPrice(product.price)}',
+                      '${'ETB'.tr} ${formatPrice(product.price)}',
                       maxLines: 1,
                       style: TextStyle(color: t.faint, fontSize: 10.5, decoration: TextDecoration.lineThrough),
                     ),
@@ -1435,7 +1436,7 @@ class _ProductsEmpty extends StatelessWidget {
           children: [
             Icon(Icons.electric_car_rounded, size: 36, color: t.faint),
             const SizedBox(height: 8),
-            Text('No EVs listed right now', style: TextStyle(color: t.muted)),
+            Text('No EVs listed right now'.tr, style: TextStyle(color: t.muted)),
           ],
         ),
       ),
@@ -1463,7 +1464,7 @@ class _ProductsError extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Retry'),
+              label: Text('Retry'.tr),
               style: FilledButton.styleFrom(
                 backgroundColor: t.accent,
                 foregroundColor: t.onAccent,
@@ -1525,7 +1526,7 @@ class _InsightsBlockState extends State<_InsightsBlock> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                _InsightChip(label: 'All', selected: _category == null, onTap: () => setState(() => _category = null)),
+                _InsightChip(label: 'All'.tr, selected: _category == null, onTap: () => setState(() => _category = null)),
                 for (final c in cats)
                   _InsightChip(
                     label: c,
@@ -1555,7 +1556,7 @@ class _InsightsBlockState extends State<_InsightsBlock> {
         if (visible.isEmpty)
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Center(child: Text('No articles in this category yet', style: TextStyle(color: t.muted))),
+            child: Center(child: Text('No articles in this category yet'.tr, style: TextStyle(color: t.muted))),
           ),
       ],
     );
@@ -1623,7 +1624,7 @@ class _ArticleCard extends StatelessWidget {
     final minutes = _readMinutes;
     final meta = [
       if ((post.createdAt ?? '').isNotEmpty) post.createdAt!,
-      if (minutes != null) '$minutes min read',
+      if (minutes != null) '{n} min read'.trf({'n': minutes}),
     ].join('  ·  ');
 
     return _CardShell(
@@ -1697,7 +1698,7 @@ class _ArticleCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          meta.isEmpty ? 'Evtopia insights' : meta,
+                          meta.isEmpty ? 'Evtopia insights'.tr : meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: t.faint, fontSize: 11.5, fontWeight: FontWeight.w500),

@@ -16,6 +16,7 @@ import '../utils/image_url.dart';
 import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../core/i18n/app_strings.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
 
@@ -125,7 +126,7 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                         child: Center(
                           child: _GlassButton(
                             icon: Icons.arrow_back_rounded,
-                            tooltip: 'Back',
+                            tooltip: 'Back'.tr,
                             onTap: () => Navigator.of(context).pop(),
                           ),
                         ),
@@ -136,7 +137,7 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                           const Center(child: ArticleLanguageToggle()),
                           const SizedBox(width: 8),
                         ],
-                        _GlassButton(icon: Icons.refresh_rounded, tooltip: 'Refresh', onTap: _reload),
+                        _GlassButton(icon: Icons.refresh_rounded, tooltip: 'Refresh'.tr, onTap: _reload),
                         const SizedBox(width: 12),
                       ],
                       flexibleSpace: FlexibleSpaceBar(
@@ -202,10 +203,10 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                                 Row(children: [
                                   const Icon(Icons.star_rounded, size: 17, color: Color(0xFFF59E0B)),
                                   const SizedBox(width: 4),
-                                  Text(post.language == 'am' ? 'የሚከፈልበት ጽሁፍ' : 'Paid article', style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+                                  Text(post.language == 'am' ? 'የሚከፈልበት ጽሁፍ' : 'Paid article'.tr, style: TextStyle(color: t.muted, fontSize: 13, fontWeight: FontWeight.w600)),
                                   if (!post.locked) ...[
                                     Text('  ·  ', style: TextStyle(color: t.faint, fontSize: 13)),
-                                    Text(post.language == 'am' ? 'ተከፍቷል' : 'Unlocked', style: TextStyle(color: t.accent, fontSize: 13, fontWeight: FontWeight.w600)),
+                                    Text(post.language == 'am' ? 'ተከፍቷል' : 'Unlocked'.tr, style: TextStyle(color: t.accent, fontSize: 13, fontWeight: FontWeight.w600)),
                                   ],
                                 ]).animate().fadeIn(delay: 90.ms),
                                 const SizedBox(height: 8),
@@ -250,14 +251,14 @@ class _BlogDetailScreenState extends ConsumerState<BlogDetailScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'EVTOPIA Knowledge Hub',
+                                          'EVTOPIA Knowledge Hub'.tr,
                                           style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           [
                                             if ((post.createdAt ?? '').isNotEmpty) post.createdAt!,
-                                            if (minutes != null) '$minutes min read',
+                                            if (minutes != null) '{n} min read'.trf({'n': minutes}),
                                           ].join('  ·  '),
                                           style: TextStyle(color: t.muted, fontSize: 12.5),
                                         ),
@@ -379,24 +380,24 @@ class _ArticleBody extends StatelessWidget {
       customStylesBuilder: (element) {
         switch (element.localName) {
           case 'img':
-            return {'display': 'block', 'margin': '1.2em auto', 'max-width': '100%', 'height': 'auto'};
+            return {'display': 'block', 'margin': '1.2em auto'.tr, 'max-width': '100%', 'height': 'auto'};
           case 'a':
             return {'color': t.accentHex, 'text-decoration': 'underline'};
           case 'p':
             return {'margin-bottom': '1.1em'};
           case 'h1':
           case 'h2':
-            return {'font-size': '1.35em', 'font-weight': '800', 'margin': '1.4em 0 0.5em', 'line-height': '1.3'};
+            return {'font-size': '1.35em', 'font-weight': '800', 'margin': '1.4em 0 0.5em'.tr, 'line-height': '1.3'};
           case 'h3':
           case 'h4':
-            return {'font-size': '1.15em', 'font-weight': '800', 'margin': '1.2em 0 0.4em', 'line-height': '1.3'};
+            return {'font-size': '1.15em', 'font-weight': '800', 'margin': '1.2em 0 0.4em'.tr, 'line-height': '1.3'};
           case 'li':
             return {'margin-bottom': '0.45em'};
           case 'blockquote':
             return {
               'border-left': '3px solid ${t.accentHex}',
               'padding-left': '14px',
-              'margin': '1.2em 0',
+              'margin': '1.2em 0'.tr,
               'font-style': 'italic',
             };
           case 'strong':
@@ -589,19 +590,19 @@ class _AttachmentsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('Explore more'),
+        _SectionTitle('Explore more'.tr),
         if (post.pdfs != null)
           ...post.pdfs!.map((pdf) => _AttachmentTile(
                 icon: Icons.picture_as_pdf_rounded,
-                title: pdf.name ?? 'Document',
-                subtitle: pdf.size ?? 'View PDF',
+                title: pdf.name ?? 'Document'.tr,
+                subtitle: pdf.size ?? 'View PDF'.tr,
                 color: const Color(0xFFE5484D),
                 onTap: pdf.url != null ? () => launchAllowedUrl(pdf.url!) : null,
               )),
         if (post.videoLinks != null)
           ...post.videoLinks!.map((url) => _AttachmentTile(
                 icon: Icons.play_circle_fill_rounded,
-                title: 'Watch video',
+                title: 'Watch video'.tr,
                 subtitle: url,
                 color: t.accent,
                 onTap: () => launchAllowedUrl(url),
@@ -691,7 +692,7 @@ class _ImageGallery extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('Gallery'),
+        _SectionTitle('Gallery'.tr),
         SizedBox(
           height: 170,
           child: ListView.separated(
@@ -727,7 +728,7 @@ class _RelatedSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('Related stories'),
+        _SectionTitle('Related stories'.tr),
         SizedBox(
           height: 236,
           child: ListView.separated(
@@ -834,7 +835,7 @@ class _ErrorState extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Article not found or failed to load',
+                'Article not found or failed to load'.tr,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w800),
               ),
@@ -848,12 +849,12 @@ class _ErrorState extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text('Retry'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(foregroundColor: t.muted),
-                child: const Text('Back'),
+                child: Text('Back'.tr),
               ),
             ],
           ),

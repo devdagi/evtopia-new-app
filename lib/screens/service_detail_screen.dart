@@ -12,6 +12,7 @@ import '../utils/safe_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import 'service_request_sheet.dart';
+import '../core/i18n/app_strings.dart';
 
 // ─────────────────────────── Design tokens ───────────────────────────
 // Photo-first detail page: full-bleed gallery, a rounded content panel
@@ -60,8 +61,8 @@ class ServiceDetailScreen extends ConsumerWidget {
           if (service == null) {
             return _StateMessage(
               icon: Icons.search_off_rounded,
-              title: 'Service not found',
-              message: 'This service may have been removed.',
+              title: 'Service not found'.tr,
+              message: 'This service may have been removed.'.tr,
               onRetry: retry,
             );
           }
@@ -107,7 +108,7 @@ class ServiceDetailScreen extends ConsumerWidget {
                   left: 14,
                   child: _GlassButton(
                     icon: Icons.arrow_back_rounded,
-                    tooltip: 'Back',
+                    tooltip: 'Back'.tr,
                     onTap: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -118,8 +119,8 @@ class ServiceDetailScreen extends ConsumerWidget {
         loading: () => const SkeletonServiceDetail(),
         error: (err, _) => _StateMessage(
           icon: Icons.cloud_off_rounded,
-          title: 'Failed to load service',
-          message: 'Please check your connection and try again.',
+          title: 'Failed to load service'.tr,
+          message: 'Please check your connection and try again.'.tr,
           onRetry: retry,
         ),
       ),
@@ -339,7 +340,7 @@ class _HeaderPanel extends StatelessWidget {
           ],
           if (duration.isNotEmpty) ...[
             const SizedBox(height: 18),
-            _InfoTile(icon: Icons.schedule_rounded, label: 'Duration', value: duration),
+            _InfoTile(icon: Icons.schedule_rounded, label: 'Duration'.tr, value: duration),
           ],
         ],
       ),
@@ -426,7 +427,7 @@ class _AboutCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                'About this service',
+                'About this service'.tr,
                 style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2),
               ),
             ],
@@ -463,7 +464,7 @@ class _RelatedServicesSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
           child: Text(
-            'You may also need',
+            'You may also need'.tr,
             style: TextStyle(color: t.text, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
           ),
         ),
@@ -590,7 +591,7 @@ class _RequestServiceBar extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           ),
           icon: const Icon(Icons.build_circle_outlined, size: 22),
-          label: const Text('Request Service', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          label: Text('Request Service'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       ),
     );
@@ -636,12 +637,12 @@ class _StateMessage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: Text('Retry'.tr, style: TextStyle(fontWeight: FontWeight.w700)),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(foregroundColor: t.muted),
-                child: const Text('Back'),
+                child: Text('Back'.tr),
               ),
             ],
           ),

@@ -4,6 +4,7 @@ import '../models/notification_model.dart';
 import 'auth_provider.dart';
 import 'connectivity_provider.dart';
 import '../services/notification_service.dart';
+import '../core/i18n/app_strings.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService(ref.watch(apiClientProvider));
@@ -60,7 +61,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
     if (result == null) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to load notifications',
+        errorMessage: 'Failed to load notifications'.tr,
       );
       return;
     }

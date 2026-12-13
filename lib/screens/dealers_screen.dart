@@ -14,6 +14,7 @@ import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
 import 'dealer_profile_screen.dart';
+import '../core/i18n/app_strings.dart';
 
 const _green = Color(0xFF2E7D32);
 const _emerald = Color(0xFF10B981);
@@ -192,11 +193,11 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
   String _sortLabel(_ShowroomSort sort) {
     switch (sort) {
       case _ShowroomSort.latest:
-        return 'Latest';
+        return 'Latest'.tr;
       case _ShowroomSort.inventory:
-        return 'Most vehicles';
+        return 'Most vehicles'.tr;
       case _ShowroomSort.name:
-        return 'Name A–Z';
+        return 'Name A–Z'.tr;
     }
   }
 
@@ -251,7 +252,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Digital Showroom',
+                                'Digital Showroom'.tr,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 18,
@@ -266,7 +267,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                         IconButton(
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                          tooltip: 'Refresh',
+                          tooltip: 'Refresh'.tr,
                           onPressed: _loading ? null : _refresh,
                           icon: const Icon(Icons.refresh_rounded),
                         ),
@@ -282,7 +283,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                         _onSearchChanged(v);
                       },
                       decoration: InputDecoration(
-                        hintText: 'Search showroom name or city…',
+                        hintText: 'Search showroom name or city…'.tr,
                         prefixIcon: const Icon(Icons.search_rounded, size: 20),
                         suffixIcon: _searchCtrl.text.isNotEmpty
                             ? IconButton(
@@ -311,13 +312,13 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                         scrollDirection: Axis.horizontal,
                         children: [
                           _QuickChip(
-                            label: 'All',
+                            label: 'All'.tr,
                             selected: _filter == _ShowroomFilter.all,
                             onTap: () => _setFilter(_ShowroomFilter.all),
                           ),
                           const Gap(8),
                           _QuickChip(
-                            label: 'Verified Only',
+                            label: 'Verified Only'.tr,
                             icon: Icons.verified_rounded,
                             iconColor: _emerald,
                             selected: _filter == _ShowroomFilter.verified,
@@ -325,7 +326,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                           ),
                           const Gap(8),
                           _QuickChip(
-                            label: 'Official Partners',
+                            label: 'Official Partners'.tr,
                             icon: Icons.workspace_premium_rounded,
                             iconColor: _gold,
                             selected: _filter == _ShowroomFilter.partner,
@@ -381,7 +382,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                                               const Icon(Icons.star_rounded, size: 18, color: _gold),
                                               const Gap(6),
                                               Text(
-                                                'Featured Showrooms',
+                                                'Featured Showrooms'.tr,
                                                 style: theme.textTheme.titleMedium?.copyWith(
                                                   fontWeight: FontWeight.w800,
                                                   letterSpacing: -0.3,
@@ -390,7 +391,7 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                                             ],
                                           ),
                                           Text(
-                                            'Top rated',
+                                            'Top rated'.tr,
                                             style: theme.textTheme.labelSmall?.copyWith(
                                               color: cs.onSurfaceVariant,
                                               fontWeight: FontWeight.w600,
@@ -426,8 +427,8 @@ class _DealersScreenState extends ConsumerState<DealersScreen> {
                                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                                 child: Text(
                                   _search.isEmpty
-                                      ? 'All Showrooms (${_dealers.length} of $_total)'
-                                      : '$_total ${showroomPlural(_total)} found for "${_search.trim()}"',
+                                      ? 'All Showrooms ({n} of {total})'.trf({'n': _dealers.length, 'total': _total})
+                                      : (_total == 1 ? '{n} showroom found for "{q}"' : '{n} showrooms found for "{q}"').trf({'n': _total, 'q': _search.trim()}),
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: cs.onSurfaceVariant,
                                     fontWeight: FontWeight.w700,
@@ -586,8 +587,8 @@ class _FeaturedDealerCard extends StatelessWidget {
                                 color: _gold,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
-                                'PARTNER',
+                              child: Text(
+                                'PARTNER'.tr,
                                 style: TextStyle(
                                   color: Colors.black,
                                   fontWeight: FontWeight.w900,
@@ -665,7 +666,7 @@ class _FeaturedDealerCard extends StatelessWidget {
                       ),
                       const Gap(2),
                       Text(
-                        dealer.location ?? 'Electric Vehicles Dealer',
+                        dealer.location ?? 'Electric Vehicles Dealer'.tr,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -683,7 +684,7 @@ class _FeaturedDealerCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              '${dealer.carsAvailable} Vehicles',
+                              '{n} Vehicles'.trf({'n': dealer.carsAvailable}),
                               style: const TextStyle(
                                 color: _green,
                                 fontWeight: FontWeight.w700,
@@ -809,8 +810,8 @@ class _DealerGridCard extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              child: const Text(
-                                'PARTNER',
+                              child: Text(
+                                'PARTNER'.tr,
                                 style: TextStyle(
                                   color: Colors.black,
                                   fontWeight: FontWeight.w900,
@@ -908,7 +909,7 @@ class _DealerGridCard extends StatelessWidget {
                             child: Text(
                               dealer.location != null && dealer.location!.isNotEmpty
                                   ? dealer.location!
-                                  : 'EV Showroom',
+                                  : 'EV Showroom'.tr,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                                 fontSize: 11,
@@ -937,7 +938,7 @@ class _DealerGridCard extends StatelessWidget {
                                   const Gap(4),
                                   Expanded(
                                     child: Text(
-                                      '${dealer.carsAvailable} EVs in stock',
+                                      '{n} EVs in stock'.trf({'n': dealer.carsAvailable}),
                                       style: theme.textTheme.labelSmall?.copyWith(
                                         color: _green,
                                         fontWeight: FontWeight.w800,
@@ -1090,8 +1091,8 @@ class _DealerListCard extends StatelessWidget {
                               color: _gold.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
-                              'PARTNER',
+                            child: Text(
+                              'PARTNER'.tr,
                               style: TextStyle(
                                 color: _gold,
                                 fontWeight: FontWeight.w900,
@@ -1114,7 +1115,7 @@ class _DealerListCard extends StatelessWidget {
                           child: Text(
                             dealer.location != null && dealer.location!.isNotEmpty
                                 ? dealer.location!
-                                : 'Electric Vehicle Showroom',
+                                : 'Electric Vehicle Showroom'.tr,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                               fontSize: 12,
@@ -1135,7 +1136,7 @@ class _DealerListCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            '${dealer.carsAvailable} vehicles in stock',
+                            '{n} vehicles in stock'.trf({'n': dealer.carsAvailable}),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: _green,
                               fontWeight: FontWeight.w700,
@@ -1155,7 +1156,7 @@ class _DealerListCard extends StatelessWidget {
                 IconButton(
                   onPressed: onCall,
                   icon: const Icon(Icons.phone_rounded, color: _green, size: 20),
-                  tooltip: 'Call showroom',
+                  tooltip: 'Call showroom'.tr,
                 )
               else
                 Icon(
@@ -1344,14 +1345,14 @@ class _EmptyState extends StatelessWidget {
             ),
             const Gap(16),
             Text(
-              'No showrooms found',
+              'No showrooms found'.tr,
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const Gap(8),
             Text(
               hasActiveFilters
-                  ? 'We couldn\'t find any EV showrooms matching your active search or filters.'
-                  : 'New electric vehicle showrooms will appear here soon.',
+                  ? 'We couldn\'t find any EV showrooms matching your active search or filters.'.tr
+                  : 'New electric vehicle showrooms will appear here soon.'.tr,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
@@ -1365,7 +1366,7 @@ class _EmptyState extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 ),
                 icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
-                label: const Text('Clear all filters'),
+                label: Text('Clear all filters'.tr),
               ),
             ],
           ],
@@ -1426,7 +1427,7 @@ class _FilterSortSheetState extends State<_FilterSortSheet> {
               Row(
                 children: [
                   Text(
-                    'Filter & Sort Showrooms',
+                    'Filter & Sort Showrooms'.tr,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.3,
@@ -1436,12 +1437,12 @@ class _FilterSortSheetState extends State<_FilterSortSheet> {
                   if (widget.hasActiveFilters)
                     TextButton(
                       onPressed: () => Navigator.pop(context, const _SheetResult(clear: true)),
-                      child: const Text('Reset', style: TextStyle(color: Colors.redAccent)),
+                      child: Text('Reset'.tr, style: TextStyle(color: Colors.redAccent)),
                     ),
                 ],
               ),
               const Gap(16),
-              Text('Showroom Type', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text('Showroom Type'.tr, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
               const Gap(10),
               Wrap(
                 spacing: 8,
@@ -1461,7 +1462,7 @@ class _FilterSortSheetState extends State<_FilterSortSheet> {
                 ],
               ),
               const Gap(20),
-              Text('Sort By', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text('Sort By'.tr, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
               const Gap(8),
               for (final s in _ShowroomSort.values)
                 ListTile(
@@ -1491,7 +1492,7 @@ class _FilterSortSheetState extends State<_FilterSortSheet> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                child: const Text('Apply Filters', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: Text('Apply Filters'.tr, style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ],
           ),
@@ -1503,22 +1504,22 @@ class _FilterSortSheetState extends State<_FilterSortSheet> {
   String _filterName(_ShowroomFilter f) {
     switch (f) {
       case _ShowroomFilter.all:
-        return 'All Showrooms';
+        return 'All Showrooms'.tr;
       case _ShowroomFilter.verified:
-        return 'Verified Only';
+        return 'Verified Only'.tr;
       case _ShowroomFilter.partner:
-        return 'Official Partners';
+        return 'Official Partners'.tr;
     }
   }
 
   String _sortName(_ShowroomSort s) {
     switch (s) {
       case _ShowroomSort.latest:
-        return 'Latest Listed';
+        return 'Latest Listed'.tr;
       case _ShowroomSort.inventory:
-        return 'Most Vehicles in Stock';
+        return 'Most Vehicles in Stock'.tr;
       case _ShowroomSort.name:
-        return 'Name A–Z';
+        return 'Name A–Z'.tr;
     }
   }
 }

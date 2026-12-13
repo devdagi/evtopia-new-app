@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../core/i18n/app_strings.dart';
 
 class ApiErrorDetails {
   const ApiErrorDetails({
@@ -44,7 +45,7 @@ ApiErrorDetails parseApiError(
 
   if (status == 429) {
     return ApiErrorDetails(
-      message: message ?? 'Please wait before trying again.',
+      message: message ?? 'Please wait before trying again.'.tr,
       retryAfterSeconds: parseRetryAfterSeconds(e) ?? 10,
     );
   }
@@ -57,8 +58,8 @@ ApiErrorDetails parseApiError(
   if (e.type == DioExceptionType.connectionTimeout ||
       e.type == DioExceptionType.receiveTimeout ||
       e.type == DioExceptionType.connectionError) {
-    return const ApiErrorDetails(message: 'Network error. Check your connection.');
+    return ApiErrorDetails(message: 'Network error. Check your connection.'.tr);
   }
 
-  return ApiErrorDetails(message: message ?? e.message ?? fallback);
+  return ApiErrorDetails(message: message ?? e.message ?? fallback.tr);
 }

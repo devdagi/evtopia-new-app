@@ -10,6 +10,7 @@ import '../providers/auth_provider.dart';
 import '../providers/my_car_provider.dart';
 import '../providers/service_request_provider.dart';
 import '../services/service_request_service.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Shows a top notification banner (e.g. "Service request sent").
 void _showTopNotification(BuildContext context, String message) {
@@ -408,7 +409,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
     }
     final auth = ref.read(authProvider);
     if (auth.user == null || !auth.isAuthenticated) {
-      setState(() => _error = 'Please log in to submit a request.');
+      setState(() => _error = 'Please log in to submit a request.'.tr);
       return;
     }
     setState(() => _loading = true);
@@ -435,13 +436,13 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
       HapticFeedback.heavyImpact();
       await Future<void>.delayed(const Duration(milliseconds: 1800));
       if (!mounted) return;
-      _showTopNotification(context, 'Service request sent');
+      _showTopNotification(context, 'Service request sent'.tr);
       Navigator.of(context).pop();
     } on DioException catch (e) {
       if (!mounted) return;
-      String msg = 'Failed to submit request. Try again.';
+      String msg = 'Failed to submit request. Try again.'.tr;
       if (e.response?.statusCode == 401) {
-        msg = 'Please log in to submit a request.';
+        msg = 'Please log in to submit a request.'.tr;
       } else if (e.response?.statusCode == 422) {
         final data = e.response?.data;
         if (data is Map && data['message'] != null) {
@@ -467,7 +468,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
         _loading = false;
         _slideLocked = false;
         _slideThumbOffset = 0;
-        _error = 'Failed to submit request. Try again.';
+        _error = 'Failed to submit request. Try again.'.tr;
       });
       HapticFeedback.lightImpact();
     }
@@ -542,7 +543,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                   _buildDragHandle(isDark),
                   const SizedBox(height: 24),
                   Text(
-                    widget.serviceId != null ? 'Request Service' : 'Garage Request',
+                    widget.serviceId != null ? 'Request Service'.tr : 'Garage Request'.tr,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       fontSize: _kTitleSize,
@@ -551,7 +552,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                   if (widget.serviceName != null && widget.serviceName!.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Requesting: ${widget.serviceName}',
+                      'Requesting: {name}'.trf({'name': widget.serviceName}),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -575,26 +576,26 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                   _buildModernInput(
                     context: context,
                     controller: _nameController,
-                    label: 'Name',
+                    label: 'Name'.tr,
                     icon: Icons.person_outline_rounded,
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required'.tr : null,
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: _kSpacing),
                   _buildModernInput(
                     context: context,
                     controller: _phoneController,
-                    label: 'Phone',
+                    label: 'Phone'.tr,
                     icon: Icons.phone_outlined,
                     keyboardType: TextInputType.phone,
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required'.tr : null,
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: _kSpacing),
                   // ── Whose car? (only asked when the user has no EV in My EV) ──
                   if (evs.isEmpty && !myCarAsync.isLoading) ...[
                   Text(
-                    'Whose car is this?',
+                    'Whose car is this?'.tr,
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -608,7 +609,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                           context,
                           isDark: isDark,
                           icon: Icons.garage_rounded,
-                          label: 'My car',
+                          label: 'My car'.tr,
                           selected: !_forOtherCar,
                           onTap: () => _setForOtherCar(false, evs),
                         ),
@@ -619,7 +620,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                           context,
                           isDark: isDark,
                           icon: Icons.people_alt_rounded,
-                          label: "Someone else's",
+                          label: "Someone else's".tr,
                           selected: _forOtherCar,
                           onTap: () => _setForOtherCar(true, evs),
                         ),
@@ -632,7 +633,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                       children: [
                         Expanded(
                           child: Text(
-                            _forOtherCar ? 'Car Model' : 'Your EV',
+                            _forOtherCar ? 'Car Model'.tr : 'Your EV'.tr,
                             style: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -648,7 +649,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                           ),
                           child: Text(
-                            _forOtherCar ? 'Use my EV' : 'Other car?',
+                            _forOtherCar ? 'Use my EV'.tr : 'Other car?'.tr,
                             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -661,9 +662,9 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                     _buildModernInput(
                       context: context,
                       controller: _carModelController,
-                      label: 'Car Model',
+                      label: 'Car Model'.tr,
                       icon: Icons.directions_car_outlined,
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required'.tr : null,
                       textInputAction: TextInputAction.next,
                     )
                   else ...[
@@ -679,7 +680,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                               child: CircularProgressIndicator(strokeWidth: 2, color: _kFocusGreen),
                             ),
                             const SizedBox(width: 10),
-                            Text('Loading your EVs…', style: theme.textTheme.bodySmall),
+                            Text('Loading your EVs…'.tr, style: theme.textTheme.bodySmall),
                           ],
                         ),
                       ),
@@ -732,14 +733,14 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Add your EV',
+                                        'Add your EV'.tr,
                                         style: theme.textTheme.bodyMedium?.copyWith(
                                           fontWeight: FontWeight.w700,
                                           color: _kFocusGreen,
                                         ),
                                       ),
                                       Text(
-                                        'Go to My EV to register your car, then come back here',
+                                        'Go to My EV to register your car, then come back here'.tr,
                                         style: theme.textTheme.bodySmall?.copyWith(
                                           fontSize: 11,
                                           color: theme.colorScheme.onSurfaceVariant,
@@ -757,7 +758,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                     // Form validation for "My car" (no text field to show the error on).
                     FormField<String>(
                       validator: (_) => _carModelController.text.trim().isEmpty
-                          ? (evs.isEmpty ? 'Add your EV first' : 'Choose your EV')
+                          ? (evs.isEmpty ? 'Add your EV first'.tr : 'Choose your EV'.tr)
                           : null,
                       builder: (state) => state.hasError
                           ? Padding(
@@ -777,7 +778,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                         child: _buildModernInput(
                           context: context,
                           controller: _requestedDateController,
-                          label: 'Date',
+                          label: 'Date'.tr,
                           icon: Icons.calendar_today_rounded,
                           readOnly: true,
                           onTap: () async {
@@ -792,7 +793,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                                   '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
                             }
                           },
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required'.tr : null,
                         ),
                       ),
                       const SizedBox(width: _kSpacing),
@@ -800,7 +801,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                         child: _buildModernInput(
                           context: context,
                           controller: _requestedTimeController,
-                          label: 'Time',
+                          label: 'Time'.tr,
                           icon: Icons.schedule_rounded,
                           readOnly: true,
                           onTap: () async {
@@ -813,7 +814,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                                   '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
                             }
                           },
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required'.tr : null,
                         ),
                       ),
                     ],
@@ -822,7 +823,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                   _buildModernInput(
                     context: context,
                     controller: _descriptionController,
-                    label: 'Description / Needs',
+                    label: 'Description / Needs'.tr,
                     icon: Icons.notes_rounded,
                     maxLines: null,
                     minLines: 3,
@@ -830,7 +831,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                   const SizedBox(height: 28),
                   if (!auth.isAuthenticated)
                     Text(
-                      'You must be logged in to submit a request.',
+                      'You must be logged in to submit a request.'.tr,
                       style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
                     )
                   else
@@ -850,7 +851,7 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: _loading ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text('Cancel'.tr),
                   ),
                 ],
               ),
@@ -930,12 +931,12 @@ class _ServiceRequestSheetState extends ConsumerState<ServiceRequestSheet>
           ),
           const SizedBox(height: 24),
           Text(
-            'Request submitted!',
+            'Request submitted!'.tr,
             style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Text(
-            'We\'ll get back to you soon.',
+            'We\'ll get back to you soon.'.tr,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -1063,7 +1064,7 @@ class _SlideToSubmit extends StatelessWidget {
             else
               Center(
                 child: Text(
-                  thumbOffset > 20 ? '' : 'Slide to Request Service',
+                  thumbOffset > 20 ? '' : 'Slide to Request Service'.tr,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,

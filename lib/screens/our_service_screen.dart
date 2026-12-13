@@ -11,6 +11,7 @@ import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import 'service_detail_screen.dart';
 import 'service_request_sheet.dart';
+import '../core/i18n/app_strings.dart';
 
 const _vibrantGreen = Color(0xFF38E57C);
 
@@ -109,11 +110,11 @@ class _OurServiceScreenState extends ConsumerState<OurServiceScreen>
             ? IconButton(
                 icon: Icon(Icons.arrow_back_rounded, color: cs.onSurface),
                 onPressed: () => Navigator.of(context).pop(),
-                tooltip: 'Back',
+                tooltip: 'Back'.tr,
               )
             : null,
         title: Text(
-          'Our Services',
+          'Our Services'.tr,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w900,
             letterSpacing: -0.3,
@@ -150,7 +151,7 @@ class _OurServiceScreenState extends ConsumerState<OurServiceScreen>
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                'No services available',
+                                'No services available'.tr,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: cs.onSurface.withValues(alpha: 0.6),
                                   fontWeight: FontWeight.w700,
@@ -222,19 +223,19 @@ class _ServiceCard extends StatelessWidget {
     }
     final name = service.name.toLowerCase();
     if (name.contains('academy') || name.contains('learn') || name.contains('train')) {
-      return 'Education & Training';
+      return 'Education & Training'.tr;
     }
     if (name.contains('charg') || name.contains('power') || name.contains('station')) {
-      return 'EV Charging';
+      return 'EV Charging'.tr;
     }
     if (name.contains('diagnostic') || name.contains('battery') || name.contains('health')) {
-      return 'Diagnostics';
+      return 'Diagnostics'.tr;
     }
     if (name.contains('mainten') || name.contains('repair') || name.contains('garage')) {
-      return 'Maintenance & Repair';
+      return 'Maintenance & Repair'.tr;
     }
     if (name.contains('part') || name.contains('access')) {
-      return 'Parts & Accessories';
+      return 'Parts & Accessories'.tr;
     }
     return null;
   }
@@ -403,8 +404,8 @@ class _ServiceCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(24),
                       ),
                     ),
-                    child: const Text(
-                      'Request Service',
+                    child: Text(
+                      'Request Service'.tr,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,

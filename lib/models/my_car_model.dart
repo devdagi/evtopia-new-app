@@ -1,3 +1,4 @@
+import '../core/i18n/app_strings.dart';
 /// Brand logo from admin (Brand Logos).
 class BrandLogoModel {
   const BrandLogoModel({
@@ -223,7 +224,7 @@ class VehicleInfo {
 
   String get displayName {
     final parts = [make, model].where((e) => e != null && e.trim().isNotEmpty);
-    if (parts.isEmpty) return 'My EV';
+    if (parts.isEmpty) return 'My EV'.tr;
     return parts.join(' ');
   }
 

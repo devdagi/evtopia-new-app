@@ -5,6 +5,7 @@ import '../models/notification_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/safe_url.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Shows full notification text (title + full content). Marks as read on open.
 /// Optional "Go to" button when [NotificationModel.url] is set.
@@ -51,7 +52,7 @@ class _NotificationDetailScreenState
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: const Text('Notification'),
+        title: Text('Notification'.tr),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -126,8 +127,8 @@ class _NotificationDetailScreenState
                     icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
                     label: Text(
                       n.type == 'diagnose_report'
-                          ? 'Open Diagnose Report'
-                          : 'Go to',
+                          ? 'Open Diagnose Report'.tr
+                          : 'Go to'.tr,
                     ),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -142,7 +143,7 @@ class _NotificationDetailScreenState
                     onPressed: () =>
                         Navigator.of(context).pushNamed('/my-car'),
                     icon: const Icon(Icons.electric_car_rounded, size: 20),
-                    label: Text(n.type == 'showroom_visit' ? 'See my car\'s progress' : 'Open My Car'),
+                    label: Text(n.type == 'showroom_visit' ? 'See my car\'s progress'.tr : 'Open My Car'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),

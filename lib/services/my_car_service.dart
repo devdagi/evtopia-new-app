@@ -6,6 +6,7 @@ import '../models/my_car_model.dart';
 import '../models/showroom_visit_model.dart';
 import '../utils/api_error.dart';
 import '../utils/force_refresh.dart';
+import '../core/i18n/app_strings.dart';
 
 class MyCarService {
   MyCarService(this._api);
@@ -28,7 +29,7 @@ class MyCarService {
       final payload = _payload(response.data!);
       return MyCarModel.fromJson(payload);
     }
-    throw Exception('Failed to load My Car');
+    throw Exception('Failed to load My Car'.tr);
   }
 
   /// The customer's car at the EVTOPIA showroom: the visit in progress and past visits.
@@ -41,7 +42,7 @@ class MyCarService {
     if (response.statusCode == 200 && response.data != null) {
       return ShowroomData.fromJson(_payload(response.data!));
     }
-    throw Exception('Failed to load showroom visits');
+    throw Exception('Failed to load showroom visits'.tr);
   }
 
   Future<List<BrandLogoModel>> fetchBrandLogos({bool forceRefresh = false}) async {
@@ -94,9 +95,9 @@ class MyCarService {
           return VehicleInfo.fromJson(vehicleJson);
         }
       }
-      throw Exception('Failed to save EV');
+      throw Exception('Failed to save EV'.tr);
     } on DioException catch (e) {
-      throw Exception(parseApiError(e, fallback: 'Failed to save EV').message);
+      throw Exception(parseApiError(e, fallback: 'Failed to save EV'.tr).message);
     }
   }
 
@@ -107,7 +108,7 @@ class MyCarService {
       );
       return response.statusCode == 200;
     } on DioException catch (e) {
-      throw Exception(parseApiError(e, fallback: 'Failed to delete EV').message);
+      throw Exception(parseApiError(e, fallback: 'Failed to delete EV'.tr).message);
     }
   }
 
@@ -120,9 +121,9 @@ class MyCarService {
       if (response.statusCode == 200 && response.data != null) {
         return _payload(response.data!);
       }
-      throw Exception('Recipient user not found');
+      throw Exception('Recipient user not found'.tr);
     } on DioException catch (e) {
-      throw Exception(parseApiError(e, fallback: 'User lookup failed').message);
+      throw Exception(parseApiError(e, fallback: 'User lookup failed'.tr).message);
     }
   }
 
@@ -140,7 +141,7 @@ class MyCarService {
       );
       return response.statusCode == 200;
     } on DioException catch (e) {
-      throw Exception(parseApiError(e, fallback: 'Failed to transfer EV').message);
+      throw Exception(parseApiError(e, fallback: 'Failed to transfer EV'.tr).message);
     }
   }
 
@@ -160,7 +161,7 @@ class MyCarService {
       );
       return response.statusCode == 200;
     } on DioException catch (e) {
-      throw Exception(parseApiError(e, fallback: 'Failed to send transfer request').message);
+      throw Exception(parseApiError(e, fallback: 'Failed to send transfer request'.tr).message);
     }
   }
 
@@ -178,7 +179,7 @@ class MyCarService {
       );
       return response.statusCode == 200;
     } on DioException catch (e) {
-      throw Exception(parseApiError(e, fallback: 'Failed to process transfer response').message);
+      throw Exception(parseApiError(e, fallback: 'Failed to process transfer response'.tr).message);
     }
   }
 }

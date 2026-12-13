@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 import '../models/app_update_model.dart';
 import '../utils/safe_url.dart';
 import 'auth_ui_common.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Premium update prompt matching Evtopia auth / about screen styling.
 class AppUpdatePrompt extends StatelessWidget {
@@ -64,8 +65,8 @@ class AppUpdatePrompt extends StatelessWidget {
                     children: [
                       Text(
                         update.forceUpdate
-                            ? 'Update required'
-                            : 'New update available',
+                            ? 'Update required'.tr
+                            : 'New update available'.tr,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
@@ -74,7 +75,7 @@ class AppUpdatePrompt extends StatelessWidget {
                       ),
                       const Gap(10),
                       Text(
-                        update.updateMessage,
+                        update.updateMessage.tr,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           height: 1.5,
@@ -84,7 +85,7 @@ class AppUpdatePrompt extends StatelessWidget {
                       const Gap(24),
                       _UpdateButton(
                         onPressed: () => _openStore(update),
-                        label: 'Update Now',
+                        label: 'Update Now'.tr,
                       ),
                       if (!update.forceUpdate && onLater != null) ...[
                         const Gap(8),
@@ -98,7 +99,7 @@ class AppUpdatePrompt extends StatelessWidget {
                               fontSize: 15,
                             ),
                           ),
-                          child: const Text('Maybe later'),
+                          child: Text('Maybe later'.tr),
                         ),
                       ],
                     ],
@@ -290,9 +291,9 @@ class AppUpdateBanner extends StatelessWidget {
                   ),
                 ),
                 const Gap(12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'A new update is ready',
+                    'A new update is ready'.tr,
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
@@ -316,7 +317,7 @@ class AppUpdateBanner extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
-                  child: const Text('Update'),
+                  child: Text('Update'.tr),
                 ),
                 IconButton(
                   onPressed: onDismiss,

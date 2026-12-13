@@ -11,6 +11,7 @@ import '../utils/catalog_navigation.dart';
 import '../widgets/dealer_badge.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/verified_by_evtopia_badge.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Screen showing the user's liked (favorited) EVs. Uses [favoriteProductsProvider].
 class LikedEvsScreen extends ConsumerWidget {
@@ -33,8 +34,8 @@ class LikedEvsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text(
-          'My Favorites',
+        title: Text(
+          'My Favorites'.tr,
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         centerTitle: true,
@@ -46,20 +47,20 @@ class LikedEvsScreen extends ConsumerWidget {
         onRefresh: () => _reload(ref),
         child: async.when(
           loading: () => const _FavoritesLoadingSkeleton(),
-          error: (_, __) => const _RefreshScrollable(
+          error: (_, __) => _RefreshScrollable(
             child: _EmptyState(
               icon: Icons.cloud_off_rounded,
-              title: 'Could not load favorites',
-              subtitle: 'Check your connection and swipe down to retry',
+              title: 'Could not load favorites'.tr,
+              subtitle: 'Check your connection and swipe down to retry'.tr,
             ),
           ),
           data: (products) {
             if (products.isEmpty) {
-              return const _RefreshScrollable(
+              return _RefreshScrollable(
                 child: _EmptyState(
                   icon: Icons.favorite_border_rounded,
-                  title: 'No favorites yet',
-                  subtitle: 'Tap the heart on any EV to save it here for quick access.',
+                  title: 'No favorites yet'.tr,
+                  subtitle: 'Tap the heart on any EV to save it here for quick access.'.tr,
                 ),
               );
             }
@@ -84,7 +85,7 @@ class LikedEvsScreen extends ConsumerWidget {
                         ),
                         const Gap(6),
                         Text(
-                          'SAVED VEHICLES',
+                          'SAVED VEHICLES'.tr,
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.9,
@@ -148,8 +149,8 @@ class LikedEvsScreen extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to remove from favorites'),
+          SnackBar(
+            content: Text('Failed to remove from favorites'.tr),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -379,7 +380,7 @@ class _FavoriteEvCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                ' ETB',
+                                ' ETB'.tr,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: _deepGreen,
                                   fontWeight: FontWeight.w800,
@@ -395,11 +396,11 @@ class _FavoriteEvCard extends StatelessWidget {
                             color: _primaryGreen.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                'View',
+                                'View'.tr,
                                 style: TextStyle(
                                   color: _primaryGreen,
                                   fontSize: 12,
@@ -421,7 +422,7 @@ class _FavoriteEvCard extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          'ETB ${formatPrice(product.price)}',
+                          '${'ETB'.tr} ${formatPrice(product.price)}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                             decoration: TextDecoration.lineThrough,

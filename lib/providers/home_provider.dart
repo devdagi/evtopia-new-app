@@ -13,6 +13,7 @@ import '../models/service_detail_model.dart';
 import '../models/product_model.dart';
 import '../services/dealer_service.dart';
 import '../services/home_service.dart';
+import '../core/i18n/app_strings.dart';
 
 final homeServiceProvider = Provider<HomeService>((ref) {
   return HomeService(ref.watch(apiClientProvider));
@@ -202,7 +203,7 @@ class BlogsNotifier extends StateNotifier<AsyncValue<List<PostModel>>> {
       if (res == null) {
         if (isInitial) {
           state = AsyncValue.error(
-            Exception('Failed to load blogs'),
+            Exception('Failed to load blogs'.tr),
             StackTrace.current,
           );
         } else {

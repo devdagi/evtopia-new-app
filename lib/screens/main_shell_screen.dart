@@ -15,6 +15,7 @@ import 'blogs_screen.dart';
 import 'home_tab_screen.dart';
 import 'products_screen.dart';
 import 'profile_screen.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Invisible widget that polls notification count every 20 seconds. Must be built
 /// under a [ProviderScope] so [ref] is available.
@@ -115,11 +116,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
     });
   }
 
-  static const List<_NavItem> _tabs = [
-    _NavItem(label: 'Home', icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
+  static List<_NavItem> _tabs = [
+    _NavItem(label: 'Home'.tr, icon: Icons.home_rounded, outlinedIcon: Icons.home_outlined),
     _NavItem(label: "EV's", icon: Icons.electric_car_rounded, outlinedIcon: Icons.electric_car_outlined),
-    _NavItem(label: 'Articles', icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
-    _NavItem(label: 'Profile', icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
+    _NavItem(label: 'Articles'.tr, icon: Icons.article_rounded, outlinedIcon: Icons.article_outlined),
+    _NavItem(label: 'Profile'.tr, icon: Icons.person_rounded, outlinedIcon: Icons.person_outline_rounded),
   ];
 
   @override
@@ -301,7 +302,7 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Verify your email',
+                          'Verify your email'.tr,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.2,
@@ -310,7 +311,7 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Tap to secure your account',
+                          'Tap to secure your account'.tr,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
@@ -332,7 +333,7 @@ class _VerifyEmailDropBannerState extends State<_VerifyEmailDropBanner>
                       ),
                       backgroundColor: theme.colorScheme.primary,
                     ),
-                    child: const Text('Verify'),
+                    child: Text('Verify'.tr),
                   ),
                   if (widget.onDismiss != null) ...[
                     const SizedBox(width: 4),

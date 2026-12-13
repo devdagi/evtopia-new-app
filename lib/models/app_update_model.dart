@@ -1,5 +1,6 @@
+import '../core/i18n/app_strings.dart';
 class AppUpdateModel {
-  const AppUpdateModel({
+  AppUpdateModel({
     required this.updateAvailable,
     required this.forceUpdate,
     this.latestVersion,
@@ -33,7 +34,7 @@ class AppUpdateModel {
           : int.tryParse(json['current_build']?.toString() ?? ''),
       updateMessage: json['update_message']?.toString().trim().isNotEmpty == true
           ? json['update_message'].toString()
-          : 'A new version of Evtopia is available. Update this app to get the latest features.',
+          : 'A new version of Evtopia is available. Update this app to get the latest features.'.tr,
       storeUrl: json['store_url']?.toString(),
     );
   }

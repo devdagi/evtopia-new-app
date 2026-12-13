@@ -13,6 +13,7 @@ import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
 import 'dealer_vehicle_detail_screen.dart';
+import '../core/i18n/app_strings.dart';
 
 const _green = Color(0xFF2E7D32);
 const _greenDark = Color(0xFF1B5E20);
@@ -60,13 +61,13 @@ class _DealerProfileScreenState extends ConsumerState<DealerProfileScreen> {
       setState(() {
         _dealer = dealer;
         _loading = false;
-        if (dealer == null) _error = 'Showroom not found';
+        if (dealer == null) _error = 'Showroom not found'.tr;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Failed to load showroom';
+        _error = 'Failed to load showroom'.tr;
       });
     }
   }
@@ -110,7 +111,7 @@ class _DealerProfileScreenState extends ConsumerState<DealerProfileScreen> {
       item.category ?? item.categoryLabel ?? 'other';
 
   String _categoryLabel(DealerInventoryItem item) =>
-      item.categoryLabel ?? item.category ?? 'Other';
+      item.categoryLabel ?? item.category ?? 'Other'.tr;
 
   bool get _hasVehicleFilters => _vehicleSearch.isNotEmpty || _category != 'all';
 
@@ -208,7 +209,7 @@ class _DealerProfileScreenState extends ConsumerState<DealerProfileScreen> {
   Future<void> _toggleFavorite(DealerInventoryItem item) async {
     if (!ref.read(authProvider).isAuthenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Login to save EV's")),
+        SnackBar(content: Text("Login to save EV's".tr)),
       );
       return;
     }
@@ -254,9 +255,9 @@ class _DealerProfileScreenState extends ConsumerState<DealerProfileScreen> {
               children: [
                 const Icon(Icons.storefront_outlined, size: 48, color: Colors.grey),
                 const Gap(16),
-                Text(_error ?? 'Showroom not found'),
+                Text(_error ?? 'Showroom not found'.tr),
                 const Gap(16),
-                FilledButton(onPressed: _load, child: const Text('Retry')),
+                FilledButton(onPressed: _load, child: Text('Retry'.tr)),
               ],
             ),
           ),
@@ -421,8 +422,8 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
 
     final badgeChips = <Widget>[
       if (dealer.isOfficialPartner)
-        const _StatusChip(
-          label: 'Official Partner',
+        _StatusChip(
+          label: 'Official Partner'.tr,
           icon: Icons.handshake_rounded,
           tone: _ChipTone.partner,
         ),
@@ -437,7 +438,7 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
           ),
       if (openLabel != null)
         _StatusChip(
-          label: openNow == true ? 'Open now' : 'Closed',
+          label: openNow == true ? 'Open now'.tr : 'Closed'.tr,
           icon: openNow == true ? Icons.schedule_rounded : Icons.schedule_outlined,
           tone: openNow == true ? _ChipTone.open : _ChipTone.closed,
         ),
@@ -599,7 +600,7 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
               ),
               const Gap(4),
               Text(
-                '${dealer.name} Digital Showroom',
+                '{name} Digital Showroom'.trf({'name': dealer.name}),
                 style: const TextStyle(
                   fontFamily: 'Mulish',
                   fontSize: 13,
@@ -728,10 +729,10 @@ class _ProfileContactActionsState extends State<_ProfileContactActions>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final actions = <({IconData icon, VoidCallback onTap, String tip})>[
-      if (widget.hasCall) (icon: Icons.call_rounded, onTap: widget.onCall, tip: 'Call'),
-      if (widget.hasEmail) (icon: Icons.email_outlined, onTap: widget.onEmail, tip: 'Email'),
+      if (widget.hasCall) (icon: Icons.call_rounded, onTap: widget.onCall, tip: 'Call'.tr),
+      if (widget.hasEmail) (icon: Icons.email_outlined, onTap: widget.onEmail, tip: 'Email'.tr),
       if (widget.hasDirections)
-        (icon: Icons.directions_rounded, onTap: widget.onDirections, tip: 'Map'),
+        (icon: Icons.directions_rounded, onTap: widget.onDirections, tip: 'Map'.tr),
     ];
 
     return Row(
@@ -960,7 +961,7 @@ class _AboutCardState extends State<_AboutCard> {
               ),
               const Gap(10),
               Text(
-                'About the showroom',
+                'About the showroom'.tr,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
               ),
             ],
@@ -987,7 +988,7 @@ class _AboutCardState extends State<_AboutCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _expanded ? 'Show less' : 'Read more',
+                    _expanded ? 'Show less'.tr : 'Read more'.tr,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: _green,
                       fontWeight: FontWeight.w800,
@@ -1063,7 +1064,7 @@ class _BranchesSectionState extends State<_BranchesSection> {
             const Gap(10),
             Expanded(
               child: Text(
-                'Branches',
+                'Branches'.tr,
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
               ),
             ),
@@ -1189,8 +1190,8 @@ class _BranchCardState extends State<_BranchCard> {
                             color: _green.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text(
-                            'Primary',
+                          child: Text(
+                            'Primary'.tr,
                             style: TextStyle(
                               color: _green,
                               fontSize: 10,
@@ -1249,7 +1250,7 @@ class _BranchCardState extends State<_BranchCard> {
                 TextButton.icon(
                   onPressed: widget.onDirections,
                   icon: const Icon(Icons.directions_rounded, size: 16),
-                  label: const Text('Directions'),
+                  label: Text('Directions'.tr),
                   style: TextButton.styleFrom(
                     foregroundColor: _green,
                     visualDensity: VisualDensity.compact,
@@ -1268,7 +1269,7 @@ class _BranchCardState extends State<_BranchCard> {
               child: Row(
                 children: [
                   Text(
-                    'Weekly hours',
+                    'Weekly hours'.tr,
                     style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const Spacer(),
@@ -1297,7 +1298,7 @@ class _BranchCardState extends State<_BranchCard> {
                     ),
                     Text(
                       row.closed
-                          ? 'Closed'
+                          ? 'Closed'.tr
                           : '${row.open ?? '--'} – ${row.close ?? '--'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: row.isToday ? FontWeight.w800 : FontWeight.w500,
@@ -1367,11 +1368,11 @@ class _GallerySection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Gallery',
+                    'Gallery'.tr,
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    'Photos & videos from the showroom',
+                    'Photos & videos from the showroom'.tr,
                     style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
@@ -1417,8 +1418,8 @@ class _GallerySection extends StatelessWidget {
                                     size: 42,
                                   ),
                                   const Gap(6),
-                                  const Text(
-                                    'Watch video',
+                                  Text(
+                                    'Watch video'.tr,
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w800,
@@ -1539,11 +1540,11 @@ class _VehicleFiltersState extends State<_VehicleFilters> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Products',
+                    'Products'.tr,
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    'Browse products in this digital showroom',
+                    'Browse products in this digital showroom'.tr,
                     style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
@@ -1573,7 +1574,7 @@ class _VehicleFiltersState extends State<_VehicleFilters> {
                   foregroundColor: _green,
                   visualDensity: VisualDensity.compact,
                 ),
-                child: const Text('Clear'),
+                child: Text('Clear'.tr),
               ),
             ],
           ],
@@ -1583,7 +1584,7 @@ class _VehicleFiltersState extends State<_VehicleFilters> {
           controller: widget.searchCtrl,
           onChanged: widget.onSearchChanged,
           decoration: InputDecoration(
-            hintText: 'Search products',
+            hintText: 'Search products'.tr,
             prefixIcon: const Icon(Icons.search_rounded, size: 22, color: _green),
             suffixIcon: widget.searchCtrl.text.isNotEmpty
                 ? IconButton(
@@ -1611,7 +1612,7 @@ class _VehicleFiltersState extends State<_VehicleFilters> {
               scrollDirection: Axis.horizontal,
               children: [
                 _FilterChip(
-                  label: 'All',
+                  label: 'All'.tr,
                   selected: widget.selectedCategory == 'all',
                   onTap: () => widget.onCategorySelected('all'),
                 ),
@@ -1921,7 +1922,7 @@ class _VehicleCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          item.price != null ? formatPrice(item.price!) : 'Ask price',
+                          item.price != null ? formatPrice(item.price!) : 'Ask price'.tr,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
@@ -1934,7 +1935,7 @@ class _VehicleCard extends StatelessWidget {
                       ),
                       if (item.price != null)
                         Text(
-                          ' ETB',
+                          ' ETB'.tr,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: _green,
                             fontWeight: FontWeight.w900,
@@ -1976,13 +1977,13 @@ class _InventoryEmpty extends StatelessWidget {
           Icon(Icons.directions_car_outlined, size: 44, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
           const Gap(12),
           Text(
-            hasInventory ? 'No products match your filters' : 'No products listed yet',
+            hasInventory ? 'No products match your filters'.tr : 'No products listed yet'.tr,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
           if (hasFilters) ...[
             const Gap(12),
-            FilledButton(onPressed: onClear, child: const Text('Clear filters')),
+            FilledButton(onPressed: onClear, child: Text('Clear filters'.tr)),
           ],
         ],
       ),

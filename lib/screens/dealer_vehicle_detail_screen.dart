@@ -10,6 +10,7 @@ import '../providers/home_provider.dart';
 import '../utils/image_url.dart';
 import '../widgets/optimized_network_image.dart';
 import 'dealer_profile_screen.dart';
+import '../core/i18n/app_strings.dart';
 
 const _primaryGreen = Color(0xFF2E7D32);
 
@@ -66,13 +67,13 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
         _detail = detail;
         _liked = detail?.vehicle.isFavorite ?? false;
         _loading = false;
-        if (detail == null) _error = 'Vehicle not found';
+        if (detail == null) _error = 'Vehicle not found'.tr;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Failed to load vehicle';
+        _error = 'Failed to load vehicle'.tr;
       });
     }
   }
@@ -87,8 +88,8 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
 
     if (!ref.read(authProvider).isAuthenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Login to like this EV'),
+        SnackBar(
+          content: Text('Login to like this EV'.tr),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -182,7 +183,7 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
             ),
             const SizedBox(height: 24),
             Text(
-              'Share Listing',
+              'Share Listing'.tr,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.5,
@@ -215,7 +216,7 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
                       await Clipboard.setData(ClipboardData(text: shareLink));
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(content: Text('Link copied to clipboard')),
+                          SnackBar(content: Text('Link copied to clipboard'.tr)),
                         );
                       }
                     },
@@ -289,12 +290,12 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
                 children: [
                   Icon(Icons.error_outline_rounded, size: 48, color: cs.error),
                   const SizedBox(height: 16),
-                  Text(_error ?? 'Vehicle not found', textAlign: TextAlign.center),
+                  Text(_error ?? 'Vehicle not found'.tr, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
-                  FilledButton(onPressed: _load, child: const Text('Retry')),
+                  FilledButton(onPressed: _load, child: Text('Retry'.tr)),
                   TextButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    child: const Text('Back'),
+                    child: Text('Back'.tr),
                   ),
                 ],
               ),
@@ -448,8 +449,8 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
                     backgroundColor: _primaryGreen,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text(
-                    'Inquire',
+                  child: Text(
+                    'Inquire'.tr,
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -467,8 +468,8 @@ class _DealerVehicleDetailScreenState extends ConsumerState<DealerVehicleDetailS
                       side: const BorderSide(color: _primaryGreen),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text(
-                      'Call',
+                    child: Text(
+                      'Call'.tr,
                       style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -792,7 +793,7 @@ class _InfoCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  price != null ? formatPrice(price!) : 'Ask for price',
+                  price != null ? formatPrice(price!) : 'Ask for price'.tr,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     color: _primaryGreen,
                     fontWeight: FontWeight.w900,
@@ -833,19 +834,19 @@ class _SpecsCard extends StatelessWidget {
       if (vehicle.drivingRange != null)
         (
           icon: Icons.electric_car_rounded,
-          label: 'Range',
+          label: 'Range'.tr,
           value: '${vehicle.drivingRange!.toStringAsFixed(0)} km',
         ),
       if (vehicle.batteryCapacity != null)
         (
           icon: Icons.battery_saver_rounded,
-          label: 'Battery',
+          label: 'Battery'.tr,
           value: '${vehicle.batteryCapacity!.toStringAsFixed(1)} kWh',
         ),
       if (vehicle.peakPower != null)
         (
           icon: Icons.bolt_rounded,
-          label: 'Power',
+          label: 'Power'.tr,
           value: '${vehicle.peakPower!.toStringAsFixed(0)} kW',
         ),
       if (vehicle.accelerationTime != null)
@@ -857,13 +858,13 @@ class _SpecsCard extends StatelessWidget {
       if (vehicle.year != null)
         (
           icon: Icons.event_available_rounded,
-          label: 'Year',
+          label: 'Year'.tr,
           value: '${vehicle.year}',
         ),
       if (vehicle.kilometer != null)
         (
           icon: Icons.route_rounded,
-          label: 'Mileage',
+          label: 'Mileage'.tr,
           value: '${vehicle.kilometer!.toStringAsFixed(0)} km',
         ),
     ];
@@ -900,7 +901,7 @@ class _SpecsCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                'Specifications',
+                'Specifications'.tr,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.2,
@@ -1009,7 +1010,7 @@ class _DescriptionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'About this EV',
+            'About this EV'.tr,
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
@@ -1041,7 +1042,7 @@ class _DealerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final showroomTitle = '${dealer.name} Digital Showroom';
+    final showroomTitle = '{name} Digital Showroom'.trf({'name': dealer.name});
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -1108,7 +1109,7 @@ class _DealerCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'SOLD BY',
+                        'SOLD BY'.tr,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: _primaryGreen,
                           fontWeight: FontWeight.w900,
@@ -1144,11 +1145,11 @@ class _DealerCard extends StatelessWidget {
                     color: _primaryGreen,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Visit',
+                        'Visit'.tr,
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,

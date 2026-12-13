@@ -12,6 +12,7 @@ import '../utils/validation.dart';
 import '../widgets/auth_ui_common.dart';
 import '../widgets/optimized_network_image.dart';
 import '../widgets/skeleton_loader.dart';
+import '../core/i18n/app_strings.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -132,7 +133,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Profile updated successfully'),
+          content: Text('Profile updated successfully'.tr),
           backgroundColor: AuthUiCommon.primaryGreen,
           behavior: SnackBarBehavior.floating,
         ),
@@ -169,7 +170,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Profile photo updated'),
+          content: Text('Profile photo updated'.tr),
           backgroundColor: AuthUiCommon.primaryGreen,
           behavior: SnackBarBehavior.floating,
         ),
@@ -177,7 +178,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ref.read(authProvider).errorMessage ?? 'Failed to update photo'),
+          content: Text(ref.read(authProvider).errorMessage ?? 'Failed to update photo'.tr),
           backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
@@ -230,7 +231,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    'My Profile',
+                    'My Profile'.tr,
                     style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                   ),
                 ),
@@ -268,12 +269,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Welcome to Evtopia!',
+                                          'Welcome to Evtopia!'.tr,
                                           style: TextStyle(color: t.text, fontSize: 15.5, fontWeight: FontWeight.w800),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          'To continue, please complete your profile details below, especially your full name, phone number, and country.',
+                                          'To continue, please complete your profile details below, especially your full name, phone number, and country.'.tr,
                                           style: TextStyle(color: t.muted, fontSize: 13, height: 1.4),
                                         ),
                                       ],
@@ -327,7 +328,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            displayName.isNotEmpty ? displayName : 'Your name',
+                                            displayName.isNotEmpty ? displayName : 'Your name'.tr,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -365,7 +366,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                   ),
                                                   const SizedBox(width: 4),
                                                   Text(
-                                                    user.emailVerified ? 'Verified' : 'Email not verified',
+                                                    user.emailVerified ? 'Verified'.tr : 'Email not verified'.tr,
                                                     style: TextStyle(
                                                       color: user.emailVerified ? t.accent : const Color(0xFFE2A21B),
                                                       fontSize: 11.5,
@@ -383,7 +384,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 const SizedBox(height: 16),
                                 Row(
                                   children: [
-                                    Text('Profile completeness', style: TextStyle(color: t.muted, fontSize: 12.5)),
+                                    Text('Profile completeness'.tr, style: TextStyle(color: t.muted, fontSize: 12.5)),
                                     const Spacer(),
                                     Text(
                                       '${(completeness * 100).round()}%',
@@ -414,24 +415,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           _section(
                             t,
                             icon: Icons.person_outline_rounded,
-                            title: 'Personal',
+                            title: 'Personal'.tr,
                             children: [
-                              _label(t, 'Full name'),
+                              _label(t, 'Full name'.tr),
                               TextFormField(
                                 controller: _nameController,
                                 textCapitalization: TextCapitalization.words,
                                 style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
-                                decoration: _inputDecoration(theme, 'Enter your name', Icons.badge_outlined),
-                                validator: (v) => Validation.required(v, 'Name'),
+                                decoration: _inputDecoration(theme, 'Enter your name'.tr, Icons.badge_outlined),
+                                validator: (v) => Validation.required(v, 'Name'.tr),
                               ),
                               const SizedBox(height: 14),
-                              _label(t, 'Gender'),
+                              _label(t, 'Gender'.tr),
                               Row(
                                 children: [
                                   for (final g in _genders) ...[
                                     Expanded(
                                       child: _GenderChip(
-                                        label: g,
+                                        label: g.tr,
                                         icon: switch (g) {
                                           'Male' => Icons.male_rounded,
                                           'Female' => Icons.female_rounded,
@@ -452,19 +453,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           _section(
                             t,
                             icon: Icons.contact_phone_outlined,
-                            title: 'Contact',
+                            title: 'Contact'.tr,
                             children: [
-                              _label(t, 'Email address'),
+                              _label(t, 'Email address'.tr),
                               TextFormField(
                                 controller: _emailController,
                                 readOnly: true,
                                 style: TextStyle(color: t.muted),
-                                decoration: _inputDecoration(theme, 'Email', Icons.email_outlined).copyWith(
+                                decoration: _inputDecoration(theme, 'Email'.tr, Icons.email_outlined).copyWith(
                                   suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: t.faint),
                                 ),
                               ),
                               const SizedBox(height: 14),
-                              _label(t, 'Phone number'),
+                              _label(t, 'Phone number'.tr),
                               Row(
                                 children: [
                                   SizedBox(
@@ -495,9 +496,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           _section(
                             t,
                             icon: Icons.info_outline_rounded,
-                            title: 'More about you',
+                            title: 'More about you'.tr,
                             children: [
-                              _label(t, 'Date of birth'),
+                              _label(t, 'Date of birth'.tr),
                               TextFormField(
                                 controller: _dateOfBirthController,
                                 readOnly: true,
@@ -520,7 +521,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 },
                               ),
                               const SizedBox(height: 14),
-                              _label(t, 'Country'),
+                              _label(t, 'Country'.tr),
                               DropdownButtonFormField<String>(
                                 initialValue: _country != null && _country!.isNotEmpty ? _country : null,
                                 isExpanded: true,
@@ -528,7 +529,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 borderRadius: BorderRadius.circular(16),
                                 menuMaxHeight: 380,
                                 style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 15),
-                                decoration: _inputDecoration(theme, 'Select country', Icons.public_rounded),
+                                decoration: _inputDecoration(theme, 'Select country'.tr, Icons.public_rounded),
                                 items: Countries.all.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                                 onChanged: (v) => setState(() => _country = v),
                               ),
@@ -568,7 +569,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         )
                       : const Icon(Icons.check_rounded),
                   label: Text(
-                    authState.isLoading ? 'Saving…' : 'Save changes',
+                    authState.isLoading ? 'Saving…' : 'Save changes'.tr,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                 ),

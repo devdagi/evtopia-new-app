@@ -21,6 +21,7 @@ import '../widgets/brand_logo_image.dart';
 import 'our_service_screen.dart';
 import 'service_request_sheet.dart';
 import 'service_requests_status_screen.dart';
+import '../core/i18n/app_strings.dart';
 
 part 'my_car_add_ev.dart';
 part 'my_car_showroom.dart';
@@ -68,9 +69,9 @@ String _monthDayYear(String? raw) {
   if (raw == null || raw.isEmpty) return '';
   final dt = DateTime.tryParse(raw);
   if (dt == null) return raw;
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  final months = [
+    'Jan'.tr, 'Feb'.tr, 'Mar'.tr, 'Apr'.tr, 'May'.tr, 'Jun'.tr,
+    'Jul'.tr, 'Aug'.tr, 'Sep'.tr, 'Oct'.tr, 'Nov'.tr, 'Dec'.tr,
   ];
   return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
 }
@@ -86,14 +87,14 @@ class _BatteryStatus {
 
   static _BatteryStatus of(int? percent, String? date, _Palette p) {
     if (percent == null) {
-      return _BatteryStatus._(null, p.faint, 'Not measured', 'Book a check-up to measure it.');
+      return _BatteryStatus._(null, p.faint, 'Not measured'.tr, 'Book a check-up to measure it.'.tr);
     }
     final when = _monthDayYear(date);
-    final body = when.isEmpty ? 'From your latest check-up.' : 'Until $when';
-    if (percent >= 90) return _BatteryStatus._(percent, p.accent, 'Excellent', body);
-    if (percent >= 80) return _BatteryStatus._(percent, p.accent, 'Good', body);
-    if (percent >= 70) return _BatteryStatus._(percent, const Color(0xFFE2A21B), 'Fair', body);
-    return _BatteryStatus._(percent, const Color(0xFFE5484D), 'Needs attention', body);
+    final body = when.isEmpty ? 'From your latest check-up.'.tr : 'Until {when}'.trf({'when': when});
+    if (percent >= 90) return _BatteryStatus._(percent, p.accent, 'Excellent'.tr, body);
+    if (percent >= 80) return _BatteryStatus._(percent, p.accent, 'Good'.tr, body);
+    if (percent >= 70) return _BatteryStatus._(percent, const Color(0xFFE2A21B), 'Fair'.tr, body);
+    return _BatteryStatus._(percent, const Color(0xFFE5484D), 'Needs attention'.tr, body);
   }
 }
 
@@ -352,12 +353,12 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
           _logoPickedManually = false;
           _selectedVehicleIndex = 0;
         });
-        _showSnack('EV saved to your garage', icon: Icons.check_circle_rounded, color: _kGreen700);
+        _showSnack('EV saved to your garage'.tr, icon: Icons.check_circle_rounded, color: _kGreen700);
       }
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        _showSnack(e.toString().replaceFirst('Exception: ', ''),
+        _showSnack(e.toString().replaceFirst('Exception: '.tr, ''),
             icon: Icons.error_outline_rounded, color: Colors.red.shade700);
       }
     }
@@ -368,16 +369,16 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       context: context,
       builder: (ctx) => AlertDialog(
         icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400, size: 30),
-        title: const Text('Remove this EV?'),
-        content: const Text(
-          'This vehicle will be removed from your EVTOPIA garage.',
+        title: Text('Remove this EV?'.tr),
+        content: Text(
+          'This vehicle will be removed from your EVTOPIA garage.'.tr,
           textAlign: TextAlign.center,
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'.tr),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -385,7 +386,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
               backgroundColor: Colors.red.shade600,
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             ),
-            child: const Text('Remove'),
+            child: Text('Remove'.tr),
           ),
         ],
       ),
@@ -402,11 +403,11 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
           _editing = false;
           _addStep = 0;
         });
-        _showSnack('Vehicle removed from your garage', icon: Icons.check_circle_rounded);
+        _showSnack('Vehicle removed from your garage'.tr, icon: Icons.check_circle_rounded);
       }
     } catch (e) {
       if (mounted) {
-        _showSnack(e.toString().replaceFirst('Exception: ', ''),
+        _showSnack(e.toString().replaceFirst('Exception: '.tr, ''),
             icon: Icons.error_outline_rounded, color: Colors.red.shade700);
       }
     }
@@ -436,7 +437,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
 
   void _openPdf(String? url, [String? title]) {
     if (url == null || url.trim().isEmpty) {
-      _showSnack('This report PDF is not available yet.', icon: Icons.info_outline_rounded);
+      _showSnack('This report PDF is not available yet.'.tr, icon: Icons.info_outline_rounded);
       return;
     }
     Navigator.push(
@@ -444,7 +445,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       MaterialPageRoute(
         builder: (_) => _InAppReportViewerScreen(
           url: url,
-          title: title ?? 'Diagnostic Report',
+          title: title ?? 'Diagnostic Report'.tr,
         ),
       ),
     );
@@ -487,7 +488,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
 
   void _openTransferSheet(List<VehicleInfo> vehicles, VehicleInfo? activeVehicle) {
     if (vehicles.isEmpty) {
-      _showSnack('Add an EV to your garage before transferring.', icon: Icons.info_outline_rounded);
+      _showSnack('Add an EV to your garage before transferring.'.tr, icon: Icons.info_outline_rounded);
       return;
     }
     showModalBottomSheet(
@@ -519,15 +520,15 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
       if (mounted && success) {
         _showSnack(
           action == 'accept'
-              ? 'Transfer accepted. The EV and its reports are now in your garage.'
-              : 'Transfer request declined.',
+              ? 'Transfer accepted. The EV and its reports are now in your garage.'.tr
+              : 'Transfer request declined.'.tr,
           icon: action == 'accept' ? Icons.check_circle_rounded : Icons.info_outline_rounded,
           color: action == 'accept' ? _kGreen700 : Colors.red.shade700,
         );
       }
     } catch (e) {
       if (mounted) {
-        _showSnack(e.toString().replaceFirst('Exception: ', ''),
+        _showSnack(e.toString().replaceFirst('Exception: '.tr, ''),
             icon: Icons.error_outline_rounded, color: Colors.red.shade700);
       }
     }
@@ -612,13 +613,13 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
 
     final String subtitle;
     if (data == null) {
-      subtitle = 'Your EV garage';
+      subtitle = 'Your EV garage'.tr;
     } else if (vehicleCount == 0) {
-      subtitle = 'Add your EV to get started';
+      subtitle = 'Add your EV to get started'.tr;
     } else if (vehicleCount == 1) {
-      subtitle = '1 vehicle in your garage';
+      subtitle = '1 vehicle in your garage'.tr;
     } else {
-      subtitle = '$vehicleCount vehicles in your garage';
+      subtitle = '{n} vehicles in your garage'.trf({'n': vehicleCount});
     }
 
     // Sticky "Book a check-up" button while viewing a vehicle.
@@ -683,7 +684,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
           child: Column(
             children: [
               _TopBar(
-                greeting: firstName.isEmpty ? 'My EV' : 'Hello, $firstName',
+                greeting: firstName.isEmpty ? 'My EV'.tr : 'Hello, {name}'.trf({'name': firstName}),
                 subtitle: subtitle,
                 onAdd: _startAddVehicle,
                 onTransfer: openTransfer,
@@ -736,8 +737,8 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
         );
 
     final formTitle = _selectedVehicleIndex == -1 && myCar.hasVehicle
-        ? 'Add another EV'
-        : (myCar.hasVehicle ? 'Edit EV details' : 'Add your EV');
+        ? 'Add another EV'.tr
+        : (myCar.hasVehicle ? 'Edit EV details'.tr : 'Add your EV'.tr);
 
     return RefreshIndicator(
       color: p.accent,
@@ -836,9 +837,9 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   child: _EmptyState(
                     icon: Icons.add_circle_outline_rounded,
-                    title: 'Add another EV',
-                    subtitle: 'Keep all your electric vehicles, services and reports in one garage.',
-                    actionLabel: 'Add an EV',
+                    title: 'Add another EV'.tr,
+                    subtitle: 'Keep all your electric vehicles, services and reports in one garage.'.tr,
+                    actionLabel: 'Add an EV'.tr,
                     actionIcon: Icons.add_rounded,
                     onAction: _startAddVehicle,
                   ),
@@ -920,10 +921,10 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 32, 20, 0),
                   child: _SectionHeader(
-                    title: 'Health reports',
+                    title: 'Health reports'.tr,
                     subtitle: activeLatestReport == null
-                        ? 'Diagnostic reports for this EV will appear here.'
-                        : 'Official EV health and battery scans from Evtopia.',
+                        ? 'Diagnostic reports for this EV will appear here.'.tr
+                        : 'Official EV health and battery scans from Evtopia.'.tr,
                     count: vehicleReports.isEmpty ? null : vehicleReports.length,
                   ),
                 ),
@@ -939,9 +940,9 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
                         )
                       : _EmptyState(
                           icon: Icons.health_and_safety_outlined,
-                          title: 'No reports yet',
-                          subtitle: 'Book an EV check-up and your diagnostic report will be added here.',
-                          actionLabel: 'Request an inspection',
+                          title: 'No reports yet'.tr,
+                          subtitle: 'Book an EV check-up and your diagnostic report will be added here.'.tr,
+                          actionLabel: 'Request an inspection'.tr,
                           onAction: bookService,
                         ),
                 ),
@@ -951,7 +952,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 22, 20, 8),
                     child: Text(
-                      'EARLIER REPORTS',
+                      'EARLIER REPORTS'.tr,
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: p.faint),
                     ),
                   ),
@@ -985,8 +986,8 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 32, 20, 14),
                 child: _SectionHeader(
-                  title: 'Showroom visits',
-                  subtitle: 'Services and bills from your visits to EVTOPIA.',
+                  title: 'Showroom visits'.tr,
+                  subtitle: 'Services and bills from your visits to EVTOPIA.'.tr,
                   count: showroom.history.length,
                 ),
               ),
@@ -1066,15 +1067,15 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
             ),
             const SizedBox(height: 22),
             Text(
-              isLockedOut ? 'Account temporarily locked' : 'Could not load My EV',
+              isLockedOut ? 'Account temporarily locked'.tr : 'Could not load My EV'.tr,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.text),
             ),
             const SizedBox(height: 10),
             Text(
               isLockedOut
-                  ? 'Your account was locked after too many failed lookup requests.\n\nAccess to your EV garage is blocked for 1 hour for your safety.'
-                  : 'Check your internet connection and try again.',
+                  ? 'Your account was locked after too many failed lookup requests.\n\nAccess to your EV garage is blocked for 1 hour for your safety.'.tr
+                  : 'Check your internet connection and try again.'.tr,
               textAlign: TextAlign.center,
               style: TextStyle(color: p.muted, height: 1.45),
             ),
@@ -1089,7 +1090,7 @@ class _MyCarScreenState extends ConsumerState<MyCarScreen> with WidgetsBindingOb
               ),
               icon: const Icon(Icons.refresh_rounded),
               label: Text(
-                isLockedOut ? 'Check lock status' : 'Try again',
+                isLockedOut ? 'Check lock status'.tr : 'Try again'.tr,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -1176,7 +1177,7 @@ class _TopBar extends StatelessWidget {
           if (canPop) ...[
             _SquareButton(
               icon: Icons.arrow_back_rounded,
-              tooltip: 'Back',
+              tooltip: 'Back'.tr,
               onTap: () => Navigator.of(context).maybePop(),
             ),
             const SizedBox(width: 14),
@@ -1203,10 +1204,10 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          _SquareButton(icon: Icons.add_rounded, tooltip: 'Add an EV', onTap: onAdd),
+          _SquareButton(icon: Icons.add_rounded, tooltip: 'Add an EV'.tr, onTap: onAdd),
           const SizedBox(width: 10),
           PopupMenuButton<String>(
-            tooltip: 'More',
+            tooltip: 'More'.tr,
             color: p.sheet,
             elevation: 6,
             offset: const Offset(0, 54),
@@ -1218,11 +1219,11 @@ class _TopBar extends StatelessWidget {
             itemBuilder: (ctx) => [
               PopupMenuItem<String>(
                 value: 'transfer',
-                child: _MenuRow(icon: Icons.swap_horiz_rounded, label: 'Transfer EV to a buyer', color: p.text),
+                child: _MenuRow(icon: Icons.swap_horiz_rounded, label: 'Transfer EV to a buyer'.tr, color: p.text),
               ),
               PopupMenuItem<String>(
                 value: 'refresh',
-                child: _MenuRow(icon: Icons.refresh_rounded, label: 'Refresh', color: p.text),
+                child: _MenuRow(icon: Icons.refresh_rounded, label: 'Refresh'.tr, color: p.text),
               ),
             ],
             child: Container(
@@ -1262,7 +1263,7 @@ class _BookBar extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           ),
           icon: const Icon(Icons.build_rounded, size: 20),
-          label: const Text('Book a check-up', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          label: Text('Book a check-up'.tr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       ),
     );
@@ -1489,9 +1490,9 @@ class _AddPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Text('Add another EV', style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700)),
+          Text('Add another EV'.tr, style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 3),
-          Text('Tap to register a vehicle', style: TextStyle(color: p.muted, fontSize: 12.5)),
+          Text('Tap to register a vehicle'.tr, style: TextStyle(color: p.muted, fontSize: 12.5)),
         ],
       ),
     );
@@ -1580,7 +1581,7 @@ class _CarTitle extends StatelessWidget {
                   children: [
                     if (vehicle.plateNumber != null) _PlateChip(plate: vehicle.plateNumber!),
                     if (year.isNotEmpty) _InfoChip(icon: Icons.calendar_today_rounded, label: year),
-                    const _InfoChip(icon: Icons.verified_rounded, label: 'In your garage', accent: true),
+                    _InfoChip(icon: Icons.verified_rounded, label: 'In your garage'.tr, accent: true),
                   ],
                 ),
               ],
@@ -1588,10 +1589,10 @@ class _CarTitle extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit EV details', onTap: onEdit),
+        _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit EV details'.tr, onTap: onEdit),
         if (onDelete != null) ...[
           const SizedBox(width: 8),
-          _SquareButton(icon: Icons.delete_outline_rounded, tooltip: 'Remove EV', onTap: onDelete, danger: true),
+          _SquareButton(icon: Icons.delete_outline_rounded, tooltip: 'Remove EV'.tr, onTap: onDelete, danger: true),
         ],
       ],
     );
@@ -1647,10 +1648,10 @@ class _ShortcutRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _Shortcut(icon: Icons.build_rounded, label: 'Book', onTap: onBook, primary: true)),
-        Expanded(child: _Shortcut(icon: Icons.assignment_turned_in_outlined, label: 'Requests', onTap: onRequests)),
-        Expanded(child: _Shortcut(icon: Icons.health_and_safety_outlined, label: 'Reports', onTap: onReports)),
-        Expanded(child: _Shortcut(icon: Icons.miscellaneous_services_outlined, label: 'Services', onTap: onServices)),
+        Expanded(child: _Shortcut(icon: Icons.build_rounded, label: 'Book'.tr, onTap: onBook, primary: true)),
+        Expanded(child: _Shortcut(icon: Icons.assignment_turned_in_outlined, label: 'Requests'.tr, onTap: onRequests)),
+        Expanded(child: _Shortcut(icon: Icons.health_and_safety_outlined, label: 'Reports'.tr, onTap: onReports)),
+        Expanded(child: _Shortcut(icon: Icons.miscellaneous_services_outlined, label: 'Services'.tr, onTap: onServices)),
       ],
     ).animate().fadeIn(delay: 60.ms, duration: 350.ms).slideY(begin: 0.1, curve: Curves.easeOutCubic);
   }
@@ -1740,7 +1741,7 @@ class _BatteryStat extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Battery health', style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
+                child: Text('Battery health'.tr, style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
               ),
               Icon(Icons.battery_charging_full_rounded, size: 16, color: value == null ? p.faint : s.color),
             ],
@@ -1831,7 +1832,7 @@ class _ReportsStat extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Health reports', style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
+                child: Text('Health reports'.tr, style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w500)),
               ),
               Icon(Icons.north_east_rounded, size: 16, color: p.faint),
             ],
@@ -1867,12 +1868,12 @@ class _ReportsStat extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            count == 0 ? 'None yet' : 'Latest report',
+            count == 0 ? 'None yet'.tr : 'Latest report'.tr,
             style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 2),
           Text(
-            count == 0 ? 'Book a check-up to get one.' : (latestLabel.isEmpty ? 'Recent scan' : latestLabel),
+            count == 0 ? 'Book a check-up to get one.'.tr : (latestLabel.isEmpty ? 'Recent scan'.tr : latestLabel),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.3),
@@ -1932,7 +1933,7 @@ class _CarImageViewer extends StatelessWidget {
               right: 8,
               top: 4,
               child: IconButton(
-                tooltip: 'Close',
+                tooltip: 'Close'.tr,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close_rounded, color: Colors.white),
               ),
@@ -1942,7 +1943,7 @@ class _CarImageViewer extends StatelessWidget {
               right: 0,
               bottom: 20,
               child: Text(
-                'Pinch to zoom',
+                'Pinch to zoom'.tr,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
               ),
@@ -2032,7 +2033,7 @@ class _LatestReportCard extends StatelessWidget {
     final p = _Palette(context);
     final title = report.title?.trim().isNotEmpty == true
         ? report.title!.trim()
-        : 'EV diagnostic health scan';
+        : 'EV diagnostic health scan'.tr;
 
     return Material(
       color: Colors.transparent,
@@ -2081,7 +2082,7 @@ class _LatestReportCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'LATEST REPORT',
+                                'LATEST REPORT'.tr,
                                 style: TextStyle(
                                   color: p.accent,
                                   fontSize: 10.5,
@@ -2109,7 +2110,7 @@ class _LatestReportCard extends StatelessWidget {
                               Icon(Icons.event_rounded, size: 14, color: p.muted),
                               const SizedBox(width: 5),
                               Text(
-                                dateLabel.isNotEmpty ? dateLabel : 'Recent scan',
+                                dateLabel.isNotEmpty ? dateLabel : 'Recent scan'.tr,
                                 style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, fontSize: 12.5),
                               ),
                             ],
@@ -2148,7 +2149,7 @@ class _LatestReportCard extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     icon: const Icon(Icons.visibility_outlined, size: 19),
-                    label: const Text('View report', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                    label: Text('View report'.tr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
                   ),
                 ),
               ],
@@ -2182,7 +2183,7 @@ class _HistoryReportTile extends StatelessWidget {
     final p = _Palette(context);
     final title = report.title?.trim().isNotEmpty == true
         ? report.title!.trim()
-        : 'Scan report #${index + 1}';
+        : 'Scan report #{n}'.trf({'n': index + 1});
 
     return IntrinsicHeight(
       child: Row(
@@ -2242,7 +2243,7 @@ class _HistoryReportTile extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                dateLabel.isNotEmpty ? dateLabel : 'Earlier scan',
+                                dateLabel.isNotEmpty ? dateLabel : 'Earlier scan'.tr,
                                 style: TextStyle(color: p.muted, fontSize: 12),
                               ),
                             ],
@@ -2326,7 +2327,7 @@ class _EmptyState extends StatelessWidget {
               ),
               icon: Icon(actionIcon ?? Icons.build_circle_outlined, size: 18),
               label: Text(
-                actionLabel ?? 'Request an inspection',
+                actionLabel ?? 'Request an inspection'.tr,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -2384,7 +2385,7 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text),
             ),
             Text(
-              'Diagnostic report',
+              'Diagnostic report'.tr,
               style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w500),
             ),
           ],
@@ -2392,19 +2393,19 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.zoom_out_rounded),
-            tooltip: 'Zoom out',
+            tooltip: 'Zoom out'.tr,
             onPressed: () => _pdfViewerController.zoomLevel =
                 (_pdfViewerController.zoomLevel - 0.25).clamp(1.0, 3.0),
           ),
           IconButton(
             icon: const Icon(Icons.zoom_in_rounded),
-            tooltip: 'Zoom in',
+            tooltip: 'Zoom in'.tr,
             onPressed: () => _pdfViewerController.zoomLevel =
                 (_pdfViewerController.zoomLevel + 0.25).clamp(1.0, 3.0),
           ),
           IconButton(
             icon: const Icon(Icons.open_in_new_rounded),
-            tooltip: 'Open in browser',
+            tooltip: 'Open in browser'.tr,
             onPressed: () async {
               await launchAllowedUrl(widget.url);
             },
@@ -2439,7 +2440,7 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
                   CircularProgressIndicator(color: p.accent),
                   const SizedBox(height: 16),
                   Text(
-                    'Loading report…',
+                    'Loading report…'.tr,
                     style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -2463,12 +2464,12 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Could not open this report',
+                    'Could not open this report'.tr,
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: p.text),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'You can still view it in your browser.',
+                    'You can still view it in your browser.'.tr,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: p.muted),
                   ),
@@ -2478,7 +2479,7 @@ class _InAppReportViewerScreenState extends State<_InAppReportViewerScreen> {
                       await launchAllowedUrl(widget.url);
                     },
                     icon: const Icon(Icons.open_in_new_rounded),
-                    label: const Text('Open in browser'),
+                    label: Text('Open in browser'.tr),
                     style: FilledButton.styleFrom(
                       backgroundColor: p.accent,
                       foregroundColor: p.onAccent,
@@ -2532,7 +2533,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
   Future<void> _executeTransfer() async {
     var rawPhone = _phoneController.text.trim();
     if (rawPhone.isEmpty) {
-      setState(() => _errorMsg = 'Please enter the recipient\'s phone number');
+      setState(() => _errorMsg = 'Please enter the recipient\'s phone number'.tr);
       return;
     }
 
@@ -2573,13 +2574,13 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Row(
+            content: Row(
               children: [
                 Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Transfer request sent. Waiting for the recipient to accept.',
+                    'Transfer request sent. Waiting for the recipient to accept.'.tr,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -2596,7 +2597,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
       if (mounted) {
         setState(() {
           _transferring = false;
-          _errorMsg = e.toString().replaceFirst('Exception: ', '');
+          _errorMsg = e.toString().replaceFirst('Exception: '.tr, '');
         });
       }
     }
@@ -2672,12 +2673,12 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Transfer EV',
+                          'Transfer EV'.tr,
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: p.text),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Send this EV and its reports to the new owner',
+                          'Send this EV and its reports to the new owner'.tr,
                           style: TextStyle(fontSize: 12.5, color: p.muted),
                         ),
                       ],
@@ -2704,7 +2705,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'The recipient must have an EVTOPIA account with this phone number. The EV moves to their garage once they accept.',
+                        'The recipient must have an EVTOPIA account with this phone number. The EV moves to their garage once they accept.'.tr,
                         style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4),
                       ),
                     ),
@@ -2713,7 +2714,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
               ),
               const SizedBox(height: 18),
 
-              Text('EV to transfer', style: labelStyle),
+              Text('EV to transfer'.tr, style: labelStyle),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -2763,7 +2764,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
               ),
               const SizedBox(height: 16),
 
-              Text('Recipient phone number', style: labelStyle),
+              Text('Recipient phone number'.tr, style: labelStyle),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -2841,7 +2842,7 @@ class _TransferEVSheetState extends ConsumerState<_TransferEVSheet> {
                         )
                       : const Icon(Icons.send_rounded, size: 19),
                   label: Text(
-                    _transferring ? 'Sending request…' : 'Send transfer request',
+                    _transferring ? 'Sending request…'.tr : 'Send transfer request'.tr,
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                   ),
                 ),
@@ -2910,7 +2911,7 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'ACTION NEEDED',
+                  'ACTION NEEDED'.tr,
                   style: TextStyle(
                     color: p.accent,
                     fontSize: 10.5,
@@ -2925,7 +2926,7 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
           ),
           const SizedBox(height: 12),
           Text(
-            '${t.senderName} wants to transfer an EV to you',
+            '{name} wants to transfer an EV to you'.trf({'name': t.senderName}),
             style: TextStyle(fontWeight: FontWeight.w800, color: p.text, fontSize: 16.5, height: 1.25),
           ),
           const SizedBox(height: 10),
@@ -2972,7 +2973,7 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Accepting adds this EV and all its diagnostic reports to your garage.',
+            'Accepting adds this EV and all its diagnostic reports to your garage.'.tr,
             style: TextStyle(color: p.muted, height: 1.4, fontSize: 12.5),
           ),
           const SizedBox(height: 14),
@@ -2992,7 +2993,7 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('Decline', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  child: Text('Decline'.tr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -3018,7 +3019,7 @@ class _PendingTransferHeroCardState extends State<_PendingTransferHeroCard> {
                           child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent),
                         )
                       : const Icon(Icons.check_rounded, size: 19),
-                  label: const Text('Accept transfer', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  label: Text('Accept transfer'.tr, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                 ),
               ),
             ],
@@ -3117,7 +3118,7 @@ class _BatteryHistorySheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Battery health history', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text('Battery health history'.tr, style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w800)),
                     Text(vehicleName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12.5)),
                   ],
                 ),
@@ -3139,13 +3140,13 @@ class _BatteryHistorySheet extends StatelessWidget {
             Icon(Icons.history_rounded, size: 40, color: p.faint),
             const SizedBox(height: 10),
             Text(
-              'No reports yet',
+              'No reports yet'.tr,
               textAlign: TextAlign.center,
               style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
-              'Book a check-up and your battery health will appear here.',
+              'Book a check-up and your battery health will appear here.'.tr,
               textAlign: TextAlign.center,
               style: TextStyle(color: p.muted, fontSize: 13),
             ),
@@ -3220,12 +3221,12 @@ class _BatteryHistorySheet extends StatelessWidget {
                                 Text(
                                   _monthDayYear(r.createdAt ?? r.diagnoseDate).isNotEmpty
                                       ? _monthDayYear(r.createdAt ?? r.diagnoseDate)
-                                      : 'Report',
+                                      : 'Report'.tr,
                                   style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  (r.title ?? '').trim().isNotEmpty ? r.title!.trim() : 'Diagnose report',
+                                  (r.title ?? '').trim().isNotEmpty ? r.title!.trim() : 'Diagnose report'.tr,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: p.muted, fontSize: 12),
@@ -3241,7 +3242,7 @@ class _BatteryHistorySheet extends StatelessWidget {
                                 color: p.accent.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Text('Latest', style: TextStyle(color: p.accent, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                              child: Text('Latest'.tr, style: TextStyle(color: p.accent, fontSize: 10.5, fontWeight: FontWeight.w800)),
                             ),
                           if (change != null)
                             Padding(
@@ -3304,7 +3305,7 @@ class _BatteryHistorySheet extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               icon: const Icon(Icons.build_rounded, size: 19),
-              label: const Text('Book a check-up', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              label: Text('Book a check-up'.tr, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -3314,7 +3315,7 @@ class _BatteryHistorySheet extends StatelessWidget {
 
   static String _shortDate(DateTime? d) {
     if (d == null) return '';
-    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final m = ['Jan'.tr, 'Feb'.tr, 'Mar'.tr, 'Apr'.tr, 'May'.tr, 'Jun'.tr, 'Jul'.tr, 'Aug'.tr, 'Sep'.tr, 'Oct'.tr, 'Nov'.tr, 'Dec'.tr];
     return '${m[d.month - 1]} ${d.day}';
   }
 }

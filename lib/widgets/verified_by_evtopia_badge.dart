@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Premium glassmorphic blue badge: "Verified by EVTOPIA".
 class VerifiedByEvtopiaBadge extends StatelessWidget {
@@ -75,7 +76,7 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
               SizedBox(width: compact ? 3.5 : 6.0),
               if (compact)
                 Text(
-                  'Verified',
+                  'Verified'.tr,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: fontSize,
@@ -95,7 +96,7 @@ class VerifiedByEvtopiaBadge extends StatelessWidget {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: 'VERIFIED BY ',
+                        text: 'VERIFIED BY '.tr,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.92),
                           fontSize: fontSize,

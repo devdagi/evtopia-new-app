@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 
+import '../core/i18n/app_strings.dart';
+
 class ConnectivityBanner extends StatelessWidget {
   const ConnectivityBanner({super.key});
 
@@ -32,9 +34,9 @@ class ConnectivityBanner extends StatelessWidget {
                   size: 20,
                 ),
                 const Gap(12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    "No Internet. Please check your network.",
+                    "No Internet. Please check your network.".tr,
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,

@@ -8,48 +8,48 @@ part of 'my_car_screen.dart';
 // bar pinned to the bottom of the screen.
 
 /// Popular models per brand, shown as one-tap suggestions.
-const Map<String, List<String>> _kPopularModels = {
-  'byd': ['Atto 3', 'Seal', 'Dolphin', 'Seagull', 'Han', 'Song Plus', 'Tang', 'Yuan Plus'],
-  'tesla': ['Model 3', 'Model Y', 'Model S', 'Model X'],
-  'volkswagen': ['ID.4', 'ID.6', 'ID.3', 'ID. Unyx', 'e-Golf'],
-  'vw': ['ID.4', 'ID.6', 'ID.3', 'ID. Unyx', 'e-Golf'],
-  'toyota': ['bZ4X', 'bZ3', 'C-HR EV'],
-  'hyundai': ['Ioniq 5', 'Ioniq 6', 'Kona Electric'],
-  'kia': ['EV6', 'EV5', 'EV9', 'Niro EV'],
-  'nissan': ['Leaf', 'Ariya'],
-  'geely': ['Geometry C', 'Geometry A', 'Galaxy E8', 'Panda'],
-  'changan': ['Deepal S7', 'Deepal SL03', 'Lumin', 'Eado EV'],
-  'chery': ['eQ1', 'eQ7', 'Tiggo e'],
-  'mg': ['MG4', 'ZS EV', 'Marvel R'],
+Map<String, List<String>> _kPopularModels = {
+  'byd': ['Atto 3', 'Seal'.tr, 'Dolphin'.tr, 'Seagull'.tr, 'Han'.tr, 'Song Plus'.tr, 'Tang'.tr, 'Yuan Plus'.tr],
+  'tesla': ['Model 3', 'Model Y'.tr, 'Model S'.tr, 'Model X'.tr],
+  'volkswagen': ['ID.4', 'ID.6', 'ID.3', 'ID. Unyx'.tr, 'e-Golf'],
+  'vw': ['ID.4', 'ID.6', 'ID.3', 'ID. Unyx'.tr, 'e-Golf'],
+  'toyota': ['bZ4X', 'bZ3', 'C-HR EV'.tr],
+  'hyundai': ['Ioniq 5', 'Ioniq 6'.tr, 'Kona Electric'.tr],
+  'kia': ['EV6', 'EV5', 'EV9', 'Niro EV'.tr],
+  'nissan': ['Leaf', 'Ariya'.tr],
+  'geely': ['Geometry C', 'Geometry A'.tr, 'Galaxy E8'.tr, 'Panda'.tr],
+  'changan': ['Deepal S7', 'Deepal SL03'.tr, 'Lumin'.tr, 'Eado EV'.tr],
+  'chery': ['eQ1', 'eQ7', 'Tiggo e'.tr],
+  'mg': ['MG4', 'ZS EV'.tr, 'Marvel R'.tr],
   'mercedes': ['EQA', 'EQB', 'EQC', 'EQE', 'EQS'],
   'bmw': ['iX3', 'i3', 'i4', 'iX'],
-  'audi': ['Q4 e-tron', 'e-tron', 'Q8 e-tron'],
+  'audi': ['Q4 e-tron', 'e-tron', 'Q8 e-tron'.tr],
   'honda': ['e:NS1', 'e:NP1'],
-  'neta': ['Neta V', 'Neta U', 'Aya'],
+  'neta': ['Neta V', 'Neta U'.tr, 'Aya'.tr],
   'xpeng': ['P7', 'G6', 'G9'],
   'nio': ['ES6', 'ET5', 'ES8'],
   'zeekr': ['001', 'X', '007'],
   'leapmotor': ['C11', 'T03', 'C10'],
-  'gwm': ['Ora Good Cat', 'Ora 03'],
+  'gwm': ['Ora Good Cat', 'Ora 03'.tr],
   'ora': ['Good Cat', '03'],
-  'wuling': ['Mini EV', 'Bingo'],
-  'dongfeng': ['Aeolus E70', 'Nammi 01'],
+  'wuling': ['Mini EV', 'Bingo'.tr],
+  'dongfeng': ['Aeolus E70', 'Nammi 01'.tr],
   'jac': ['E-JS1', 'iEV7S'],
   'lynk': ['01', '06', '08', 'Z10'],
-  'li auto': ['L6', 'L7', 'L9', 'Mega'],
+  'li auto': ['L6', 'L7', 'L9', 'Mega'.tr],
   'hongqi': ['E-HS9', 'E-QM5', 'EH7'],
-  'jetour': ['Shanhai L7', 'Shanhai T2'],
-  'haval': ['H6 Hybrid', 'Jolion Hybrid'],
+  'jetour': ['Shanhai L7', 'Shanhai T2'.tr],
+  'haval': ['H6 Hybrid', 'Jolion Hybrid'.tr],
   'avatr': ['11', '12', '07'],
   'aito': ['M5', 'M7', 'M9'],
-  'voyah': ['Free', 'Dreamer', 'Courage'],
+  'voyah': ['Free', 'Dreamer'.tr, 'Courage'.tr],
   'polestar': ['2', '3', '4'],
-  'baic': ['EU5', 'Arcfox Alpha S'],
+  'baic': ['EU5', 'Arcfox Alpha S'.tr],
   'volvo': ['EX30', 'EX40', 'EC40', 'EX90'],
-  'ford': ['Mustang Mach-E', 'F-150 Lightning', 'Explorer EV'],
-  'porsche': ['Taycan', 'Macan Electric'],
+  'ford': ['Mustang Mach-E', 'F-150 Lightning'.tr, 'Explorer EV'.tr],
+  'porsche': ['Taycan', 'Macan Electric'.tr],
   'jaguar': ['I-Pace'],
-  'lexus': ['RZ', 'UX 300e'],
+  'lexus': ['RZ', 'UX 300e'.tr],
 };
 
 /// Most common EV brands in Ethiopia first (the folded grid shows only the first few).
@@ -181,7 +181,7 @@ class _EVPreviewCard extends StatelessWidget {
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 200),
                             child: Text(
-                              name.isEmpty ? 'Your EV' : name,
+                              name.isEmpty ? 'Your EV'.tr : name,
                               key: ValueKey(name),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -230,7 +230,7 @@ class _EVPreviewCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                const ['Brand', 'Model', 'Year'][i],
+                                ['Brand'.tr, 'Model'.tr, 'Year'.tr][i],
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: i == step ? FontWeight.w800 : FontWeight.w600,
@@ -426,7 +426,7 @@ class _EVFormState extends State<_EVForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _pageTitle(p, 'Which brand is your EV?', 'Tap its logo, then Continue.'),
+        _pageTitle(p, 'Which brand is your EV?'.tr, 'Tap its logo, then Continue.'.tr),
         if (widget.logos.isNotEmpty) _buildBrandGrid(p),
         AnimatedSize(
           duration: const Duration(milliseconds: 250),
@@ -439,10 +439,10 @@ class _EVFormState extends State<_EVForm> {
                     controller: widget.makeController,
                     autofocus: make.isEmpty,
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text),
-                    decoration: _decoration(p, hint: 'Type the brand, e.g. Jetour', icon: Icons.edit_rounded),
+                    decoration: _decoration(p, hint: 'Type the brand, e.g. Jetour'.tr, icon: Icons.edit_rounded),
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.done,
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the brand' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the brand'.tr : null,
                   ),
                 )
               : const SizedBox(width: double.infinity),
@@ -461,8 +461,8 @@ class _EVFormState extends State<_EVForm> {
       children: [
         _pageTitle(
           p,
-          make.isEmpty ? 'Which model?' : 'Which $make model?',
-          suggestions.isEmpty ? 'Type the model name.' : 'Type it, or tap one below.',
+          make.isEmpty ? 'Which model?'.tr : 'Which {make} model?'.trf({'make': make}),
+          suggestions.isEmpty ? 'Type the model name.'.tr : 'Type it, or tap one below.'.tr,
         ),
         TextFormField(
           controller: widget.modelController,
@@ -470,7 +470,7 @@ class _EVFormState extends State<_EVForm> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text),
           decoration: _decoration(
             p,
-            hint: suggestions.isNotEmpty ? 'e.g. ${suggestions.first}' : 'e.g. Atto 3, Model Y, ID.4',
+            hint: suggestions.isNotEmpty ? 'e.g. ${suggestions.first}' : 'e.g. Atto 3, Model Y, ID.4'.tr,
             icon: Icons.directions_car_rounded,
             suffix: model.isEmpty
                 ? null
@@ -485,11 +485,11 @@ class _EVFormState extends State<_EVForm> {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,
           onChanged: (_) => widget.onChanged(),
-          validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the model' : null,
+          validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the model'.tr : null,
         ),
         if (suggestions.isNotEmpty) ...[
           const SizedBox(height: 22),
-          Text('Popular $make models', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.muted)),
+          Text('Popular {make} models'.trf({'make': make}), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.muted)),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -519,7 +519,7 @@ class _EVFormState extends State<_EVForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _pageTitle(p, 'What year is it?', 'Optional. Not sure? Just tap Save.'),
+        _pageTitle(p, 'What year is it?'.tr, 'Optional. Not sure? Just tap Save.'.tr),
         LayoutBuilder(
           builder: (context, c) {
             const cols = 4;
@@ -544,7 +544,7 @@ class _EVFormState extends State<_EVForm> {
                   width: w,
                   height: 48,
                   child: _Pill(
-                    label: 'Older',
+                    label: 'Older'.tr,
                     expand: true,
                     selected: _otherYear,
                     onTap: () {
@@ -577,7 +577,7 @@ class _EVFormState extends State<_EVForm> {
                       if (v == null || v.trim().isEmpty) return null;
                       final y = int.tryParse(v.trim());
                       if (y == null || y < 1990 || y > _yearNow + 1) {
-                        return 'Enter a year between 1990 and ${_yearNow + 1}';
+                        return 'Enter a year between 1990 and {y}'.trf({'y': _yearNow + 1});
                       }
                       return null;
                     },
@@ -612,7 +612,7 @@ class _EVFormState extends State<_EVForm> {
           TextField(
             onChanged: (v) => setState(() => _query = v),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text),
-            decoration: _decoration(p, hint: 'Search ${logos.length} brands', icon: Icons.search_rounded).copyWith(
+            decoration: _decoration(p, hint: 'Search {n} brands'.trf({'n': logos.length}), icon: Icons.search_rounded).copyWith(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
           ),
@@ -640,7 +640,7 @@ class _EVFormState extends State<_EVForm> {
                 SizedBox(
                   width: w,
                   child: _BrandTile(
-                    label: 'Other',
+                    label: 'Other'.tr,
                     icon: Icons.edit_rounded,
                     selected: _otherBrand,
                     onTap: () => _pickBrand(null),
@@ -654,7 +654,7 @@ class _EVFormState extends State<_EVForm> {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              'No brand called "${_query.trim()}". Tap Other to type it.',
+              'No brand called "{q}". Tap Other to type it.'.trf({'q': _query.trim()}),
               style: TextStyle(fontSize: 13, color: p.muted),
             ),
           ),
@@ -670,7 +670,7 @@ class _EVFormState extends State<_EVForm> {
                 child: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
               ),
               label: Text(
-                _showAllBrands ? 'Show fewer brands' : 'Show all ${logos.length} brands',
+                _showAllBrands ? 'Show fewer brands'.tr : 'Show all {n} brands'.trf({'n': logos.length}),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -840,8 +840,8 @@ class _SaveBar extends StatelessWidget {
     final p = _Palette(context);
     final last = step >= 2;
     final label = ready
-        ? (last ? 'Save to my garage' : 'Continue')
-        : (step == 0 ? 'Choose a brand' : 'Enter the model');
+        ? (last ? 'Save to my garage'.tr : 'Continue'.tr)
+        : (step == 0 ? 'Choose a brand'.tr : 'Enter the model'.tr);
 
     return Container(
       decoration: BoxDecoration(
@@ -878,7 +878,7 @@ class _SaveBar extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
                         icon: const Icon(Icons.arrow_back_rounded),
-                        tooltip: 'Back',
+                        tooltip: 'Back'.tr,
                       ),
                     ),
                   )
@@ -895,7 +895,7 @@ class _SaveBar extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             ),
-                            child: const Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                            child: Text('Cancel'.tr, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                           ),
                         ),
                       )

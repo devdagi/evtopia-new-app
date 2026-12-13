@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../utils/image_url.dart';
 import 'optimized_network_image.dart';
+import '../core/i18n/app_strings.dart';
 
 /// Compact dealer chip for product cards (logo + showroom name).
 class DealerBadge extends StatelessWidget {
@@ -18,7 +19,7 @@ class DealerBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = (name != null && name!.isNotEmpty) ? name! : 'Dealer';
+    final label = (name != null && name!.isNotEmpty) ? name! : 'Dealer'.tr;
     final url = imageUrl(logo);
     final padH = compact ? 6.0 : 10.0;
     final padV = compact ? 3.0 : 5.0;

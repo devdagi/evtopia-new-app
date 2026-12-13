@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/navigation/notification_router.dart';
 import '../models/showroom_visit_model.dart';
 import '../providers/my_car_provider.dart';
+import '../core/i18n/app_strings.dart';
 
 part 'home_showroom_cover.dart';
 
@@ -262,7 +263,7 @@ class _CloseButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Close',
+      label: 'Close'.tr,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -314,7 +315,7 @@ class ShowroomPanelButton extends ConsumerWidget {
                 padding: const EdgeInsets.only(right: 10),
                 child: Semantics(
                   button: true,
-                  label: 'Show your car at the showroom',
+                  label: 'Show your car at the showroom'.tr,
                   child: GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();

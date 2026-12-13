@@ -8,6 +8,7 @@ import '../providers/service_request_provider.dart';
 import '../services/service_request_service.dart';
 import '../widgets/skeleton_loader.dart';
 import 'service_request_sheet.dart';
+import '../core/i18n/app_strings.dart';
 
 const _kDarkBackground = Color(0xFF0B1015);
 const _kDarkSurface = Color(0xFF131920);
@@ -33,9 +34,9 @@ class _ServiceRequestsStatusScreenState
     if (raw == null || raw.isEmpty) return '—';
     final dt = DateTime.tryParse(raw);
     if (dt == null) return raw;
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    final months = [
+      'Jan'.tr, 'Feb'.tr, 'Mar'.tr, 'Apr'.tr, 'May'.tr, 'Jun'.tr,
+      'Jul'.tr, 'Aug'.tr, 'Sep'.tr, 'Oct'.tr, 'Nov'.tr, 'Dec'.tr,
     ];
     return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
   }
@@ -50,10 +51,10 @@ class _ServiceRequestsStatusScreenState
 
   String _getStatusLabel(String? status) {
     final s = status?.trim().toLowerCase() ?? '';
-    if (s == 'approved' || s == 'confirmed') return 'Approved';
-    if (s == 'completed') return 'Completed';
-    if (s == 'cancelled' || s == 'rejected') return 'Cancelled';
-    return 'Under Review';
+    if (s == 'approved' || s == 'confirmed') return 'Approved'.tr;
+    if (s == 'completed') return 'Completed'.tr;
+    if (s == 'cancelled' || s == 'rejected') return 'Cancelled'.tr;
+    return 'Under Review'.tr;
   }
 
   IconData _getStatusIcon(String? status) {
@@ -114,7 +115,7 @@ class _ServiceRequestsStatusScreenState
         title: Column(
           children: [
             Text(
-              'SERVICE STATUS',
+              'SERVICE STATUS'.tr,
               style: TextStyle(
                 fontWeight: FontWeight.w900,
                 fontSize: 15,
@@ -124,7 +125,7 @@ class _ServiceRequestsStatusScreenState
             ),
             const SizedBox(height: 2),
             Text(
-              'My Service Requests',
+              'My Service Requests'.tr,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -148,7 +149,7 @@ class _ServiceRequestsStatusScreenState
             child: IconButton(
               icon: const Icon(Icons.refresh_rounded, size: 22),
               color: colorScheme.onSurface.withValues(alpha: 0.7),
-              tooltip: 'Refresh Requests',
+              tooltip: 'Refresh Requests'.tr,
               onPressed: () => ref.invalidate(myServiceRequestsProvider),
             ),
           ),
@@ -162,7 +163,7 @@ class _ServiceRequestsStatusScreenState
         backgroundColor: isDark ? _kGreen300 : _kGreen700,
         foregroundColor: isDark ? Colors.black : Colors.white,
         icon: const Icon(Icons.add_rounded, size: 20),
-        label: const Text('New Request',
+        label: Text('New Request'.tr,
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
         elevation: 4,
       ),
@@ -194,14 +195,14 @@ class _ServiceRequestsStatusScreenState
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       physics: const BouncingScrollPhysics(),
                       children: [
-                        _buildFilterChip('All (${requests.length})',
+                        _buildFilterChip('All ({n})'.trf({'n': requests.length}),
                             _StatusFilter.all, isDark),
                         const SizedBox(width: 8),
-                        _buildFilterChip('Pending', _StatusFilter.pending, isDark),
+                        _buildFilterChip('Pending'.tr, _StatusFilter.pending, isDark),
                         const SizedBox(width: 8),
-                        _buildFilterChip('Approved', _StatusFilter.approved, isDark),
+                        _buildFilterChip('Approved'.tr, _StatusFilter.approved, isDark),
                         const SizedBox(width: 8),
-                        _buildFilterChip('Cancelled', _StatusFilter.cancelled, isDark),
+                        _buildFilterChip('Cancelled'.tr, _StatusFilter.cancelled, isDark),
                       ],
                     ),
                   ),
@@ -273,7 +274,7 @@ class _ServiceRequestsStatusScreenState
                                         Text(
                                           item.carModel?.isNotEmpty == true
                                               ? item.carModel!
-                                              : 'EV Service Request',
+                                              : 'EV Service Request'.tr,
                                           style: theme.textTheme.titleMedium
                                               ?.copyWith(
                                             fontWeight: FontWeight.w800,
@@ -297,7 +298,7 @@ class _ServiceRequestsStatusScreenState
                                           )
                                         else
                                           Text(
-                                            'General Maintenance Inspection',
+                                            'General Maintenance Inspection'.tr,
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                               color: theme
@@ -425,7 +426,7 @@ class _ServiceRequestsStatusScreenState
                                 children: [
                                   if (item.name?.isNotEmpty == true)
                                     Text(
-                                      'Contact: ${item.name}',
+                                      'Contact: {name}'.trf({'name': item.name}),
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -434,7 +435,7 @@ class _ServiceRequestsStatusScreenState
                                     ),
                                   if (item.createdAt?.isNotEmpty == true)
                                     Text(
-                                      'Submitted ${_formatDate(item.createdAt)}',
+                                      'Submitted {date}'.trf({'date': _formatDate(item.createdAt)}),
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         color: theme.colorScheme.onSurfaceVariant
@@ -520,8 +521,8 @@ class _ServiceRequestsStatusScreenState
             const SizedBox(height: 18),
             Text(
               noRequestsAtAll
-                  ? 'No Service Requests Submitted'
-                  : 'No Requests Found',
+                  ? 'No Service Requests Submitted'.tr
+                  : 'No Requests Found'.tr,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: isDark ? Colors.white : theme.colorScheme.onSurface,
@@ -530,8 +531,8 @@ class _ServiceRequestsStatusScreenState
             const SizedBox(height: 8),
             Text(
               noRequestsAtAll
-                  ? 'You haven\'t submitted any EV service check-up requests yet.'
-                  : 'No service requests match the selected status filter.',
+                  ? 'You haven\'t submitted any EV service check-up requests yet.'.tr
+                  : 'No service requests match the selected status filter.'.tr,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -553,7 +554,7 @@ class _ServiceRequestsStatusScreenState
                     borderRadius: BorderRadius.circular(14)),
               ),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Book EV Service',
+              label: Text('Book EV Service'.tr,
                   style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
@@ -586,13 +587,13 @@ class _ServiceRequestsStatusScreenState
             Icon(Icons.cloud_off_rounded, size: 48, color: theme.colorScheme.error),
             const SizedBox(height: 16),
             Text(
-              'Could not load service requests',
+              'Could not load service requests'.tr,
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
-              'Check your connection and try again.',
+              'Check your connection and try again.'.tr,
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
@@ -601,7 +602,7 @@ class _ServiceRequestsStatusScreenState
               onPressed: () => ref.invalidate(myServiceRequestsProvider),
               style: FilledButton.styleFrom(backgroundColor: _kGreen700),
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Try Again'),
+              label: Text('Try Again'.tr),
             ),
           ],
         ),

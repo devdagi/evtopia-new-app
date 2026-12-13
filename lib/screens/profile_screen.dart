@@ -1,3 +1,6 @@
+import '../core/i18n/app_strings.dart';
+import '../providers/app_language_provider.dart';
+import '../widgets/language_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -104,7 +107,7 @@ class _AuthenticatedProfile extends ConsumerWidget {
     final p = _Palette(context);
     final unread = ref.watch(notificationProvider).unreadCount;
     final themePref = ref.watch(themePreferenceProvider);
-    final name = user.name.isNotEmpty ? user.name : 'Evtopia Member';
+    final name = user.name.isNotEmpty ? user.name : 'Evtopia Member'.tr;
     final subtitle = user.phone?.isNotEmpty == true ? user.phone! : user.email;
 
     return CustomScrollView(
@@ -112,7 +115,7 @@ class _AuthenticatedProfile extends ConsumerWidget {
       slivers: [
         SliverToBoxAdapter(
           child: _Header(
-            title: 'Account',
+            title: 'Account'.tr,
             unread: unread,
             onNotifications: () => Navigator.of(context).pushNamed('/notifications'),
           ),
@@ -144,8 +147,8 @@ class _AuthenticatedProfile extends ConsumerWidget {
                     Expanded(
                       child: _ActionTile(
                         icon: Icons.garage_rounded,
-                        title: 'My EV',
-                        caption: 'Car, battery & reports',
+                        title: 'My EV'.tr,
+                        caption: 'Car, battery & reports'.tr,
                         highlight: true,
                         onTap: () => Navigator.of(context).pushNamed('/my-car'),
                       ),
@@ -154,8 +157,8 @@ class _AuthenticatedProfile extends ConsumerWidget {
                     Expanded(
                       child: _ActionTile(
                         icon: Icons.favorite_rounded,
-                        title: 'Saved EVs',
-                        caption: 'Your favorites',
+                        title: 'Saved EVs'.tr,
+                        caption: 'Your favorites'.tr,
                         onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
                       ),
                     ),
@@ -167,8 +170,8 @@ class _AuthenticatedProfile extends ConsumerWidget {
                     Expanded(
                       child: _ActionTile(
                         icon: Icons.notifications_rounded,
-                        title: 'Alerts',
-                        caption: unread > 0 ? '$unread unread' : 'All caught up',
+                        title: 'Alerts'.tr,
+                        caption: unread > 0 ? '{n} unread'.trf({'n': unread}) : 'All caught up'.tr,
                         badge: unread,
                         onTap: () => Navigator.of(context).pushNamed('/notifications'),
                       ),
@@ -177,8 +180,8 @@ class _AuthenticatedProfile extends ConsumerWidget {
                     Expanded(
                       child: _ActionTile(
                         icon: Icons.build_rounded,
-                        title: 'Services',
-                        caption: 'Book a check-up',
+                        title: 'Services'.tr,
+                        caption: 'Book a check-up'.tr,
                         onTap: () => Navigator.of(context).pushNamed('/our-service'),
                       ),
                     ),
@@ -204,36 +207,36 @@ class _AuthenticatedProfile extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
           sliver: SliverToBoxAdapter(
             child: _MenuSection(
-              title: 'Explore',
+              title: 'Explore'.tr,
               children: [
                 _MenuTile(
                   icon: Icons.garage_outlined,
-                  title: 'My EV',
-                  subtitle: 'Your car, battery health and reports',
+                  title: 'My EV'.tr,
+                  subtitle: 'Your car, battery health and reports'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/my-car'),
                 ),
                 _MenuTile(
                   icon: Icons.favorite_border_rounded,
-                  title: 'Liked EVs',
-                  subtitle: 'Saved listings and favorites',
+                  title: 'Liked EVs'.tr,
+                  subtitle: 'Saved listings and favorites'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/liked-evs'),
                 ),
                 _MenuTile(
                   icon: Icons.storefront_outlined,
-                  title: 'Dealers & Showrooms',
-                  subtitle: 'Browse EV dealerships and showrooms',
+                  title: 'Dealers & Showrooms'.tr,
+                  subtitle: 'Browse EV dealerships and showrooms'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/dealers'),
                 ),
                 _MenuTile(
                   icon: Icons.build_circle_outlined,
-                  title: 'EV Services',
-                  subtitle: 'Book vehicle diagnostics and service',
+                  title: 'EV Services'.tr,
+                  subtitle: 'Book vehicle diagnostics and service'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/our-service'),
                 ),
                 _MenuTile(
                   icon: Icons.apps_rounded,
-                  title: 'Ecosystem Apps',
-                  subtitle: 'Companion tools and charging apps',
+                  title: 'Ecosystem Apps'.tr,
+                  subtitle: 'Companion tools and charging apps'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/apps'),
                 ),
               ],
@@ -246,37 +249,43 @@ class _AuthenticatedProfile extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
           sliver: SliverToBoxAdapter(
             child: _MenuSection(
-              title: 'Account',
+              title: 'Account'.tr,
               children: [
                 _MenuTile(
                   icon: Icons.person_outline_rounded,
-                  title: 'Edit Profile',
-                  subtitle: 'Personal details, country and phone',
+                  title: 'Edit Profile'.tr,
+                  subtitle: 'Personal details, country and phone'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/edit-profile'),
                 ),
                 if (!user.emailVerified)
                   _MenuTile(
                     icon: Icons.mark_email_unread_outlined,
-                    title: 'Verify Email',
-                    subtitle: 'Secure your account',
+                    title: 'Verify Email'.tr,
+                    subtitle: 'Secure your account'.tr,
                     tint: _kAmber,
-                    badge: 'Action needed',
+                    badge: 'Action needed'.tr,
                     badgeColor: _kAmber,
                     onTap: () => Navigator.of(context).pushNamed('/verify-email'),
                   ),
                 _MenuTile(
                   icon: Icons.notifications_none_rounded,
-                  title: 'Notifications',
-                  subtitle: unread > 0 ? '$unread unread updates' : 'Alerts and updates',
+                  title: 'Notifications'.tr,
+                  subtitle: unread > 0 ? '{n} unread updates'.trf({'n': unread}) : 'Alerts and updates'.tr,
                   badge: unread > 0 ? (unread > 99 ? '99+' : '$unread') : null,
                   badgeColor: _kRed,
                   onTap: () => Navigator.of(context).pushNamed('/notifications'),
                 ),
                 _MenuTile(
                   icon: themePref.icon,
-                  title: 'Appearance',
+                  title: 'Appearance'.tr,
                   subtitle: themePref.label,
                   onTap: () => showThemePickerSheet(context, ref),
+                ),
+                _MenuTile(
+                  icon: Icons.translate_rounded,
+                  title: 'Language'.tr,
+                  subtitle: languageName(ref.watch(appLanguageProvider)),
+                  onTap: () => showLanguagePickerSheet(context, ref),
                 ),
               ],
             ),
@@ -288,40 +297,40 @@ class _AuthenticatedProfile extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
           sliver: SliverToBoxAdapter(
             child: _MenuSection(
-              title: 'Support',
+              title: 'Support'.tr,
               children: [
                 _MenuTile(
                   icon: Icons.help_outline_rounded,
-                  title: 'Help Center',
-                  subtitle: 'Contact our support team',
+                  title: 'Help Center'.tr,
+                  subtitle: 'Contact our support team'.tr,
                   onTap: () => _launchHelpEmail(context),
                 ),
                 _MenuTile(
                   icon: Icons.info_outline_rounded,
-                  title: 'About Evtopia',
-                  subtitle: 'Information about the platform',
+                  title: 'About Evtopia'.tr,
+                  subtitle: 'Information about the platform'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/about'),
                 ),
                 _MenuTile(
                   icon: Icons.description_outlined,
-                  title: 'Terms & Conditions',
+                  title: 'Terms & Conditions'.tr,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const LegalPageScreen(
+                      builder: (_) => LegalPageScreen(
                         slug: 'terms-and-conditions',
-                        title: 'Terms and Conditions',
+                        title: 'Terms and Conditions'.tr,
                       ),
                     ),
                   ),
                 ),
                 _MenuTile(
                   icon: Icons.privacy_tip_outlined,
-                  title: 'Privacy Policy',
+                  title: 'Privacy Policy'.tr,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const LegalPageScreen(
+                      builder: (_) => LegalPageScreen(
                         slug: 'privacy-policy',
-                        title: 'Privacy Policy',
+                        title: 'Privacy Policy'.tr,
                       ),
                     ),
                   ),
@@ -357,16 +366,16 @@ class _AuthenticatedProfile extends ConsumerWidget {
         backgroundColor: p.sheet,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text('Log out of Evtopia?', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+        title: Text('Log out of Evtopia?'.tr, style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
         content: Text(
-          'Are you sure you want to log out of your account?',
+          'Are you sure you want to log out of your account?'.tr,
           style: TextStyle(color: p.muted, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             style: TextButton.styleFrom(foregroundColor: p.text),
-            child: const Text('Cancel'),
+            child: Text('Cancel'.tr),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -375,7 +384,7 @@ class _AuthenticatedProfile extends ConsumerWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Log Out'),
+            child: Text('Log Out'.tr),
           ),
         ],
       ),
@@ -398,8 +407,8 @@ class _AuthenticatedProfile extends ConsumerWidget {
     final launched = await launchAllowedUri(uri);
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open email client'),
+        SnackBar(
+          content: Text('Could not open email client'.tr),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -433,13 +442,13 @@ class _Header extends StatelessWidget {
           if (onNotifications != null)
             _SquareButton(
               icon: Icons.notifications_none_rounded,
-              tooltip: 'Notifications',
+              tooltip: 'Notifications'.tr,
               badge: unread,
               onTap: onNotifications!,
             ),
           if (onEdit != null) ...[
             const SizedBox(width: 10),
-            _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit profile', onTap: onEdit!),
+            _SquareButton(icon: Icons.edit_outlined, tooltip: 'Edit profile'.tr, onTap: onEdit!),
           ],
         ],
       ),
@@ -652,7 +661,7 @@ class _MemberCard extends StatelessWidget {
                         ),
                         const Spacer(),
                         Text(
-                          guest ? 'GUEST' : 'MEMBER',
+                          guest ? 'GUEST'.tr : 'MEMBER'.tr,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 11,
@@ -711,9 +720,9 @@ class _MemberCard extends StatelessWidget {
                           Flexible(child: _CardChip(verified: verified, onVerify: verified ? null : onVerify)),
                         if (!guest) const Spacer(),
                         if (guest)
-                          Expanded(child: _CardButton(label: 'Sign in', icon: Icons.login_rounded, onTap: onEdit, filled: true))
+                          Expanded(child: _CardButton(label: 'Sign in'.tr, icon: Icons.login_rounded, onTap: onEdit, filled: true))
                         else
-                          _CardButton(label: 'Edit profile', icon: Icons.edit_rounded, onTap: onEdit),
+                          _CardButton(label: 'Edit profile'.tr, icon: Icons.edit_rounded, onTap: onEdit),
                       ],
                     ),
                   ],
@@ -771,7 +780,7 @@ class _CardChip extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              verified ? 'Verified member' : 'Verify email',
+              verified ? 'Verified member'.tr : 'Verify email'.tr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -935,8 +944,8 @@ class _SellCarPromo extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Sell your EV',
+                        Text(
+                          'Sell your EV'.tr,
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 17,
@@ -946,7 +955,7 @@ class _SellCarPromo extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'List your vehicle and reach buyers',
+                          'List your vehicle and reach buyers'.tr,
                           style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 13),
                         ),
                       ],
@@ -1110,7 +1119,7 @@ class _LogoutButton extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
         icon: const Icon(Icons.logout_rounded, size: 20),
-        label: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        label: Text('Log Out'.tr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       ),
     );
   }
@@ -1155,15 +1164,15 @@ class _GuestProfile extends StatelessWidget {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        const SliverToBoxAdapter(child: _Header(title: 'Account')),
+        SliverToBoxAdapter(child: _Header(title: 'Account'.tr)),
 
         // Welcome card + sign in
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           sliver: SliverToBoxAdapter(
             child: _MemberCard(
-              name: 'Welcome to Evtopia',
-              subtitle: 'Sign in to save EVs, manage your car and book services',
+              name: 'Welcome to Evtopia'.tr,
+              subtitle: 'Sign in to save EVs, manage your car and book services'.tr,
               verified: false,
               guest: true,
               onEdit: onLogin,
@@ -1176,40 +1185,40 @@ class _GuestProfile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
           sliver: SliverToBoxAdapter(
             child: _MenuSection(
-              title: 'Explore',
+              title: 'Explore'.tr,
               children: [
                 _MenuTile(
                   icon: Icons.apps_rounded,
-                  title: 'Ecosystem Apps',
-                  subtitle: 'Companion tools and charging apps',
+                  title: 'Ecosystem Apps'.tr,
+                  subtitle: 'Companion tools and charging apps'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/apps'),
                 ),
                 _MenuTile(
                   icon: Icons.info_outline_rounded,
-                  title: 'About Evtopia',
-                  subtitle: 'About our platform and services',
+                  title: 'About Evtopia'.tr,
+                  subtitle: 'About our platform and services'.tr,
                   onTap: () => Navigator.of(context).pushNamed('/about'),
                 ),
                 _MenuTile(
                   icon: Icons.description_outlined,
-                  title: 'Terms & Conditions',
+                  title: 'Terms & Conditions'.tr,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const LegalPageScreen(
+                      builder: (_) => LegalPageScreen(
                         slug: 'terms-and-conditions',
-                        title: 'Terms and Conditions',
+                        title: 'Terms and Conditions'.tr,
                       ),
                     ),
                   ),
                 ),
                 _MenuTile(
                   icon: Icons.privacy_tip_outlined,
-                  title: 'Privacy Policy',
+                  title: 'Privacy Policy'.tr,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const LegalPageScreen(
+                      builder: (_) => LegalPageScreen(
                         slug: 'privacy-policy',
-                        title: 'Privacy Policy',
+                        title: 'Privacy Policy'.tr,
                       ),
                     ),
                   ),
@@ -1223,7 +1232,7 @@ class _GuestProfile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.only(top: 28, bottom: 8),
             child: Text(
-              'Browse EVs, compare specs, and explore dealers freely',
+              'Browse EVs, compare specs, and explore dealers freely'.tr,
               textAlign: TextAlign.center,
               style: TextStyle(color: p.faint, fontSize: 12),
             ),
