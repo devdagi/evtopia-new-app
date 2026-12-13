@@ -23,6 +23,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   final n = message.notification;
+  // iOS already shows pushes that carry a notification; showing our own copy
+  // would give the user two.
+  if (Platform.isIOS && n != null) return;
   final d = message.data;
   final title = (n?.title != null && n!.title!.isNotEmpty)
       ? n.title!
@@ -191,6 +194,9 @@ class FcmService {
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
     final n = message.notification;
+    // On iOS the system shows it in the foreground too (see
+    // setForegroundNotificationPresentationOptions), so don't add a second one.
+    if (Platform.isIOS && n != null) return;
     final d = message.data;
     String dataStr(String key) {
       final v = d[key];
