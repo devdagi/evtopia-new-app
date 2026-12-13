@@ -316,9 +316,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                   width: 74,
                                                   height: 74,
                                                   cacheWidth: 110,
-                                                  errorBuilder: (_, __, ___) => _initialAvatar(t, displayName),
+                                                  errorBuilder: (_, __, ___) => const EvtopiaAvatar(size: 74),
                                                 )
-                                              : _initialAvatar(t, displayName),
+                                              : const EvtopiaAvatar(size: 74),
                                         ),
                                       ),
                                     ),
@@ -577,15 +577,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
     );
   }
-
-  Widget _initialAvatar(_Tone t, String name) => Container(
-        color: t.accent.withValues(alpha: 0.14),
-        alignment: Alignment.center,
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: TextStyle(color: t.accent, fontSize: 28, fontWeight: FontWeight.w800),
-        ),
-      );
 
   Widget _label(_Tone t, String text) => Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 7),

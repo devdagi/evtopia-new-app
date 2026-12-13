@@ -524,20 +524,11 @@ class _Avatar extends StatelessWidget {
         height: size,
         fit: BoxFit.cover,
         placeholder: (_, __) => Container(color: Colors.white.withValues(alpha: 0.2)),
-        errorWidget: (_, __, ___) => _initial(),
-      );
-    } else if (isGuest) {
-      child = Container(
-        color: Colors.white,
-        padding: EdgeInsets.all(size * 0.12),
-        child: Image.asset(
-          kEvtopiaLogoAsset,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => Icon(Icons.person_rounded, size: size * 0.5, color: _kCardDeep),
-        ),
+        errorWidget: (_, __, ___) => EvtopiaAvatar(size: size),
       );
     } else {
-      child = _initial();
+      // No photo (or a guest): the EVTOPIA logo.
+      child = EvtopiaAvatar(size: size);
     }
 
     return Container(
@@ -551,15 +542,6 @@ class _Avatar extends StatelessWidget {
       child: ClipOval(child: SizedBox(width: size, height: size, child: child)),
     );
   }
-
-  Widget _initial() => Container(
-        color: Colors.white,
-        alignment: Alignment.center,
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: _kCardDeep),
-        ),
-      );
 }
 
 const _kCardDeep = Color(0xFF0B3D24);

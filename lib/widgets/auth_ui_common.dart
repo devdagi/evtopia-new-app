@@ -4,6 +4,33 @@ import 'package:flutter/material.dart';
 /// Evtopia logo asset path (local).
 const String kEvtopiaLogoAsset = 'assets/images/evtopia.png';
 
+/// Round EVTOPIA logo mark (plug and bolt), used as the profile picture for
+/// people who haven't added a photo.
+const String kEvtopiaMarkAsset = 'assets/images/splash_mark.png';
+
+/// The EVTOPIA mark on white, filling a circle of [size].
+class EvtopiaAvatar extends StatelessWidget {
+  const EvtopiaAvatar({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      color: Colors.white,
+      padding: EdgeInsets.all(size * 0.17),
+      child: Image.asset(
+        kEvtopiaMarkAsset,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => Icon(Icons.person_rounded, size: size * 0.5, color: const Color(0xFF16A05A)),
+      ),
+    );
+  }
+}
+
 /// Shared styling and widgets for auth screens (login, register, forgot password, OTP).
 class AuthUiCommon {
   AuthUiCommon._();
